@@ -1,0 +1,74 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Exercise {
+  id                 String   @id
+  name               String
+  category           String
+  bodyPart           String
+  equipment          String
+  target             String
+  muscleGroup        String
+  secondaryMuscles   Json
+  instructionsFr     String
+  instructionStepsFr Json
+  image              String
+  gifUrl             String
+  attribution        String
+
+  workoutExercises WorkoutExercise[]
+
+  @@index([category])
+  @@index([equipment])
+  @@index([target])
+}
+
+model Workout {
+  id         String    @id @default(cuid())
+  name       String
+  date       DateTime?
+  isTemplate Boolean   @default(false)
+  sourceId   String?
+  source     Workout?  @relation("Duplicates", fields: [sourceId], references: [id])
+  duplicates Workout[] @relation("Duplicates")
+  createdAt  DateTime  @default(now())
+
+  exercises WorkoutExercise[]
+}
+
+model WorkoutExercise {
+  id          String   @id @default(cuid())
+  workoutId   String
+  workout     Workout  @relation(fields: [workoutId], references: [id], onDelete: Cascade)
+  exerciseId  String
+  exercise    Exercise @relation(fields: [exerciseId], references: [id])
+  order       Int
+  plannedSets Int
+
+  setLogs SetLog[]
+
+  @@index([workoutId])
+  @@index([exerciseId])
+}
+
+model SetLog {
+  id                String          @id @default(cuid())
+  workoutExerciseId String
+  workoutExercise   WorkoutExercise @relation(fields: [workoutExerciseId], references: [id], onDelete: Cascade)
+  setNumber         Int
+  reps              Int?
+  weight            Float?
+  rpe               Float?
+  note              String?
+  clientId          String          @unique
+  createdAt         DateTime        @default(now())
+
+  @@index([workoutExerciseId])
+}

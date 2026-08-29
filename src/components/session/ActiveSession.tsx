@@ -1,0 +1,148 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import clsx from "clsx";
+import { useLiveQuery } from "dexie-react-hooks";
+import { localDb } from "@/lib/offline/db";
+import { seedFromServer, flushQueue } from "@/lib/offline/sync";
+import { useOnlineStatus } from "@/lib/offline/useOnlineStatus";
+import { SetLogger } from "./SetLogger";
+import type { WorkoutExerciseItem } from "@/components/workouts/WorkoutEditor";
+
+export type ActiveSessionData = {
+  id: string;
+  name: string;
+  exercises: WorkoutExerciseItem[];
+};
+
+type ServerSetLog = {
+  clientId: string;
+  workoutExerciseId: string;
+  setNumber: number;
+  reps: number | null;
+  weight: number | null;
+  rpe: number | null;
+  note: string | null;
+  createdAt: string;
+};
+
+export function ActiveSession({
+  workout,
+  serverSetLogs,
+}: {
+  workout: ActiveSessionData;
+  serverSetLogs: ServerSetLog[];
+}) {
+  const online = useOnlineStatus();
+  const [selected, setSelected] = useState(0);
+  const [seeded, setSeeded] = useState(false);
+
+  useEffect(() => {
+    seedFromServer(workout.id, serverSetLogs).finally(() => setSeeded(true));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workout.id]);
+
+  const pendingCount = useLiveQuery(
+    () =>
+      localDb.setLogs
+        .filter((l) => l.workoutId === workout.id && l.syncedAt === null)
+        .count(),
+    [workout.id]
+  );
+
+  const doneByExercise = useLiveQuery(async () => {
+    const rows = await localDb.setLogs
+      .where("workoutId")
+      .equals(workout.id)
+      .toArray();
+    const counts: Record<string, number> = {};
+    for (const r of rows) counts[r.workoutExerciseId] = (counts[r.workoutExerciseId] ?? 0) + 1;
+    return counts;
+  }, [workout.id]);
+
+  if (!seeded) {
+    return <p className="p-6 text-center text-muted">Chargement de la séance...</p>;
+  }
+
+  const current = workout.exercises[selected];
+
+  return (
+    <div className="mx-auto max-w-lg px-4 pb-8">
+      <div className="flex items-center justify-between pt-4">
+        <h1 className="text-lg font-semibold">{workout.name}</h1>
+        <Link
+          href={`/workouts/${workout.id}`}
+          className="rounded-full border border-border px-3 py-1.5 text-sm text-muted"
+        >
+          Terminer
+        </Link>
+      </div>
+
+      {(!online || (pendingCount ?? 0) > 0) && (
+        <div
+          className={clsx(
+            "mt-2 flex items-center justify-between rounded-lg px-3 py-2 text-sm",
+            !online ? "bg-amber-500/15 text-amber-600" : "bg-accent/10 text-accent"
+          )}
+        >
+          <span>
+            {!online
+              ? "Hors-ligne — tes séries restent enregistrées sur l'appareil."
+              : `${pendingCount} série(s) en attente de synchronisation...`}
+          </span>
+          {online && (
+            <button onClick={() => flushQueue()} className="underline">
+              Réessayer
+            </button>
+          )}
+        </div>
+      )}
+
+      <div className="mt-3 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
+        {workout.exercises.map((item, i) => {
+          const done = doneByExercise?.[item.id] ?? 0;
+          return (
+            <button
+              key={item.id}
+              onClick={() => setSelected(i)}
+              className={clsx(
+                "shrink-0 rounded-full border px-3 py-2 text-sm font-medium",
+                i === selected
+                  ? "border-accent bg-accent text-accent-foreground"
+                  : "border-border bg-surface"
+              )}
+            >
+              {done >= item.plannedSets ? "✓ " : ""}
+              {item.exercise.name}
+            </button>
+          );
+        })}
+      </div>
+
+      {current ? (
+        <div className="mt-4">
+          <SetLogger workoutId={workout.id} item={current} />
+          <div className="mt-5 flex justify-between text-sm">
+            <button
+              disabled={selected === 0}
+              onClick={() => setSelected((s) => s - 1)}
+              className="text-muted disabled:opacity-30"
+            >
+              ← Exercice précédent
+            </button>
+            <button
+              disabled={selected === workout.exercises.length - 1}
+              onClick={() => setSelected((s) => s + 1)}
+              className="text-accent font-medium disabled:opacity-30"
+            >
+              Exercice suivant →
+            </button>
+          </div>
+        </div>
+      ) : (
+        <p className="mt-8 text-center text-muted">Aucun exercice dans cette séance.</p>
+      )}
+    </div>
+  );
+}

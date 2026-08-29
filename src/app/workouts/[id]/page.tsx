@@ -1,0 +1,45 @@
+import { notFound } from "next/navigation";
+import { prisma } from "@/lib/db";
+import { WorkoutEditor } from "@/components/workouts/WorkoutEditor";
+
+export default async function WorkoutDetailPage({
+  params,
+}: PageProps<"/workouts/[id]">) {
+  const { id } = await params;
+  const workout = await prisma.workout.findUnique({
+    where: { id },
+    include: {
+      exercises: {
+        orderBy: { order: "asc" },
+        include: { exercise: true },
+      },
+    },
+  });
+
+  if (!workout) notFound();
+
+  return (
+    <WorkoutEditor
+      workout={{
+        id: workout.id,
+        name: workout.name,
+        date: workout.date ? workout.date.toISOString() : null,
+        isTemplate: workout.isTemplate,
+        exercises: workout.exercises.map((we) => ({
+          id: we.id,
+          order: we.order,
+          plannedSets: we.plannedSets,
+          exercise: {
+            id: we.exercise.id,
+            name: we.exercise.name,
+            category: we.exercise.category,
+            bodyPart: we.exercise.bodyPart,
+            equipment: we.exercise.equipment,
+            target: we.exercise.target,
+            image: we.exercise.image,
+          },
+        })),
+      }}
+    />
+  );
+}
