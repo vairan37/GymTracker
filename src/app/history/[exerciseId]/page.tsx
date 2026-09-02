@@ -76,9 +76,13 @@ export default async function ExerciseHistoryPage({
       ) : (
         <>
           <section className="mt-4 rounded-2xl border border-border bg-surface p-4">
-            <h2 className="text-sm font-medium text-muted">Charge max par séance (kg)</h2>
+            <h2 className="text-sm font-medium text-muted">Charge max par séance</h2>
             <div className="mt-2">
-              <Sparkline values={ordered.map((s) => s.maxWeight)} />
+              <Sparkline
+                values={ordered.map((s) => s.maxWeight)}
+                dates={ordered.map((s) => s.date.toISOString())}
+                unit="kg"
+              />
             </div>
           </section>
 
