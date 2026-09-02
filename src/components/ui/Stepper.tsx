@@ -22,9 +22,9 @@ export function Stepper({
   }
 
   return (
-    <div className="flex-1">
+    <div className="w-full min-w-0 flex-1">
       <p className="text-center text-xs font-medium text-muted">{label}</p>
-      <div className="mt-1 flex items-center justify-center gap-1">
+      <div className="mt-1 flex items-center justify-center gap-0.5">
         <button
           type="button"
           aria-label={`Diminuer ${label}`}
@@ -38,7 +38,7 @@ export function Stepper({
           inputMode="decimal"
           value={value}
           onChange={(e) => onChange(clamp(Number(e.target.value) || 0))}
-          className="w-16 rounded-lg border border-border bg-surface px-1 py-2 text-center text-lg font-semibold tabular-nums"
+          className="w-14 min-w-0 rounded-lg border border-border bg-surface px-1 py-2 text-center text-lg font-semibold tabular-nums"
         />
         <button
           type="button"

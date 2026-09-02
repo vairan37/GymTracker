@@ -109,10 +109,12 @@ export function SetLogger({
       )}
 
       <div className="mt-4 rounded-2xl border border-border bg-surface p-4">
-        <div className="flex gap-2">
+        <div className="grid grid-cols-2 gap-2">
           <Stepper label="Reps" value={reps} onChange={setReps} step={1} />
           <Stepper label="Poids" value={weight} onChange={setWeight} step={2.5} unit="kg" />
-          <Stepper label="RPE" value={rpe} onChange={setRpe} step={0.5} min={1} max={10} />
+        </div>
+        <div className="mt-2">
+          <Stepper label="RPE (difficulté)" value={rpe} onChange={setRpe} step={0.5} min={1} max={10} />
         </div>
         <button
           onClick={handleLogSet}
