@@ -2,6 +2,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { prisma } from "@/lib/db";
 
+export const dynamic = "force-dynamic";
+
 export default async function HistoryPage() {
   const exercises = await prisma.exercise.findMany({
     where: { workoutExercises: { some: { setLogs: { some: {} } } } },

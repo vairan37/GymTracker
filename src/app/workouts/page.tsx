@@ -2,6 +2,8 @@ import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { DeleteWorkoutButton } from "@/components/workouts/DeleteWorkoutButton";
 
+export const dynamic = "force-dynamic";
+
 function formatDate(date: Date | null) {
   if (!date) return null;
   return new Intl.DateTimeFormat("fr-FR", {
