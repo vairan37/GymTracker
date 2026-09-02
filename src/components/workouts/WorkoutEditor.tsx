@@ -2,9 +2,22 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
+import {
+  DndContext,
+  PointerSensor,
+  TouchSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  arrayMove,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
 import { ExercisePicker } from "./ExercisePicker";
+import { SortableExerciseItem } from "./SortableExerciseItem";
 import type { ExerciseSummary } from "@/lib/types";
 
 export type WorkoutExerciseItem = {
@@ -102,11 +115,20 @@ export function WorkoutEditor({ workout }: { workout: WorkoutEditorData }) {
     });
   }
 
-  async function move(index: number, direction: -1 | 1) {
-    const target = index + direction;
-    if (target < 0 || target >= items.length) return;
-    const reordered = [...items];
-    [reordered[index], reordered[target]] = [reordered[target], reordered[index]];
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 5 } })
+  );
+
+  async function handleDragEnd(event: DragEndEvent) {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+
+    const oldIndex = items.findIndex((i) => i.id === active.id);
+    const newIndex = items.findIndex((i) => i.id === over.id);
+    if (oldIndex === -1 || newIndex === -1) return;
+
+    const reordered = arrayMove(items, oldIndex, newIndex);
     setItems(reordered);
     await Promise.all(
       reordered.map((item, i) =>
@@ -208,64 +230,23 @@ export function WorkoutEditor({ workout }: { workout: WorkoutEditorData }) {
         </div>
       </div>
 
-      <ul className="mt-5 space-y-2">
-        {items.map((item, index) => (
-          <li
-            key={item.id}
-            className="flex items-center gap-3 rounded-xl border border-border bg-surface p-3"
-          >
-            <Image
-              src={item.exercise.image}
-              alt=""
-              width={48}
-              height={48}
-              unoptimized
-              className="h-12 w-12 shrink-0 rounded-lg object-cover bg-background"
-            />
-            <div className="min-w-0 flex-1">
-              <p className="truncate font-medium">{item.exercise.name}</p>
-              <div className="mt-1 flex items-center gap-2">
-                <label className="text-sm text-muted">Séries prévues</label>
-                <input
-                  type="number"
-                  min={1}
-                  max={20}
-                  value={item.plannedSets}
-                  onChange={(e) =>
-                    updatePlannedSets(item.id, Number(e.target.value) || 1)
-                  }
-                  className="w-14 rounded-md border border-border bg-background px-2 py-1 text-center"
-                />
-              </div>
-            </div>
-            <div className="flex flex-col gap-1">
-              <button
-                aria-label="Monter"
-                onClick={() => move(index, -1)}
-                disabled={index === 0}
-                className="rounded-md border border-border px-2 py-0.5 text-sm disabled:opacity-30"
-              >
-                ↑
-              </button>
-              <button
-                aria-label="Descendre"
-                onClick={() => move(index, 1)}
-                disabled={index === items.length - 1}
-                className="rounded-md border border-border px-2 py-0.5 text-sm disabled:opacity-30"
-              >
-                ↓
-              </button>
-            </div>
-            <button
-              aria-label="Retirer"
-              onClick={() => removeExercise(item.id)}
-              className="shrink-0 rounded-md border border-border px-2 py-1 text-sm text-red-500"
-            >
-              ✕
-            </button>
-          </li>
-        ))}
-      </ul>
+      <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
+        <SortableContext
+          items={items.map((i) => i.id)}
+          strategy={verticalListSortingStrategy}
+        >
+          <ul className="mt-5 space-y-2">
+            {items.map((item) => (
+              <SortableExerciseItem
+                key={item.id}
+                item={item}
+                onPlannedSetsChange={updatePlannedSets}
+                onRemove={removeExercise}
+              />
+            ))}
+          </ul>
+        </SortableContext>
+      </DndContext>
 
       <div className="mt-3 flex gap-2">
         <button
