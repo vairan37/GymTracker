@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build:sw": "tsc --noEmit -p tsconfig.sw.json && serwist build serwist.config.mjs",
-    "prebuild": "npm run build:sw",
+    "prebuild": "prisma generate && npm run build:sw",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
