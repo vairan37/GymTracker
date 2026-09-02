@@ -68,7 +68,7 @@ export function ActiveSession({
   const current = workout.exercises[selected];
 
   return (
-    <div className="mx-auto max-w-lg px-4 pb-8">
+    <div className="mx-auto max-w-lg px-4 pb-80">
       <div className="flex items-center justify-between pt-4">
         <h1 className="text-lg font-semibold">{workout.name}</h1>
         <Link

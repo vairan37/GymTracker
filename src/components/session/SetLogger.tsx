@@ -56,6 +56,7 @@ export function SetLogger({
 
   const done = sets?.length ?? 0;
   const target = item.plannedSets;
+  const slots = Math.max(target, done);
 
   return (
     <div>
@@ -76,57 +77,70 @@ export function SetLogger({
         </div>
       </div>
 
-      {sets && sets.length > 0 && (
-        <ul className="mt-3 space-y-1.5">
-          {sets.map((s) => (
+      <ul className="mt-3 space-y-1.5">
+        {Array.from({ length: slots }, (_, i) => {
+          const s = sets?.[i];
+          if (s) {
+            return (
+              <li
+                key={s.clientId}
+                className="flex items-center justify-between rounded-lg border border-border bg-surface px-3 py-2 text-sm"
+              >
+                <span>
+                  Série {s.setNumber} — {s.weight ?? "–"} kg × {s.reps ?? "–"} reps
+                  {s.rpe != null && <> · RPE {s.rpe}</>}
+                </span>
+                <span className="flex items-center gap-2">
+                  {s.syncedAt ? (
+                    <span className="text-xs text-muted">✓</span>
+                  ) : (
+                    <span className="text-xs text-accent" title="En attente de synchronisation">
+                      ⏳
+                    </span>
+                  )}
+                  <button
+                    aria-label="Supprimer la série"
+                    onClick={() => deleteSet(s.clientId)}
+                    className="text-muted"
+                  >
+                    ✕
+                  </button>
+                </span>
+              </li>
+            );
+          }
+          return (
             <li
-              key={s.clientId}
-              className="flex items-center justify-between rounded-lg border border-border bg-surface px-3 py-2 text-sm"
+              key={`upcoming-${i}`}
+              className="rounded-lg border border-dashed border-border px-3 py-2 text-sm text-muted"
             >
-              <span>
-                Série {s.setNumber} — {s.weight ?? "–"} kg × {s.reps ?? "–"} reps
-                {s.rpe != null && <> · RPE {s.rpe}</>}
-              </span>
-              <span className="flex items-center gap-2">
-                {s.syncedAt ? (
-                  <span className="text-xs text-muted">✓</span>
-                ) : (
-                  <span className="text-xs text-accent" title="En attente de synchronisation">
-                    ⏳
-                  </span>
-                )}
-                <button
-                  aria-label="Supprimer la série"
-                  onClick={() => deleteSet(s.clientId)}
-                  className="text-muted"
-                >
-                  ✕
-                </button>
-              </span>
+              Série {i + 1} — à venir
             </li>
-          ))}
-        </ul>
-      )}
-
-      <div className="mt-4 rounded-2xl border border-border bg-surface p-4">
-        <div className="grid grid-cols-2 gap-2">
-          <Stepper label="Reps" value={reps} onChange={setReps} step={1} />
-          <Stepper label="Poids" value={weight} onChange={setWeight} step={2.5} unit="kg" />
-        </div>
-        <div className="mt-2">
-          <Stepper label="RPE (difficulté)" value={rpe} onChange={setRpe} step={0.5} min={1} max={10} />
-        </div>
-        <button
-          onClick={handleLogSet}
-          className="mt-4 w-full rounded-full bg-accent py-4 text-lg font-semibold text-accent-foreground active:scale-[0.98] transition-transform"
-        >
-          Valider la série {done + 1}
-        </button>
-      </div>
+          );
+        })}
+      </ul>
 
       {sets && sets.length > 0 && (
         <EditLastSet clientId={sets[sets.length - 1].clientId} />
       )}
+
+      <div className="fixed bottom-20 left-0 right-0 z-30 mx-auto max-w-lg px-4">
+        <div className="rounded-2xl border border-border bg-surface p-4 shadow-lg">
+          <div className="grid grid-cols-2 gap-2">
+            <Stepper label="Reps" value={reps} onChange={setReps} step={1} />
+            <Stepper label="Poids" value={weight} onChange={setWeight} step={2.5} unit="kg" />
+          </div>
+          <div className="mt-2">
+            <Stepper label="RPE (difficulté)" value={rpe} onChange={setRpe} step={0.5} min={1} max={10} />
+          </div>
+          <button
+            onClick={handleLogSet}
+            className="mt-4 w-full rounded-full bg-accent py-4 text-lg font-semibold text-accent-foreground active:scale-[0.98] transition-transform"
+          >
+            Valider la série {done + 1}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
