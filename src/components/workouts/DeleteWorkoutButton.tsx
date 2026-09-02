@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Trash2 } from "lucide-react";
 
 export function DeleteWorkoutButton({
   workoutId,
@@ -34,7 +35,7 @@ export function DeleteWorkoutButton({
       disabled={busy}
       className="shrink-0 rounded-full border border-border p-2 text-sm text-red-500 disabled:opacity-50"
     >
-      🗑
+      <Trash2 className="h-4 w-4" />
     </button>
   );
 }

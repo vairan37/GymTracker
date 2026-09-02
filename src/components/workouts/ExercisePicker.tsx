@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
+import { Info } from "lucide-react";
 import { ExerciseDetailSheet } from "./ExerciseDetailSheet";
 import type { ExerciseSummary } from "@/lib/types";
 
@@ -93,7 +94,7 @@ export function ExercisePicker({
                 onClick={() => setDetailsFor(exercise)}
                 className="shrink-0 rounded-full border border-border px-3 py-2 text-sm text-muted"
               >
-                ⓘ
+                <Info className="h-4 w-4" />
               </button>
             </li>
           ))}

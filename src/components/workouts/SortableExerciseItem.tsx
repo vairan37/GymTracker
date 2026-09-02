@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { GripVertical } from "lucide-react";
+import { GripVertical, X } from "lucide-react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import type { WorkoutExerciseItem } from "./WorkoutEditor";
@@ -69,7 +69,7 @@ export function SortableExerciseItem({
         onClick={() => onRemove(item.id)}
         className="shrink-0 rounded-md border border-border px-2 py-1 text-sm text-red-500"
       >
-        ✕
+        <X className="h-4 w-4" />
       </button>
     </li>
   );

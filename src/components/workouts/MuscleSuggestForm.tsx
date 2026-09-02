@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
+import { ChevronLeft, Check, Info } from "lucide-react";
 import { bodyPartLabel } from "@/lib/bodyPartLabels";
 import { ExerciseDetailSheet } from "./ExerciseDetailSheet";
 import type { ExerciseSummary } from "@/lib/types";
@@ -145,9 +146,9 @@ export function MuscleSuggestForm({
       <div className="flex items-center justify-between pt-4">
         <button
           onClick={() => setStep("muscles")}
-          className="rounded-full border border-border px-3 py-1.5 text-sm text-muted"
+          className="flex items-center gap-1 rounded-full border border-border px-3 py-1.5 text-sm text-muted"
         >
-          ← Muscles
+          <ChevronLeft className="h-4 w-4" /> Muscles
         </button>
         <p className="text-sm text-muted">
           {selectedMuscles.map(bodyPartLabel).join(", ")}
@@ -186,7 +187,7 @@ export function MuscleSuggestForm({
                       : "border-border"
                   )}
                 >
-                  {isChecked ? "✓" : ""}
+                  {isChecked && <Check className="h-3.5 w-3.5" />}
                 </span>
                 <Image
                   src={exercise.image}
@@ -209,7 +210,7 @@ export function MuscleSuggestForm({
                 onClick={() => setDetailsFor(exercise)}
                 className="shrink-0 rounded-full border border-border px-3 py-2 text-sm text-muted"
               >
-                ⓘ
+                <Info className="h-4 w-4" />
               </button>
             </li>
           );

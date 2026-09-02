@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ArrowLeft, Target, Dumbbell } from "lucide-react";
 import { prisma } from "@/lib/db";
 
 export default async function ExerciseDetailPage({
@@ -19,9 +20,9 @@ export default async function ExerciseDetailPage({
       <div className="flex items-center gap-3 pt-4">
         <Link
           href="/exercises"
-          className="rounded-full border border-border px-3 py-1.5 text-sm text-muted"
+          className="flex items-center gap-1 rounded-full border border-border px-3 py-1.5 text-sm text-muted"
         >
-          ← Retour
+          <ArrowLeft className="h-4 w-4" /> Retour
         </Link>
       </div>
 
@@ -39,11 +40,11 @@ export default async function ExerciseDetailPage({
       <h1 className="mt-4 text-xl font-semibold">{exercise.name}</h1>
 
       <div className="mt-2 flex flex-wrap gap-2 text-sm">
-        <span className="rounded-full bg-surface border border-border px-3 py-1 capitalize">
-          🎯 {exercise.target}
+        <span className="flex items-center gap-1 rounded-full bg-surface border border-border px-3 py-1 capitalize">
+          <Target className="h-4 w-4" /> {exercise.target}
         </span>
-        <span className="rounded-full bg-surface border border-border px-3 py-1 capitalize">
-          🏋️ {exercise.equipment}
+        <span className="flex items-center gap-1 rounded-full bg-surface border border-border px-3 py-1 capitalize">
+          <Dumbbell className="h-4 w-4" /> {exercise.equipment}
         </span>
         <span className="rounded-full bg-surface border border-border px-3 py-1 capitalize">
           {exercise.bodyPart}

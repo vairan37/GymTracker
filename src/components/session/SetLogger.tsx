@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Image from "next/image";
+import { Check, Clock, X } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { localDb } from "@/lib/offline/db";
 import { logSet, updateSet, deleteSet } from "@/lib/offline/sync";
@@ -92,18 +93,19 @@ export function SetLogger({
                 </span>
                 <span className="flex items-center gap-2">
                   {s.syncedAt ? (
-                    <span className="text-xs text-muted">✓</span>
+                    <Check className="h-3.5 w-3.5 text-muted" />
                   ) : (
-                    <span className="text-xs text-accent" title="En attente de synchronisation">
-                      ⏳
-                    </span>
+                    <Clock
+                      className="h-3.5 w-3.5 text-accent"
+                      aria-label="En attente de synchronisation"
+                    />
                   )}
                   <button
                     aria-label="Supprimer la série"
                     onClick={() => deleteSet(s.clientId)}
                     className="text-muted"
                   >
-                    ✕
+                    <X className="h-4 w-4" />
                   </button>
                 </span>
               </li>

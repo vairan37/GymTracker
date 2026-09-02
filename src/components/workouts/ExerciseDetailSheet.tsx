@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
+import { ArrowLeft, Target, Dumbbell } from "lucide-react";
 import type { ExerciseDetail, ExerciseSummary } from "@/lib/types";
 
 export function ExerciseDetailSheet({
@@ -36,9 +37,9 @@ export function ExerciseDetailSheet({
       <div className="flex items-center gap-2 border-b border-border p-3">
         <button
           onClick={onClose}
-          className="shrink-0 rounded-full border border-border px-3 py-2 text-sm text-muted"
+          className="flex shrink-0 items-center gap-1 rounded-full border border-border px-3 py-2 text-sm text-muted"
         >
-          ← Retour
+          <ArrowLeft className="h-4 w-4" /> Retour
         </button>
       </div>
 
@@ -66,11 +67,11 @@ export function ExerciseDetailSheet({
             <h1 className="mt-4 text-xl font-semibold">{detail.name}</h1>
 
             <div className="mt-2 flex flex-wrap gap-2 text-sm">
-              <span className="rounded-full border border-border bg-surface px-3 py-1 capitalize">
-                🎯 {detail.target}
+              <span className="flex items-center gap-1 rounded-full border border-border bg-surface px-3 py-1 capitalize">
+                <Target className="h-4 w-4" /> {detail.target}
               </span>
-              <span className="rounded-full border border-border bg-surface px-3 py-1 capitalize">
-                🏋️ {detail.equipment}
+              <span className="flex items-center gap-1 rounded-full border border-border bg-surface px-3 py-1 capitalize">
+                <Dumbbell className="h-4 w-4" /> {detail.equipment}
               </span>
               <span className="rounded-full border border-border bg-surface px-3 py-1 capitalize">
                 {detail.bodyPart}

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import clsx from "clsx";
+import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { localDb } from "@/lib/offline/db";
 import { seedFromServer, flushQueue } from "@/lib/offline/sync";
@@ -107,13 +108,13 @@ export function ActiveSession({
               key={item.id}
               onClick={() => setSelected(i)}
               className={clsx(
-                "shrink-0 rounded-full border px-3 py-2 text-sm font-medium",
+                "flex shrink-0 items-center gap-1 rounded-full border px-3 py-2 text-sm font-medium",
                 i === selected
                   ? "border-accent bg-accent text-accent-foreground"
                   : "border-border bg-surface"
               )}
             >
-              {done >= item.plannedSets ? "✓ " : ""}
+              {done >= item.plannedSets && <Check className="h-3.5 w-3.5" />}
               {item.exercise.name}
             </button>
           );
@@ -127,16 +128,16 @@ export function ActiveSession({
             <button
               disabled={selected === 0}
               onClick={() => setSelected((s) => s - 1)}
-              className="text-muted disabled:opacity-30"
+              className="flex items-center gap-1 text-muted disabled:opacity-30"
             >
-              ← Exercice précédent
+              <ChevronLeft className="h-4 w-4" /> Exercice précédent
             </button>
             <button
               disabled={selected === workout.exercises.length - 1}
               onClick={() => setSelected((s) => s + 1)}
-              className="text-accent font-medium disabled:opacity-30"
+              className="flex items-center gap-1 text-accent font-medium disabled:opacity-30"
             >
-              Exercice suivant →
+              Exercice suivant <ChevronRight className="h-4 w-4" />
             </button>
           </div>
         </div>

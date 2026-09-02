@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ArrowLeft, Pencil, Trash2 } from "lucide-react";
 import {
   DndContext,
   PointerSensor,
@@ -197,7 +198,7 @@ export function WorkoutEditor({ workout }: { workout: WorkoutEditorData }) {
               className="flex items-center gap-1.5 truncate text-left"
             >
               <h1 className="truncate text-xl font-semibold">{name}</h1>
-              <span className="shrink-0 text-sm text-muted">✎</span>
+              <Pencil className="h-3.5 w-3.5 shrink-0 text-muted" />
             </button>
           )}
           {workout.isTemplate ? (
@@ -219,13 +220,13 @@ export function WorkoutEditor({ workout }: { workout: WorkoutEditorData }) {
             disabled={deleting}
             className="rounded-full border border-border px-3 py-1.5 text-sm text-red-500 disabled:opacity-50"
           >
-            🗑
+            <Trash2 className="h-4 w-4" />
           </button>
           <Link
             href="/workouts"
-            className="rounded-full border border-border px-3 py-1.5 text-sm text-muted"
+            className="flex items-center gap-1 rounded-full border border-border px-3 py-1.5 text-sm text-muted"
           >
-            ← Séances
+            <ArrowLeft className="h-4 w-4" /> Séances
           </Link>
         </div>
       </div>
