@@ -1,0 +1,114 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Image from "next/image";
+import type { ExerciseDetail, ExerciseSummary } from "@/lib/types";
+
+export function ExerciseDetailSheet({
+  exercise,
+  onAdd,
+  onClose,
+}: {
+  exercise: ExerciseSummary;
+  onAdd: (exercise: ExerciseSummary) => void;
+  onClose: () => void;
+}) {
+  const [detail, setDetail] = useState<ExerciseDetail | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`/api/exercises/${exercise.id}`, { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : Promise.reject()))
+      .then((data) => setDetail(data.exercise))
+      .catch(() => setFailed(true));
+    return () => controller.abort();
+  }, [exercise.id]);
+
+  const secondaryMuscles = detail?.secondaryMuscles ?? [];
+  const steps = detail?.instructionStepsFr ?? [];
+
+  return (
+    <div className="fixed inset-0 z-[60] flex flex-col bg-background">
+      <div className="flex items-center gap-2 border-b border-border p-3">
+        <button
+          onClick={onClose}
+          className="shrink-0 rounded-full border border-border px-3 py-2 text-sm text-muted"
+        >
+          ← Retour
+        </button>
+      </div>
+
+      <div className="flex-1 overflow-y-auto px-4 pb-24 pt-3">
+        {!detail && !failed && (
+          <p className="mt-6 text-center text-muted">Chargement...</p>
+        )}
+        {failed && (
+          <p className="mt-6 text-center text-muted">Impossible de charger le détail.</p>
+        )}
+
+        {detail && (
+          <>
+            <div className="overflow-hidden rounded-2xl border border-border bg-surface">
+              <Image
+                src={detail.gifUrl}
+                alt={detail.name}
+                width={360}
+                height={360}
+                unoptimized
+                className="mx-auto h-64 w-64 object-contain"
+              />
+            </div>
+
+            <h1 className="mt-4 text-xl font-semibold">{detail.name}</h1>
+
+            <div className="mt-2 flex flex-wrap gap-2 text-sm">
+              <span className="rounded-full border border-border bg-surface px-3 py-1 capitalize">
+                🎯 {detail.target}
+              </span>
+              <span className="rounded-full border border-border bg-surface px-3 py-1 capitalize">
+                🏋️ {detail.equipment}
+              </span>
+              <span className="rounded-full border border-border bg-surface px-3 py-1 capitalize">
+                {detail.bodyPart}
+              </span>
+            </div>
+
+            {secondaryMuscles.length > 0 && (
+              <p className="mt-3 text-sm text-muted">
+                Muscles secondaires : {secondaryMuscles.join(", ")}
+              </p>
+            )}
+
+            {steps.length > 0 && (
+              <div className="mt-5">
+                <h2 className="font-medium">Instructions</h2>
+                <ol className="mt-2 space-y-2">
+                  {steps.map((step, i) => (
+                    <li key={i} className="flex gap-3 text-sm">
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground text-xs font-semibold">
+                        {i + 1}
+                      </span>
+                      <span className="pt-0.5">{step}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            )}
+
+            <p className="mt-6 text-xs text-muted">{detail.attribution}</p>
+          </>
+        )}
+      </div>
+
+      <div className="fixed bottom-0 left-0 right-0 z-[70] border-t border-border bg-surface p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
+        <button
+          onClick={() => onAdd(exercise)}
+          className="w-full rounded-full bg-accent py-3.5 font-medium text-accent-foreground active:scale-[0.98] transition-transform"
+        >
+          Ajouter cet exercice
+        </button>
+      </div>
+    </div>
+  );
+}

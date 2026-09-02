@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
+import { ExerciseDetailSheet } from "./ExerciseDetailSheet";
 import type { ExerciseSummary } from "@/lib/types";
 
 export function ExercisePicker({
@@ -14,6 +15,7 @@ export function ExercisePicker({
   const [q, setQ] = useState("");
   const [results, setResults] = useState<ExerciseSummary[]>([]);
   const [loading, setLoading] = useState(false);
+  const [detailsFor, setDetailsFor] = useState<ExerciseSummary | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -63,10 +65,13 @@ export function ExercisePicker({
         )}
         <ul className="space-y-2">
           {results.map((exercise) => (
-            <li key={exercise.id}>
+            <li
+              key={exercise.id}
+              className="flex items-center gap-2 rounded-xl border border-border bg-surface p-3"
+            >
               <button
                 onClick={() => onAdd(exercise)}
-                className="flex w-full items-center gap-3 rounded-xl border border-border bg-surface p-3 text-left active:scale-[0.98] transition-transform"
+                className="flex min-w-0 flex-1 items-center gap-3 text-left active:scale-[0.98] transition-transform"
               >
                 <Image
                   src={exercise.image}
@@ -83,10 +88,28 @@ export function ExercisePicker({
                   </p>
                 </div>
               </button>
+              <button
+                aria-label={`Voir le détail de ${exercise.name}`}
+                onClick={() => setDetailsFor(exercise)}
+                className="shrink-0 rounded-full border border-border px-3 py-2 text-sm text-muted"
+              >
+                ⓘ
+              </button>
             </li>
           ))}
         </ul>
       </div>
+
+      {detailsFor && (
+        <ExerciseDetailSheet
+          exercise={detailsFor}
+          onAdd={(exercise) => {
+            setDetailsFor(null);
+            onAdd(exercise);
+          }}
+          onClose={() => setDetailsFor(null)}
+        />
+      )}
     </div>
   );
 }
