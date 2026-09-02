@@ -20,7 +20,6 @@ export async function GET(request: NextRequest) {
     ...(bodyParts ? { bodyPart: { in: bodyParts } } : {}),
   };
 
-  const dbStart = Date.now();
   const exercises = await prisma.exercise.findMany({
     where,
     orderBy: { name: "asc" },
@@ -35,7 +34,6 @@ export async function GET(request: NextRequest) {
       image: true,
     },
   });
-  const dbMs = Date.now() - dbStart;
 
-  return NextResponse.json({ exercises }, { headers: { "Server-Timing": `db;dur=${dbMs}` } });
+  return NextResponse.json({ exercises });
 }
