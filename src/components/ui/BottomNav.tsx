@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import clsx from "clsx";
+import { Dumbbell, ChartNoAxesCombined, BookOpen } from "lucide-react";
 
 const items = [
-  { href: "/exercises", label: "Exercices", icon: "📚" },
-  { href: "/workouts", label: "Séances", icon: "🏋️" },
-  { href: "/history", label: "Historique", icon: "📈" },
+  { href: "/exercises", label: "Exercices", icon: <BookOpen className="h-5 w-5" /> },
+  { href: "/workouts", label: "Séances", icon: <Dumbbell className="h-5 w-5" /> },
+  { href: "/history", label: "Historique", icon: <ChartNoAxesCombined className="h-5 w-5"/> },
 ];
 
 export function BottomNav() {
