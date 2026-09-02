@@ -6,11 +6,14 @@ import type { ExerciseDetail, ExerciseSummary } from "@/lib/types";
 
 export function ExerciseDetailSheet({
   exercise,
-  onAdd,
+  actionLabel,
+  onAction,
   onClose,
 }: {
   exercise: ExerciseSummary;
-  onAdd: (exercise: ExerciseSummary) => void;
+  /** Label for the primary action button (e.g. "Ajouter cet exercice", "Sélectionner"). */
+  actionLabel: string;
+  onAction: () => void;
   onClose: () => void;
 }) {
   const [detail, setDetail] = useState<ExerciseDetail | null>(null);
@@ -103,10 +106,10 @@ export function ExerciseDetailSheet({
 
       <div className="fixed bottom-0 left-0 right-0 z-[70] border-t border-border bg-surface p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
         <button
-          onClick={() => onAdd(exercise)}
+          onClick={onAction}
           className="w-full rounded-full bg-accent py-3.5 font-medium text-accent-foreground active:scale-[0.98] transition-transform"
         >
-          Ajouter cet exercice
+          {actionLabel}
         </button>
       </div>
     </div>

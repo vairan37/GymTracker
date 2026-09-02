@@ -103,9 +103,10 @@ export function ExercisePicker({
       {detailsFor && (
         <ExerciseDetailSheet
           exercise={detailsFor}
-          onAdd={(exercise) => {
+          actionLabel="Ajouter cet exercice"
+          onAction={() => {
+            onAdd(detailsFor);
             setDetailsFor(null);
-            onAdd(exercise);
           }}
           onClose={() => setDetailsFor(null)}
         />

@@ -6,6 +6,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import { bodyPartLabel } from "@/lib/bodyPartLabels";
+import { ExerciseDetailSheet } from "./ExerciseDetailSheet";
 import type { ExerciseSummary } from "@/lib/types";
 
 export function MuscleSuggestForm({
@@ -26,6 +27,7 @@ export function MuscleSuggestForm({
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [detailsFor, setDetailsFor] = useState<ExerciseSummary | null>(null);
 
   function toggleMuscle(bodyPart: string) {
     setSelectedMuscles((prev) =>
@@ -164,16 +166,17 @@ export function MuscleSuggestForm({
         {filteredCandidates.map((exercise) => {
           const isChecked = checked.has(exercise.id);
           return (
-            <li key={exercise.id}>
+            <li
+              key={exercise.id}
+              className={clsx(
+                "flex items-center gap-2 rounded-xl border p-3",
+                isChecked ? "border-accent bg-accent/10" : "border-border bg-surface"
+              )}
+            >
               <button
                 type="button"
                 onClick={() => toggleExercise(exercise.id)}
-                className={clsx(
-                  "flex w-full items-center gap-3 rounded-xl border p-3 text-left active:scale-[0.98] transition-transform",
-                  isChecked
-                    ? "border-accent bg-accent/10"
-                    : "border-border bg-surface"
-                )}
+                className="flex min-w-0 flex-1 items-center gap-3 text-left active:scale-[0.98] transition-transform"
               >
                 <span
                   className={clsx(
@@ -200,6 +203,14 @@ export function MuscleSuggestForm({
                   </p>
                 </div>
               </button>
+              <button
+                type="button"
+                aria-label={`Voir le détail de ${exercise.name}`}
+                onClick={() => setDetailsFor(exercise)}
+                className="shrink-0 rounded-full border border-border px-3 py-2 text-sm text-muted"
+              >
+                ⓘ
+              </button>
             </li>
           );
         })}
@@ -221,6 +232,18 @@ export function MuscleSuggestForm({
             : `Ajouter ${checked.size ? `(${checked.size})` : ""}`}
         </button>
       </div>
+
+      {detailsFor && (
+        <ExerciseDetailSheet
+          exercise={detailsFor}
+          actionLabel={checked.has(detailsFor.id) ? "Retirer de la sélection" : "Sélectionner"}
+          onAction={() => {
+            toggleExercise(detailsFor.id);
+            setDetailsFor(null);
+          }}
+          onClose={() => setDetailsFor(null)}
+        />
+      )}
     </div>
   );
 }
