@@ -35,7 +35,6 @@ export function DeleteWorkoutButton({
       className="shrink-0 rounded-full border border-border p-2 text-sm text-red-500 disabled:opacity-50"
     >
       🗑
-      <p>Supprimer</p>
     </button>
   );
 }
