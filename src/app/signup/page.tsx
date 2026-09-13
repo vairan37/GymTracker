@@ -52,7 +52,7 @@ export default function SignupPage() {
 
   return (
     <div className="mx-auto max-w-lg px-4 pb-8">
-      <h1 className="pt-4 text-xl font-semibold">Créer un compte</h1>
+      <h1 className="pt-4 text-xl font-heading font-bold">Créer un compte</h1>
 
       <form onSubmit={handleSubmit} className="mt-5 space-y-4">
         <div>

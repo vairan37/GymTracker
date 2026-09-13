@@ -64,7 +64,7 @@ export function ExerciseDetailSheet({
               />
             </div>
 
-            <h1 className="mt-4 text-xl font-semibold">{detail.name}</h1>
+            <h1 className="mt-4 text-xl font-heading font-bold">{detail.name}</h1>
 
             <div className="mt-2 flex flex-wrap gap-2 text-sm">
               <span className="flex items-center gap-1 rounded-full border border-border bg-surface px-3 py-1 capitalize">

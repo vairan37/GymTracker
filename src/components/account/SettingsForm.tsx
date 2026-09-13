@@ -1,0 +1,138 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import clsx from "clsx";
+import { ArrowLeft } from "lucide-react";
+import { useState, useTransition } from "react";
+import { COLOR_PRESETS, type SecondaryColor, type ThemeMode } from "@/lib/theme";
+import { LogoutButton } from "@/components/system/LogoutButton";
+
+type Prefs = {
+  units: string;
+  weeklyGoal: number;
+  secondaryColor: string;
+  theme: string;
+};
+
+export function SettingsForm({ initial }: { initial: Prefs }) {
+  const router = useRouter();
+  const [prefs, setPrefs] = useState(initial);
+  const [, startTransition] = useTransition();
+
+  function patch(data: Partial<Prefs>) {
+    setPrefs((p) => ({ ...p, ...data }));
+    startTransition(async () => {
+      await fetch("/api/account", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      router.refresh();
+    });
+  }
+
+  return (
+    <div className="mx-auto max-w-lg px-4 pb-8">
+      <div className="flex items-center gap-3 pt-4">
+        <Link
+          href="/account"
+          className="flex items-center gap-1 rounded-full border border-border px-3 py-1.5 text-sm text-muted"
+        >
+          <ArrowLeft className="h-4 w-4" /> Retour
+        </Link>
+        <h1 className="text-lg font-heading font-bold">Paramètres</h1>
+      </div>
+
+      <h2 className="mt-6 mb-2 text-xs font-heading font-bold uppercase tracking-wide text-muted">
+        Unités de poids
+      </h2>
+      <div className="flex gap-1 rounded-btn bg-surface p-1">
+        {(["kg", "lb"] as const).map((u) => (
+          <button
+            key={u}
+            onClick={() => patch({ units: u })}
+            className={clsx(
+              "flex-1 rounded-sm py-2 text-sm font-semibold",
+              prefs.units === u ? "bg-accent text-accent-foreground" : "text-muted"
+            )}
+          >
+            {u}
+          </button>
+        ))}
+      </div>
+      <p className="mt-1 text-xs text-muted">
+        Change seulement l&apos;unité affichée — les poids déjà enregistrés ne sont pas convertis.
+      </p>
+
+      <div className="hr my-6 h-px bg-border" />
+
+      <h2 className="mb-2 text-xs font-heading font-bold uppercase tracking-wide text-muted">Apparence</h2>
+      <span className="text-xs font-semibold text-muted">Couleur secondaire</span>
+      <div className="mt-2 flex gap-3">
+        {(Object.keys(COLOR_PRESETS) as SecondaryColor[]).map((k) => (
+          <button
+            key={k}
+            aria-label={COLOR_PRESETS[k].name}
+            onClick={() => patch({ secondaryColor: k })}
+            className="h-8 w-8 rounded-full box-border"
+            style={{
+              background: COLOR_PRESETS[k][500],
+              border: prefs.secondaryColor === k ? "3px solid var(--foreground)" : "3px solid transparent",
+            }}
+          />
+        ))}
+      </div>
+
+      <div className="mt-4 flex gap-1 rounded-btn bg-surface p-1">
+        {(
+          [
+            { key: "light", label: "Clair" },
+            { key: "dark", label: "Sombre" },
+            { key: "system", label: "Système" },
+          ] as { key: ThemeMode; label: string }[]
+        ).map((t) => (
+          <button
+            key={t.key}
+            onClick={() => patch({ theme: t.key })}
+            className={clsx(
+              "flex-1 rounded-sm py-2 text-sm font-semibold",
+              prefs.theme === t.key ? "bg-accent text-accent-foreground" : "text-muted"
+            )}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="hr my-6 h-px bg-border" />
+
+      <h2 className="mb-2 text-xs font-heading font-bold uppercase tracking-wide text-muted">Objectif</h2>
+      <div className="flex items-center justify-between">
+        <span className="text-sm font-semibold">Objectif hebdomadaire</span>
+        <div className="flex items-center gap-3">
+          <button
+            aria-label="Diminuer"
+            onClick={() => patch({ weeklyGoal: Math.max(1, prefs.weeklyGoal - 1) })}
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-surface"
+          >
+            −
+          </button>
+          <span className="w-4 text-center font-bold">{prefs.weeklyGoal}</span>
+          <button
+            aria-label="Augmenter"
+            onClick={() => patch({ weeklyGoal: Math.min(7, prefs.weeklyGoal + 1) })}
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-surface"
+          >
+            +
+          </button>
+        </div>
+      </div>
+
+      <div className="hr my-6 h-px bg-border" />
+
+      <h2 className="mb-2 text-xs font-heading font-bold uppercase tracking-wide text-muted">Compte</h2>
+      <LogoutButton />
+    </div>
+  );
+}

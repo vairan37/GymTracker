@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
 import { DeleteWorkoutButton } from "@/components/workouts/DeleteWorkoutButton";
+import { StartWorkoutButton } from "@/components/workouts/StartWorkoutButton";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +32,7 @@ export default async function WorkoutsPage() {
   return (
     <div className="mx-auto max-w-lg px-4 pb-8">
       <div className="flex items-center justify-between pt-4">
-        <h1 className="text-xl font-semibold">Séances</h1>
+        <h1 className="text-xl font-heading font-bold">Séances</h1>
         <Link
           href="/workouts/new"
           className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-foreground"
@@ -60,6 +61,7 @@ export default async function WorkoutsPage() {
                     {w._count.exercises} exercice(s)
                   </span>
                 </Link>
+                <StartWorkoutButton workoutId={w.id} isTemplate label="Démarrer" />
                 <DeleteWorkoutButton workoutId={w.id} name={w.name} isTemplate />
               </li>
             ))}
@@ -87,6 +89,7 @@ export default async function WorkoutsPage() {
                     {w._count.exercises} exercice(s)
                   </span>
                 </Link>
+                <StartWorkoutButton workoutId={w.id} isTemplate={false} label="Reprendre" />
                 <DeleteWorkoutButton workoutId={w.id} name={w.name} isTemplate={false} />
               </li>
             ))}

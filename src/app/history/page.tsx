@@ -1,59 +1,77 @@
-import Link from "next/link";
-import Image from "next/image";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
+import { getUserSetLogs, volumeOf, startOfWeek, isoDate } from "@/lib/stats";
+import { ProgressTabs } from "@/components/history/ProgressTabs";
 
 export const dynamic = "force-dynamic";
+
+const dateFormatter = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" });
 
 export default async function HistoryPage() {
   const userId = await requireUserId();
   if (!userId) redirect("/login");
 
-  const exercises = await prisma.exercise.findMany({
-    where: {
-      workoutExercises: {
-        some: { setLogs: { some: {} }, workout: { userId } },
-      },
-    },
-    orderBy: { name: "asc" },
-    select: { id: true, name: true, image: true, target: true },
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { units: true } });
+  if (!user) redirect("/login");
+
+  const [exercises, logs] = await Promise.all([
+    prisma.exercise.findMany({
+      where: { workoutExercises: { some: { setLogs: { some: {} }, workout: { userId } } } },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, image: true, target: true },
+    }),
+    getUserSetLogs(userId),
+  ]);
+
+  const lastByExercise = new Map<string, { weight: number | null; day: Date }>();
+  for (const l of logs) {
+    const cur = lastByExercise.get(l.exerciseId);
+    if (!cur || l.day >= cur.day) lastByExercise.set(l.exerciseId, { weight: l.weight, day: l.day });
+  }
+  const historyExercises = exercises.map((ex) => {
+    const last = lastByExercise.get(ex.id);
+    return {
+      id: ex.id,
+      name: ex.name,
+      image: ex.image,
+      target: ex.target,
+      lastLabel: last ? `${last.weight ?? "–"} ${user.units} max · ${dateFormatter.format(last.day)}` : "",
+    };
   });
 
-  return (
-    <div className="mx-auto max-w-lg px-4 pb-8">
-      <h1 className="pt-4 text-xl font-semibold">Historique</h1>
+  const totalVolume = logs.reduce((acc, l) => acc + volumeOf(l), 0);
+  const sessionIds = new Set(logs.map((l) => l.workoutId));
+  const statOverview = [
+    { label: "Volume total", value: (totalVolume / 1000).toFixed(1) + " t" },
+    { label: "Séances", value: String(sessionIds.size) },
+    { label: "Exercices suivis", value: String(historyExercises.length) },
+  ];
 
-      {exercises.length === 0 ? (
-        <p className="mt-6 text-center text-muted">
-          Aucune série enregistrée pour l&apos;instant. Lance une séance pour
-          commencer à suivre ta progression.
-        </p>
-      ) : (
-        <ul className="mt-4 space-y-2">
-          {exercises.map((ex) => (
-            <li key={ex.id}>
-              <Link
-                href={`/history/${ex.id}`}
-                className="flex items-center gap-3 rounded-xl border border-border bg-surface p-3"
-              >
-                <Image
-                  src={ex.image}
-                  alt=""
-                  width={48}
-                  height={48}
-                  unoptimized
-                  className="h-12 w-12 shrink-0 rounded-lg object-cover bg-background"
-                />
-                <div className="min-w-0">
-                  <p className="truncate font-medium">{ex.name}</p>
-                  <p className="truncate text-sm text-muted">{ex.target}</p>
-                </div>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+  const today = new Date();
+  const weeks = Array.from({ length: 8 }, (_, i) => {
+    const start = startOfWeek(today);
+    start.setDate(start.getDate() - (7 - i) * 7);
+    return start;
+  });
+  const volumeByWeek = new Map<string, number>();
+  for (const l of logs) {
+    const key = isoDate(startOfWeek(l.day));
+    volumeByWeek.set(key, (volumeByWeek.get(key) ?? 0) + volumeOf(l));
+  }
+  const weeklyValues = weeks.map((w) => volumeByWeek.get(isoDate(w)) ?? 0);
+  const maxWeekly = Math.max(1, ...weeklyValues);
+  const weeklyBars = weeks.map((w, i) => ({
+    key: isoDate(w),
+    heightPct: Math.round((weeklyValues[i] / maxWeekly) * 100),
+    dateLabel: dateFormatter.format(w),
+  }));
+
+  return (
+    <ProgressTabs
+      historyExercises={historyExercises}
+      statOverview={statOverview}
+      weeklyBars={weeklyBars}
+    />
   );
 }

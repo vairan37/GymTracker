@@ -8,6 +8,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { localDb } from "@/lib/offline/db";
 import { seedFromServer, flushQueue } from "@/lib/offline/sync";
 import { useOnlineStatus } from "@/lib/offline/useOnlineStatus";
+import { useToast } from "@/components/system/ToastProvider";
 import { SetLogger } from "./SetLogger";
 import type { WorkoutExerciseItem } from "@/components/workouts/WorkoutEditor";
 
@@ -36,6 +37,7 @@ export function ActiveSession({
   serverSetLogs: ServerSetLog[];
 }) {
   const online = useOnlineStatus();
+  const showToast = useToast();
   const [selected, setSelected] = useState(0);
   const [seeded, setSeeded] = useState(false);
 
@@ -71,9 +73,10 @@ export function ActiveSession({
   return (
     <div className="mx-auto max-w-lg px-4 pb-80">
       <div className="flex items-center justify-between pt-4">
-        <h1 className="text-lg font-semibold">{workout.name}</h1>
+        <h1 className="text-lg font-heading font-bold">{workout.name}</h1>
         <Link
           href={`/workouts/${workout.id}`}
+          onClick={() => showToast("Séance enregistrée")}
           className="rounded-full border border-border px-3 py-1.5 text-sm text-muted"
         >
           Terminer

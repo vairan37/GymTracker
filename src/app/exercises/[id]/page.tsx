@@ -1,14 +1,26 @@
 import Image from "next/image";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, Target, Dumbbell } from "lucide-react";
 import { prisma } from "@/lib/db";
+import { requireUserId } from "@/lib/session";
+import { AddToTemplateButton } from "@/components/exercises/AddToTemplateButton";
 
 export default async function ExerciseDetailPage({
   params,
 }: PageProps<"/exercises/[id]">) {
   const { id } = await params;
-  const exercise = await prisma.exercise.findUnique({ where: { id } });
+  const userId = await requireUserId();
+  if (!userId) redirect("/login");
+
+  const [exercise, firstTemplate] = await Promise.all([
+    prisma.exercise.findUnique({ where: { id } }),
+    prisma.workout.findFirst({
+      where: { userId, isTemplate: true },
+      orderBy: { createdAt: "asc" },
+      select: { id: true, name: true },
+    }),
+  ]);
 
   if (!exercise) notFound();
 
@@ -37,7 +49,7 @@ export default async function ExerciseDetailPage({
         />
       </div>
 
-      <h1 className="mt-4 text-xl font-semibold">{exercise.name}</h1>
+      <h1 className="mt-4 text-xl font-heading font-bold">{exercise.name}</h1>
 
       <div className="mt-2 flex flex-wrap gap-2 text-sm">
         <span className="flex items-center gap-1 rounded-full bg-surface border border-border px-3 py-1 capitalize">
@@ -72,6 +84,10 @@ export default async function ExerciseDetailPage({
           </ol>
         </div>
       )}
+
+      <div className="mt-6">
+        <AddToTemplateButton exerciseId={exercise.id} template={firstTemplate} />
+      </div>
 
       <p className="mt-6 text-xs text-muted">{exercise.attribution}</p>
     </div>

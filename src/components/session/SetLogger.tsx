@@ -7,6 +7,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { localDb } from "@/lib/offline/db";
 import { logSet, updateSet, deleteSet } from "@/lib/offline/sync";
 import { Stepper } from "@/components/ui/Stepper";
+import { useToast } from "@/components/system/ToastProvider";
 import type { WorkoutExerciseItem } from "@/components/workouts/WorkoutEditor";
 
 export function SetLogger({
@@ -31,6 +32,7 @@ export function SetLogger({
   const [weight, setWeight] = useState(lastSet?.weight ?? 20);
   const [rpe, setRpe] = useState(lastSet?.rpe ?? 8);
   const [savedLastId, setSavedLastId] = useState<string | null>(null);
+  const showToast = useToast();
 
   // Keep the quick-entry defaults following the last logged set so each new
   // set starts from where the previous one left off (rarely needs edits).
@@ -53,6 +55,7 @@ export function SetLogger({
       rpe,
       note: null,
     });
+    showToast("Série enregistrée");
   }
 
   const done = sets?.length ?? 0;

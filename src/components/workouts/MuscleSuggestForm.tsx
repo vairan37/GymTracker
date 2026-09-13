@@ -94,7 +94,7 @@ export function MuscleSuggestForm({
   if (step === "muscles") {
     return (
       <div className="mx-auto max-w-lg px-4 pb-8">
-        <h1 className="pt-4 text-xl font-semibold">{workoutName}</h1>
+        <h1 className="pt-4 text-xl font-heading font-bold">{workoutName}</h1>
         <p className="mt-1 text-sm text-muted">
           Choisis les muscles à travailler, tu verras ensuite tous les
           exercices correspondants pour sélectionner ceux que tu veux.

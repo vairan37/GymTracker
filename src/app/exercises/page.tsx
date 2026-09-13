@@ -53,7 +53,7 @@ export default async function ExercisesPage({
 
   return (
     <div className="mx-auto max-w-lg px-4">
-      <h1 className="pt-4 text-xl font-semibold">Bibliothèque d&apos;exercices</h1>
+      <h1 className="pt-4 text-xl font-heading font-bold">Bibliothèque d&apos;exercices</h1>
       <FilterBar
         categories={categories.map((c) => c.category)}
         equipments={equipments.map((e) => e.equipment)}

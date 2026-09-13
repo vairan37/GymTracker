@@ -197,7 +197,7 @@ export function WorkoutEditor({ workout }: { workout: WorkoutEditorData }) {
               onClick={() => setEditingName(true)}
               className="flex items-center gap-1.5 truncate text-left"
             >
-              <h1 className="truncate text-xl font-semibold">{name}</h1>
+              <h1 className="truncate text-xl font-heading font-bold">{name}</h1>
               <Pencil className="h-3.5 w-3.5 shrink-0 text-muted" />
             </button>
           )}

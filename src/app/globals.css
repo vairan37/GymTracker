@@ -1,13 +1,25 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f7f7f8;
-  --foreground: #171717;
-  --surface: #ffffff;
-  --border: #e5e5e5;
-  --accent: #f4511e;
+  --background: #fdfaf9;
+  --foreground: #2b2024;
+  --surface: #f7f3f2;
+  --border: #ece3e1;
+  --accent: #ef4d80;
   --accent-foreground: #ffffff;
-  --muted: #6b6b6f;
+  --accent-100: #fce4ed;
+  --accent-200: #f9c9db;
+  --accent-600: #d63569;
+  --accent-700: #b02857;
+  --muted: #8a7d79;
+  --neutral-200: #efe8e6;
+  --neutral-300: #e2d8d5;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+  --radius-btn: 12px;
 }
 
 @theme inline {
@@ -17,31 +29,62 @@
   --color-border: var(--border);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-accent-100: var(--accent-100);
+  --color-accent-200: var(--accent-200);
+  --color-accent-600: var(--accent-600);
+  --color-accent-700: var(--accent-700);
   --color-muted: var(--muted);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-neutral-200: var(--neutral-200);
+  --color-neutral-300: var(--neutral-300);
+
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-pill: var(--radius-pill);
+  --radius-btn: var(--radius-btn);
+
+  --font-sans: var(--font-body);
+  --font-mono: var(--font-heading);
+  --font-heading: var(--font-heading);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0c0c0d;
-    --foreground: #ededed;
-    --surface: #171718;
-    --border: #2a2a2c;
-    --accent: #ff6a3d;
-    --accent-foreground: #0c0c0d;
-    --muted: #9a9a9e;
+    --background: #1c1719;
+    --foreground: #f5eeee;
+    --surface: #2a2325;
+    --border: #3a2f32;
+    --accent: #ef4d80;
+    --accent-foreground: #ffffff;
+    --accent-100: #3a1f2a;
+    --accent-200: #4a2636;
+    --accent-600: #d63569;
+    --accent-700: #f5a8c1;
+    --muted: #b3a5a2;
+    --neutral-200: #34292c;
+    --neutral-300: #453a3d;
   }
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+  font-family: var(--font-body), Arial, Helvetica, sans-serif;
 }
 
 /* Bigger tap targets everywhere; this is a phone-in-hand, between-sets app. */
 button,
 a {
   -webkit-tap-highlight-color: transparent;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+input[type="search"]::-webkit-search-cancel-button {
+  display: none;
 }

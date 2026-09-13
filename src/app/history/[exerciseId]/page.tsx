@@ -73,7 +73,7 @@ export default async function ExerciseHistoryPage({
           <ArrowLeft className="h-4 w-4" /> Retour
         </Link>
       </div>
-      <h1 className="mt-3 text-xl font-semibold">{exercise.name}</h1>
+      <h1 className="mt-3 text-xl font-heading font-bold">{exercise.name}</h1>
 
       {ordered.length === 0 ? (
         <p className="mt-6 text-center text-muted">Pas encore de données.</p>
