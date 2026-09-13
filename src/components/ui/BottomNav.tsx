@@ -3,16 +3,20 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import clsx from "clsx";
-import { Dumbbell, ChartNoAxesCombined, BookOpen } from "lucide-react";
+import { Dumbbell, ChartNoAxesCombined, BookOpen, User } from "lucide-react";
 
 const items = [
   { href: "/exercises", label: "Exercices", icon: <BookOpen className="h-5 w-5" /> },
   { href: "/workouts", label: "Séances", icon: <Dumbbell className="h-5 w-5" /> },
   { href: "/history", label: "Historique", icon: <ChartNoAxesCombined className="h-5 w-5"/> },
+  { href: "/account", label: "Compte", icon: <User className="h-5 w-5" /> },
 ];
+
+const authPages = ["/login", "/signup"];
 
 export function BottomNav() {
   const pathname = usePathname();
+  if (authPages.includes(pathname)) return null;
 
   return (
     <nav

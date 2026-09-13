@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
+import { requireUserId } from "@/lib/session";
 
 const duplicateSchema = z.object({
   asTemplate: z.boolean().optional().default(false),
@@ -12,6 +13,9 @@ export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const userId = await requireUserId();
+  if (!userId) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+
   const { id } = await params;
   const body = await request.json().catch(() => ({}));
   const parsed = duplicateSchema.safeParse(body);
@@ -20,8 +24,8 @@ export async function POST(
   }
   const { asTemplate, date, name } = parsed.data;
 
-  const source = await prisma.workout.findUnique({
-    where: { id },
+  const source = await prisma.workout.findFirst({
+    where: { id, userId },
     include: { exercises: { orderBy: { order: "asc" } } },
   });
 
@@ -32,6 +36,7 @@ export async function POST(
   // Set logs never come along: a duplicate is a fresh, unlogged session.
   const workout = await prisma.workout.create({
     data: {
+      userId,
       name: name ?? source.name,
       isTemplate: asTemplate,
       date: date ? new Date(date) : asTemplate ? null : new Date(),

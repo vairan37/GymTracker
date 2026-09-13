@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
+import { requireUserId } from "@/lib/session";
 import { DeleteWorkoutButton } from "@/components/workouts/DeleteWorkoutButton";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +16,11 @@ function formatDate(date: Date | null) {
 }
 
 export default async function WorkoutsPage() {
+  const userId = await requireUserId();
+  if (!userId) redirect("/login");
+
   const workouts = await prisma.workout.findMany({
+    where: { userId },
     orderBy: [{ isTemplate: "desc" }, { createdAt: "desc" }],
     include: { _count: { select: { exercises: true } } },
   });

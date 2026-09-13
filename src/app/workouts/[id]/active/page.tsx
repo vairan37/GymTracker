@@ -1,13 +1,17 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
+import { requireUserId } from "@/lib/session";
 import { ActiveSession } from "@/components/session/ActiveSession";
 
 export default async function ActiveSessionPage({
   params,
 }: PageProps<"/workouts/[id]/active">) {
   const { id } = await params;
-  const workout = await prisma.workout.findUnique({
-    where: { id },
+  const userId = await requireUserId();
+  if (!userId) redirect("/login");
+
+  const workout = await prisma.workout.findFirst({
+    where: { id, userId },
     include: {
       exercises: {
         orderBy: { order: "asc" },

@@ -1,12 +1,21 @@
 import Link from "next/link";
 import Image from "next/image";
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
+import { requireUserId } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
 export default async function HistoryPage() {
+  const userId = await requireUserId();
+  if (!userId) redirect("/login");
+
   const exercises = await prisma.exercise.findMany({
-    where: { workoutExercises: { some: { setLogs: { some: {} } } } },
+    where: {
+      workoutExercises: {
+        some: { setLogs: { some: {} }, workout: { userId } },
+      },
+    },
     orderBy: { name: "asc" },
     select: { id: true, name: true, image: true, target: true },
   });

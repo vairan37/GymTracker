@@ -1,13 +1,16 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { prisma } from "@/lib/db";
+import { requireUserId } from "@/lib/session";
 import { Sparkline } from "@/components/history/Sparkline";
 
 export default async function ExerciseHistoryPage({
   params,
 }: PageProps<"/history/[exerciseId]">) {
   const { exerciseId } = await params;
+  const userId = await requireUserId();
+  if (!userId) redirect("/login");
 
   const exercise = await prisma.exercise.findUnique({
     where: { id: exerciseId },
@@ -16,7 +19,7 @@ export default async function ExerciseHistoryPage({
   if (!exercise) notFound();
 
   const setLogs = await prisma.setLog.findMany({
-    where: { workoutExercise: { exerciseId } },
+    where: { workoutExercise: { exerciseId, workout: { userId } } },
     include: { workoutExercise: { include: { workout: true } } },
     orderBy: { createdAt: "asc" },
   });

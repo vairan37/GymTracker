@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
+import { requireUserId } from "@/lib/session";
 
 const setLogSchema = z.object({
   clientId: z.string().min(1),
@@ -21,15 +22,29 @@ const syncSchema = z.object({
 // ever happens — that's what makes replaying a queued write after a
 // reconnect idempotent instead of creating duplicate sets.
 export async function POST(request: NextRequest) {
+  const userId = await requireUserId();
+  if (!userId) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+
   const body = await request.json();
   const parsed = syncSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
 
+  // A workoutExerciseId not owned by this session (foreign account, or
+  // removed from the workout) is silently skipped, same as any other
+  // unresolvable row — the client keeps it queued rather than erroring.
+  const workoutExerciseIds = [...new Set(parsed.data.setLogs.map((l) => l.workoutExerciseId))];
+  const owned = await prisma.workoutExercise.findMany({
+    where: { id: { in: workoutExerciseIds }, workout: { userId } },
+    select: { id: true },
+  });
+  const ownedIds = new Set(owned.map((we) => we.id));
+
   const syncedClientIds: string[] = [];
 
   for (const log of parsed.data.setLogs) {
+    if (!ownedIds.has(log.workoutExerciseId)) continue;
     try {
       await prisma.setLog.upsert({
         where: { clientId: log.clientId },

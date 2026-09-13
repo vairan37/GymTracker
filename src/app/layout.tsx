@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { BottomNav } from "@/components/ui/BottomNav";
 import { SyncEngine } from "@/components/system/SyncEngine";
 import { RegisterServiceWorker } from "@/components/system/RegisterServiceWorker";
+import { AuthSessionProvider } from "@/components/system/AuthSessionProvider";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -53,10 +54,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-background text-foreground">
-        <SyncEngine />
-        <RegisterServiceWorker />
-        <main className="flex-1 pb-20">{children}</main>
-        <BottomNav />
+        <AuthSessionProvider>
+          <SyncEngine />
+          <RegisterServiceWorker />
+          <main className="flex-1 pb-20">{children}</main>
+          <BottomNav />
+        </AuthSessionProvider>
       </body>
     </html>
   );

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
+import { requireUserId } from "@/lib/session";
 
 const patchSchema = z.object({
   order: z.number().int().min(0).optional(),
@@ -11,11 +12,19 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const userId = await requireUserId();
+  if (!userId) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+
   const { id } = await params;
   const body = await request.json();
   const parsed = patchSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+  }
+
+  const owned = await prisma.workoutExercise.findFirst({ where: { id, workout: { userId } } });
+  if (!owned) {
+    return NextResponse.json({ error: "not found" }, { status: 404 });
   }
 
   const workoutExercise = await prisma.workoutExercise.update({
@@ -30,7 +39,15 @@ export async function DELETE(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const userId = await requireUserId();
+  if (!userId) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+
   const { id } = await params;
+  const owned = await prisma.workoutExercise.findFirst({ where: { id, workout: { userId } } });
+  if (!owned) {
+    return NextResponse.json({ error: "not found" }, { status: 404 });
+  }
+
   await prisma.workoutExercise.delete({ where: { id } });
   return NextResponse.json({ ok: true });
 }

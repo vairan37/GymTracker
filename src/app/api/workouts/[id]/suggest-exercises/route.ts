@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
+import { requireUserId } from "@/lib/session";
 
 const addSchema = z.object({
   exerciseIds: z.array(z.string().min(1)).min(1).max(50),
@@ -11,6 +12,9 @@ export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const userId = await requireUserId();
+  if (!userId) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+
   const { id: workoutId } = await params;
   const body = await request.json();
   const parsed = addSchema.safeParse(body);
@@ -19,7 +23,7 @@ export async function POST(
   }
   const { exerciseIds, plannedSets } = parsed.data;
 
-  const workout = await prisma.workout.findUnique({ where: { id: workoutId } });
+  const workout = await prisma.workout.findFirst({ where: { id: workoutId, userId } });
   if (!workout) {
     return NextResponse.json({ error: "not found" }, { status: 404 });
   }

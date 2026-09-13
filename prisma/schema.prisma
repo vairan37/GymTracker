@@ -8,6 +8,15 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+
+  workouts Workout[]
+}
+
 model Exercise {
   id                 String   @id
   name               String
@@ -32,6 +41,8 @@ model Exercise {
 
 model Workout {
   id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   name       String
   date       DateTime?
   isTemplate Boolean   @default(false)
@@ -41,6 +52,8 @@ model Workout {
   createdAt  DateTime  @default(now())
 
   exercises WorkoutExercise[]
+
+  @@index([userId])
 }
 
 model WorkoutExercise {
