@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -38,6 +38,7 @@ export function ActiveSession({
 }) {
   const online = useOnlineStatus();
   const showToast = useToast();
+  const router = useRouter();
   const [selected, setSelected] = useState(0);
   const [seeded, setSeeded] = useState(false);
 
@@ -70,17 +71,42 @@ export function ActiveSession({
 
   const current = workout.exercises[selected];
 
+  function endSession() {
+    showToast("Séance enregistrée");
+    router.push(`/workouts/${workout.id}`);
+  }
+
+  // Contextual footer button next to "Valider": once the current exercise's
+  // sets are all logged, offer the natural next step instead of leaving the
+  // lifter to find the small prev/next links above.
+  let footerSecondary: { label: string; onClick: () => void; primary?: boolean } | undefined;
+  if (current) {
+    const currentDone = (doneByExercise?.[current.id] ?? 0) >= current.plannedSets;
+    const firstIncompleteIdx = workout.exercises.findIndex(
+      (it) => (doneByExercise?.[it.id] ?? 0) < it.plannedSets
+    );
+    if (currentDone && firstIncompleteIdx === -1) {
+      footerSecondary = { label: "Terminer", onClick: endSession, primary: true };
+    } else if (currentDone && selected < workout.exercises.length - 1) {
+      footerSecondary = { label: "Suivant →", onClick: () => setSelected((s) => s + 1) };
+    } else if (currentDone && firstIncompleteIdx !== -1) {
+      footerSecondary = {
+        label: `Revenir à l'exo ${firstIncompleteIdx + 1}`,
+        onClick: () => setSelected(firstIncompleteIdx),
+      };
+    }
+  }
+
   return (
     <div className="mx-auto max-w-lg px-4 pb-80">
       <div className="flex items-center justify-between pt-4">
         <h1 className="text-lg font-heading font-bold">{workout.name}</h1>
-        <Link
-          href={`/workouts/${workout.id}`}
-          onClick={() => showToast("Séance enregistrée")}
+        <button
+          onClick={endSession}
           className="rounded-full border border-border px-3 py-1.5 text-sm text-muted"
         >
           Terminer
-        </Link>
+        </button>
       </div>
 
       {(!online || (pendingCount ?? 0) > 0) && (
@@ -126,7 +152,7 @@ export function ActiveSession({
 
       {current ? (
         <div className="mt-4">
-          <SetLogger workoutId={workout.id} item={current} />
+          <SetLogger workoutId={workout.id} item={current} footerSecondary={footerSecondary} />
           <div className="mt-5 flex justify-between text-sm">
             <button
               disabled={selected === 0}

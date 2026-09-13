@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import Image from "next/image";
 import { Check, Clock, X } from "lucide-react";
+import clsx from "clsx";
 import { useLiveQuery } from "dexie-react-hooks";
 import { localDb } from "@/lib/offline/db";
 import { logSet, updateSet, deleteSet } from "@/lib/offline/sync";
@@ -10,12 +11,16 @@ import { Stepper } from "@/components/ui/Stepper";
 import { useToast } from "@/components/system/ToastProvider";
 import type { WorkoutExerciseItem } from "@/components/workouts/WorkoutEditor";
 
+export type FooterSecondary = { label: string; onClick: () => void; primary?: boolean };
+
 export function SetLogger({
   workoutId,
   item,
+  footerSecondary,
 }: {
   workoutId: string;
   item: WorkoutExerciseItem;
+  footerSecondary?: FooterSecondary;
 }) {
   const sets = useLiveQuery(
     () =>
@@ -138,12 +143,27 @@ export function SetLogger({
           <div className="mt-2">
             <Stepper label="RPE (difficulté)" value={rpe} onChange={setRpe} step={0.5} min={1} max={10} />
           </div>
-          <button
-            onClick={handleLogSet}
-            className="mt-4 w-full rounded-full bg-accent py-4 text-lg font-semibold text-accent-foreground active:scale-[0.98] transition-transform"
-          >
-            Valider la série {done + 1}
-          </button>
+          <div className="mt-4 flex gap-2">
+            <button
+              onClick={handleLogSet}
+              className="flex-1 rounded-full bg-accent py-4 text-lg font-semibold text-accent-foreground active:scale-[0.98] transition-transform"
+            >
+              Valider la série {done + 1}
+            </button>
+            {footerSecondary && (
+              <button
+                onClick={footerSecondary.onClick}
+                className={clsx(
+                  "flex-1 rounded-full py-4 text-lg font-semibold active:scale-[0.98] transition-transform",
+                  footerSecondary.primary
+                    ? "bg-accent text-accent-foreground"
+                    : "bg-accent-100 text-accent-700"
+                )}
+              >
+                {footerSecondary.label}
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>
