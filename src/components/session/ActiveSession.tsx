@@ -73,7 +73,7 @@ export function ActiveSession({
 
   function endSession() {
     showToast("Séance enregistrée");
-    router.push(`/workouts/${workout.id}`);
+    router.push("/workouts");
   }
 
   // Contextual footer button next to "Valider": once the current exercise's
