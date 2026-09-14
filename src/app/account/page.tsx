@@ -135,8 +135,8 @@ export default async function AccountPage() {
             </div>
           ))}
         </div>
-        <div className="flex-1 overflow-x-auto no-scrollbar">
-          <div className="mb-1 flex gap-[3px]">
+        <div className="flex-1 overflow-x-auto no-scrollbar" dir="rtl">
+          <div className="mb-1 flex gap-[3px]" dir="ltr">
             {weekLabels.map((w) => (
               <div key={w.key} className="w-4 flex-none text-[9px] text-muted">
                 {w.label}
@@ -145,6 +145,7 @@ export default async function AccountPage() {
           </div>
           <div
             className="grid gap-[3px]"
+            dir="ltr"
             style={{ gridTemplateRows: "repeat(7, 16px)", gridAutoFlow: "column", width: "max-content" }}
           >
             {contribDays.map((d) => (
