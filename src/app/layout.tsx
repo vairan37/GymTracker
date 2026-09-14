@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { cache } from "react";
 import { Poppins, JetBrains_Mono } from "next/font/google";
 import { BottomNav } from "@/components/ui/BottomNav";
 import { SyncEngine } from "@/components/system/SyncEngine";
@@ -7,8 +8,19 @@ import { AuthSessionProvider } from "@/components/system/AuthSessionProvider";
 import { ToastProvider } from "@/components/system/ToastProvider";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
-import { buildThemeCss } from "@/lib/theme";
+import { buildThemeCss, LIGHT_NEUTRALS, DARK_NEUTRALS } from "@/lib/theme";
 import "./globals.css";
+
+// Shared between generateViewport and RootLayout so both read the same
+// preferences without issuing the query twice per request.
+const getThemePrefs = cache(async () => {
+  const session = await auth();
+  if (!session?.user) return null;
+  return prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: { secondaryColor: true, theme: true },
+  });
+});
 
 const poppins = Poppins({
   variable: "--font-body",
@@ -45,24 +57,31 @@ export const metadata: Metadata = {
   },
 };
 
-export const viewport: Viewport = {
-  width: "device-width",
-  initialScale: 1,
-  maximumScale: 1,
-  viewportFit: "cover",
-  themeColor: "#f2711f",
-};
+export async function generateViewport(): Promise<Viewport> {
+  const prefs = await getThemePrefs();
+  const theme = prefs?.theme ?? "system";
+  const themeColor: Viewport["themeColor"] =
+    theme === "dark"
+      ? DARK_NEUTRALS.bg
+      : theme === "light"
+        ? LIGHT_NEUTRALS.bg
+        : [
+            { media: "(prefers-color-scheme: light)", color: LIGHT_NEUTRALS.bg },
+            { media: "(prefers-color-scheme: dark)", color: DARK_NEUTRALS.bg },
+          ];
+
+  return {
+    width: "device-width",
+    initialScale: 1,
+    maximumScale: 1,
+    viewportFit: "cover",
+    themeColor,
+  };
+}
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const session = await auth();
-  let themeCss: string | null = null;
-  if (session?.user) {
-    const prefs = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { secondaryColor: true, theme: true },
-    });
-    if (prefs) themeCss = buildThemeCss(prefs.secondaryColor, prefs.theme);
-  }
+  const prefs = await getThemePrefs();
+  const themeCss = prefs ? buildThemeCss(prefs.secondaryColor, prefs.theme) : null;
 
   return (
     <html
