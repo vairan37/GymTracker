@@ -9,7 +9,7 @@ export const COLOR_PRESETS = {
 export type SecondaryColor = keyof typeof COLOR_PRESETS;
 export type ThemeMode = "light" | "dark" | "system";
 
-export const DARK_NEUTRALS = { bg: "#1c1719", text: "#f5eeee", n100: "#2a2325", n200: "#34292c", n300: "#453a3d", n600: "#b3a5a2", divider: "#3a2f32" };
+export const DARK_NEUTRALS = { bg: "#141012", text: "#f5eeee", n100: "#2a2325", n200: "#34292c", n300: "#453a3d", n600: "#b3a5a2", divider: "#3a2f32" };
 export const LIGHT_NEUTRALS = { bg: "#fdfaf9", text: "#2b2024", n100: "#f7f3f2", n200: "#efe8e6", n300: "#e2d8d5", n600: "#8a7d79", divider: "#ece3e1" };
 
 export function isSecondaryColor(v: string): v is SecondaryColor {
@@ -23,10 +23,10 @@ export function isSecondaryColor(v: string): v is SecondaryColor {
  * approach globals.css already uses for the unauthenticated default.
  */
 export function buildThemeCss(secondaryColor: string, theme: string): string {
-  const preset = isSecondaryColor(secondaryColor) ? COLOR_PRESETS[secondaryColor] : COLOR_PRESETS.rose;
+  const preset = isSecondaryColor(secondaryColor) ? COLOR_PRESETS[secondaryColor] : COLOR_PRESETS.amber;
 
-  const lightVars = `--color-accent:${preset[500]};--color-accent-100:${preset[100]};--color-accent-200:${preset[200]};--color-accent-600:${preset[600]};--color-accent-700:${preset[700]};--color-bg:${LIGHT_NEUTRALS.bg};--color-text:${LIGHT_NEUTRALS.text};--color-neutral-100:${LIGHT_NEUTRALS.n100};--color-neutral-200:${LIGHT_NEUTRALS.n200};--color-neutral-300:${LIGHT_NEUTRALS.n300};--color-neutral-600:${LIGHT_NEUTRALS.n600};--color-divider:${LIGHT_NEUTRALS.divider};`;
-  const darkVars = `--color-accent:${preset[500]};--color-accent-100:${preset.d100};--color-accent-200:${preset.d200};--color-accent-600:${preset[600]};--color-accent-700:${preset.dtext};--color-bg:${DARK_NEUTRALS.bg};--color-text:${DARK_NEUTRALS.text};--color-neutral-100:${DARK_NEUTRALS.n100};--color-neutral-200:${DARK_NEUTRALS.n200};--color-neutral-300:${DARK_NEUTRALS.n300};--color-neutral-600:${DARK_NEUTRALS.n600};--color-divider:${DARK_NEUTRALS.divider};`;
+  const lightVars = `--accent:${preset[500]};--accent-100:${preset[100]};--accent-200:${preset[200]};--accent-600:${preset[600]};--accent-700:${preset[700]};--background:${LIGHT_NEUTRALS.bg};--foreground:${LIGHT_NEUTRALS.text};--surface:${LIGHT_NEUTRALS.n100};--neutral-200:${LIGHT_NEUTRALS.n200};--neutral-300:${LIGHT_NEUTRALS.n300};--muted:${LIGHT_NEUTRALS.n600};--border:${LIGHT_NEUTRALS.divider};`;
+  const darkVars = `--accent:${preset[500]};--accent-100:${preset.d100};--accent-200:${preset.d200};--accent-600:${preset[600]};--accent-700:${preset.dtext};--background:${DARK_NEUTRALS.bg};--foreground:${DARK_NEUTRALS.text};--surface:${DARK_NEUTRALS.n100};--neutral-200:${DARK_NEUTRALS.n200};--neutral-300:${DARK_NEUTRALS.n300};--muted:${DARK_NEUTRALS.n600};--border:${DARK_NEUTRALS.divider};`;
 
   if (theme === "dark") return `:root{${darkVars}}`;
   if (theme === "light") return `:root{${lightVars}}`;

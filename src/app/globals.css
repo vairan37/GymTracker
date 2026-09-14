@@ -5,12 +5,12 @@
   --foreground: #2b2024;
   --surface: #f7f3f2;
   --border: #ece3e1;
-  --accent: #ef4d80;
+  --accent: #f2711f;
   --accent-foreground: #ffffff;
-  --accent-100: #fce4ed;
-  --accent-200: #f9c9db;
-  --accent-600: #d63569;
-  --accent-700: #b02857;
+  --accent-100: #fde7d5;
+  --accent-200: #fbceac;
+  --accent-600: #d8590c;
+  --accent-700: #b3480a;
   --muted: #8a7d79;
   --neutral-200: #efe8e6;
   --neutral-300: #e2d8d5;
@@ -50,16 +50,16 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #1c1719;
+    --background: #141012;
     --foreground: #f5eeee;
     --surface: #2a2325;
     --border: #3a2f32;
-    --accent: #ef4d80;
+    --accent: #f2711f;
     --accent-foreground: #ffffff;
-    --accent-100: #3a1f2a;
-    --accent-200: #4a2636;
-    --accent-600: #d63569;
-    --accent-700: #f5a8c1;
+    --accent-100: #3a2510;
+    --accent-200: #4a2f13;
+    --accent-600: #d8590c;
+    --accent-700: #f8b884;
     --muted: #b3a5a2;
     --neutral-200: #34292c;
     --neutral-300: #453a3d;

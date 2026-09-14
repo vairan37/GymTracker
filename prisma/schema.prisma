@@ -15,7 +15,7 @@ model User {
   createdAt      DateTime @default(now())
   units          String   @default("kg")
   weeklyGoal     Int      @default(4)
-  secondaryColor String   @default("rose")
+  secondaryColor String   @default("amber")
   theme          String   @default("system")
 
   workouts Workout[]
