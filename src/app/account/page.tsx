@@ -136,7 +136,7 @@ export default async function AccountPage() {
           ))}
         </div>
         <div className="flex-1 overflow-x-auto no-scrollbar" dir="rtl">
-          <div className="mb-1 flex gap-[3px]" dir="ltr">
+          <div className="mb-1 flex gap-[3px]" dir="ltr" style={{ width: "max-content" }}>
             {weekLabels.map((w) => (
               <div key={w.key} className="w-4 flex-none text-[9px] text-muted">
                 {w.label}
