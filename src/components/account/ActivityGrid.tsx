@@ -1,9 +1,20 @@
 "use client";
 
+import { useRef, useState } from "react";
+import clsx from "clsx";
 import { useToast } from "@/components/system/ToastProvider";
 
 export function ActivityGrid({ days }: { days: { key: string; title: string; bg: string }[] }) {
   const showToast = useToast();
+  const [selected, setSelected] = useState<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  function handleSelect(d: { key: string; title: string }) {
+    showToast(d.title);
+    setSelected(d.key);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setSelected(null), 1600);
+  }
 
   return (
     <div
@@ -16,8 +27,8 @@ export function ActivityGrid({ days }: { days: { key: string; title: string; bg:
           key={d.key}
           type="button"
           title={d.title}
-          onClick={() => showToast(d.title)}
-          className="h-4 w-4 rounded"
+          onClick={() => handleSelect(d)}
+          className={clsx("h-4 w-4 rounded ring-foreground", selected === d.key && "ring-2")}
           style={{ background: d.bg }}
         />
       ))}
