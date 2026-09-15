@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
 import { nameFromEmail } from "@/lib/user";
 import { getUserSetLogs, volumeOf, isoDate } from "@/lib/stats";
+import { ActivityGrid } from "@/components/account/ActivityGrid";
 
 export const dynamic = "force-dynamic";
 
@@ -143,15 +144,7 @@ export default async function AccountPage() {
               </div>
             ))}
           </div>
-          <div
-            className="grid gap-[3px]"
-            dir="ltr"
-            style={{ gridTemplateRows: "repeat(7, 16px)", gridAutoFlow: "column", width: "max-content" }}
-          >
-            {contribDays.map((d) => (
-              <div key={d.key} title={d.title} className="h-4 w-4 rounded" style={{ background: d.bg }} />
-            ))}
-          </div>
+          <ActivityGrid days={contribDays} />
         </div>
       </div>
       <div className="mt-2 flex items-center justify-end gap-1">
