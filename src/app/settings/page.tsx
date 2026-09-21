@@ -3,6 +3,8 @@ import { prisma } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
 import { SettingsForm } from "@/components/account/SettingsForm";
 
+export const dynamic = "force-dynamic";
+
 export default async function SettingsPage() {
   const userId = await requireUserId();
   if (!userId) redirect("/login");
