@@ -23,7 +23,7 @@ export default async function HomePage() {
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { email: true, units: true, weeklyGoal: true },
+    select: { email: true, units: true, weeklyGoal: true, bodyWeightKg: true },
   });
   if (!user) redirect("/login");
 
@@ -58,8 +58,8 @@ export default async function HomePage() {
   const thirtyDaysAgo = new Date(today);
   thirtyDaysAgo.setDate(today.getDate() - 30);
   const sessionsLast30d = sessions.filter((s) => (s.date ?? s.createdAt) >= thirtyDaysAgo).length;
-  const totalVolume = logs.reduce((acc, l) => acc + volumeOf(l), 0);
-  const recentPr = findRecentPr(logs);
+  const totalVolume = logs.reduce((acc, l) => acc + volumeOf(l, user.bodyWeightKg), 0);
+  const recentPr = findRecentPr(logs, user.bodyWeightKg);
   const nextTemplate = templates[0];
 
   return (

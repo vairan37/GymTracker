@@ -19,7 +19,7 @@ export default async function AccountPage() {
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { email: true, createdAt: true, weeklyGoal: true, units: true },
+    select: { email: true, createdAt: true, weeklyGoal: true, units: true, bodyWeightKg: true },
   });
   if (!user) redirect("/login");
 
@@ -33,9 +33,11 @@ export default async function AccountPage() {
 
   // Contribution heatmap: 52 weeks of daily logged volume.
   const dayVolume = new Map<string, number>();
+  const daySets = new Map<string, number>();
   for (const l of logs) {
     const key = isoDate(l.day);
-    dayVolume.set(key, (dayVolume.get(key) ?? 0) + volumeOf(l));
+    dayVolume.set(key, (dayVolume.get(key) ?? 0) + volumeOf(l, user.bodyWeightKg));
+    daySets.set(key, (daySets.get(key) ?? 0) + 1);
   }
   const today = new Date();
   const dow = (today.getDay() + 6) % 7;
@@ -58,15 +60,19 @@ export default async function AccountPage() {
       day.setDate(gridStart.getDate() + w * 7 + d);
       const iso = isoDate(day);
       const vol = dayVolume.get(iso) ?? 0;
-      if (vol > 0) contribCount++;
+      const sets = daySets.get(iso) ?? 0;
+      if (sets > 0) contribCount++;
       const ratio = vol / monthMax;
       let bg = "var(--neutral-200)";
       if (ratio > 0.66) bg = "var(--accent-700)";
       else if (ratio > 0.33) bg = "var(--accent)";
       else if (ratio > 0) bg = "var(--accent-200)";
+      else if (sets > 0) bg = "var(--accent-200)"; // activity with no known load (bodyweight, weight not set)
       contribDays.push({
         key: iso + "-" + w + "-" + d,
-        title: dateLongFormatter.format(day) + (vol ? ` · ${Math.round(vol)} ${user.units} de volume` : ""),
+        title:
+          dateLongFormatter.format(day) +
+          (vol ? ` · ${Math.round(vol)} ${user.units} de volume` : sets ? ` · ${sets} série${sets > 1 ? "s" : ""}` : ""),
         bg,
       });
     }

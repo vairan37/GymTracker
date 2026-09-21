@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
-import { getUserSetLogs, volumeOf, startOfWeek, isoDate } from "@/lib/stats";
+import { getUserSetLogs, volumeOf, effectiveWeight, startOfWeek, isoDate } from "@/lib/stats";
 import { ProgressTabs } from "@/components/history/ProgressTabs";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +12,7 @@ export default async function HistoryPage() {
   const userId = await requireUserId();
   if (!userId) redirect("/login");
 
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { units: true } });
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { units: true, bodyWeightKg: true } });
   if (!user) redirect("/login");
 
   const [exercises, logs] = await Promise.all([
@@ -27,7 +27,9 @@ export default async function HistoryPage() {
   const lastByExercise = new Map<string, { weight: number | null; day: Date }>();
   for (const l of logs) {
     const cur = lastByExercise.get(l.exerciseId);
-    if (!cur || l.day >= cur.day) lastByExercise.set(l.exerciseId, { weight: l.weight, day: l.day });
+    if (!cur || l.day >= cur.day) {
+      lastByExercise.set(l.exerciseId, { weight: effectiveWeight(l, user.bodyWeightKg), day: l.day });
+    }
   }
   const historyExercises = exercises.map((ex) => {
     const last = lastByExercise.get(ex.id);
@@ -40,7 +42,7 @@ export default async function HistoryPage() {
     };
   });
 
-  const totalVolume = logs.reduce((acc, l) => acc + volumeOf(l), 0);
+  const totalVolume = logs.reduce((acc, l) => acc + volumeOf(l, user.bodyWeightKg), 0);
   const sessionIds = new Set(logs.map((l) => l.workoutId));
   const statOverview = [
     { label: "Volume total", value: (totalVolume / 1000).toFixed(1) + " t" },
@@ -57,7 +59,7 @@ export default async function HistoryPage() {
   const volumeByWeek = new Map<string, number>();
   for (const l of logs) {
     const key = isoDate(startOfWeek(l.day));
-    volumeByWeek.set(key, (volumeByWeek.get(key) ?? 0) + volumeOf(l));
+    volumeByWeek.set(key, (volumeByWeek.get(key) ?? 0) + volumeOf(l, user.bodyWeightKg));
   }
   const weeklyValues = weeks.map((w) => volumeByWeek.get(isoDate(w)) ?? 0);
   const maxWeekly = Math.max(1, ...weeklyValues);

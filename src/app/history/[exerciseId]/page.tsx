@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
+import { effectiveWeight } from "@/lib/stats";
 import { Sparkline } from "@/components/history/Sparkline";
 
 export default async function ExerciseHistoryPage({
@@ -12,10 +13,13 @@ export default async function ExerciseHistoryPage({
   const userId = await requireUserId();
   if (!userId) redirect("/login");
 
-  const exercise = await prisma.exercise.findUnique({
-    where: { id: exerciseId },
-    select: { id: true, name: true },
-  });
+  const [user, exercise] = await Promise.all([
+    prisma.user.findUnique({ where: { id: userId }, select: { bodyWeightKg: true } }),
+    prisma.exercise.findUnique({
+      where: { id: exerciseId },
+      select: { id: true, name: true, equipment: true },
+    }),
+  ]);
   if (!exercise) notFound();
 
   const setLogs = await prisma.setLog.findMany({
@@ -39,7 +43,7 @@ export default async function ExerciseHistoryPage({
     const key = workout.id;
     const date = workout.date ?? log.createdAt;
     const existing = sessions.get(key);
-    const weight = log.weight ?? 0;
+    const weight = effectiveWeight({ weight: log.weight, equipment: exercise.equipment }, user?.bodyWeightKg ?? null) ?? 0;
     const volume = (log.reps ?? 0) * weight;
     if (existing) {
       existing.maxWeight = Math.max(existing.maxWeight, weight);
