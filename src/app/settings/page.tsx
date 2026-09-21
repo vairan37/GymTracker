@@ -9,7 +9,14 @@ export default async function SettingsPage() {
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { units: true, weeklyGoal: true, secondaryColor: true, theme: true },
+    select: {
+      units: true,
+      weeklyGoal: true,
+      secondaryColor: true,
+      theme: true,
+      bodyWeightKg: true,
+      weightStepKg: true,
+    },
   });
   if (!user) redirect("/login");
 

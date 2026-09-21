@@ -15,6 +15,8 @@ model User {
   createdAt      DateTime @default(now())
   units          String   @default("kg")
   weeklyGoal     Int      @default(4)
+  bodyWeightKg   Float?
+  weightStepKg   Float    @default(1.5)
   secondaryColor String   @default("amber")
   theme          String   @default("system")
 

@@ -9,6 +9,8 @@ const patchSchema = z.object({
   weeklyGoal: z.number().int().min(1).max(7).optional(),
   secondaryColor: z.string().refine(isSecondaryColor).optional(),
   theme: z.enum(["light", "dark", "system"]).optional(),
+  bodyWeightKg: z.number().min(0).nullable().optional(),
+  weightStepKg: z.number().min(0.1).max(25).optional(),
 });
 
 export async function PATCH(request: NextRequest) {
@@ -24,7 +26,14 @@ export async function PATCH(request: NextRequest) {
   const user = await prisma.user.update({
     where: { id: userId },
     data: parsed.data,
-    select: { units: true, weeklyGoal: true, secondaryColor: true, theme: true },
+    select: {
+      units: true,
+      weeklyGoal: true,
+      secondaryColor: true,
+      theme: true,
+      bodyWeightKg: true,
+      weightStepKg: true,
+    },
   });
 
   return NextResponse.json({ user });

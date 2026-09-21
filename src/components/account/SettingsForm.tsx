@@ -7,12 +7,15 @@ import { ArrowLeft } from "lucide-react";
 import { useState, useTransition } from "react";
 import { COLOR_PRESETS, type SecondaryColor, type ThemeMode } from "@/lib/theme";
 import { LogoutButton } from "@/components/system/LogoutButton";
+import { Stepper } from "@/components/ui/Stepper";
 
 type Prefs = {
   units: string;
   weeklyGoal: number;
   secondaryColor: string;
   theme: string;
+  bodyWeightKg: number | null;
+  weightStepKg: number;
 };
 
 export function SettingsForm({ initial }: { initial: Prefs }) {
@@ -64,6 +67,22 @@ export function SettingsForm({ initial }: { initial: Prefs }) {
       <p className="mt-1 text-xs text-muted">
         Change seulement l&apos;unité affichée — les poids déjà enregistrés ne sont pas convertis.
       </p>
+
+      <div className="mt-4 flex items-center justify-between">
+        <div>
+          <span className="text-sm font-semibold">Écart des boutons +/-</span>
+          <p className="mt-0.5 text-xs text-muted">Incrément utilisé pour ajuster le poids pendant une séance.</p>
+        </div>
+        <Stepper
+          label="Écart"
+          value={prefs.weightStepKg}
+          onChange={(v) => patch({ weightStepKg: v })}
+          step={0.25}
+          min={0.25}
+          max={25}
+          unit="kg"
+        />
+      </div>
 
       <div className="hr my-6 h-px bg-border" />
 
@@ -128,6 +147,45 @@ export function SettingsForm({ initial }: { initial: Prefs }) {
           </button>
         </div>
       </div>
+
+      <div className="hr my-6 h-px bg-border" />
+
+      <h2 className="mb-2 text-xs font-heading font-bold uppercase tracking-wide text-muted">Corps</h2>
+      {prefs.bodyWeightKg == null ? (
+        <button
+          onClick={() => patch({ bodyWeightKg: 70 })}
+          className="w-full rounded-lg border border-dashed border-border py-3 text-sm text-muted active:bg-border"
+        >
+          + Renseigner mon poids
+        </button>
+      ) : (
+        <div className="flex items-center justify-between">
+          <div>
+            <span className="text-sm font-semibold">Poids du corps</span>
+            <p className="mt-0.5 text-xs text-muted">
+              Utilisé comme base pour les exercices au poids du corps.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Stepper
+              label="Poids"
+              value={prefs.bodyWeightKg}
+              onChange={(v) => patch({ bodyWeightKg: v })}
+              step={0.5}
+              min={20}
+              max={300}
+              unit="kg"
+            />
+            <button
+              aria-label="Effacer le poids"
+              onClick={() => patch({ bodyWeightKg: null })}
+              className="text-xs text-muted underline"
+            >
+              Effacer
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="hr my-6 h-px bg-border" />
 

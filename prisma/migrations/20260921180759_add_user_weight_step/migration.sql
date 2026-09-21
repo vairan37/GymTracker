@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "User" ADD COLUMN "weightStepKg" REAL NOT NULL DEFAULT 1.5;
