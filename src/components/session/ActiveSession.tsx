@@ -32,9 +32,13 @@ type ServerSetLog = {
 export function ActiveSession({
   workout,
   serverSetLogs,
+  userBodyWeightKg,
+  userWeightStepKg,
 }: {
   workout: ActiveSessionData;
   serverSetLogs: ServerSetLog[];
+  userBodyWeightKg: number | null;
+  userWeightStepKg: number;
 }) {
   const online = useOnlineStatus();
   const showToast = useToast();
@@ -152,7 +156,13 @@ export function ActiveSession({
 
       {current ? (
         <div className="mt-4">
-          <SetLogger workoutId={workout.id} item={current} footerSecondary={footerSecondary} />
+          <SetLogger
+            workoutId={workout.id}
+            item={current}
+            footerSecondary={footerSecondary}
+            userBodyWeightKg={userBodyWeightKg}
+            userWeightStepKg={userWeightStepKg}
+          />
           <div className="mt-5 flex justify-between text-sm">
             <button
               disabled={selected === 0}

@@ -17,10 +17,14 @@ export function SetLogger({
   workoutId,
   item,
   footerSecondary,
+  userBodyWeightKg,
+  userWeightStepKg,
 }: {
   workoutId: string;
   item: WorkoutExerciseItem;
   footerSecondary?: FooterSecondary;
+  userBodyWeightKg: number | null;
+  userWeightStepKg: number;
 }) {
   const sets = useLiveQuery(
     () =>
@@ -32,10 +36,16 @@ export function SetLogger({
   );
 
   const lastSet = sets && sets.length > 0 ? sets[sets.length - 1] : null;
+  const isBodyweight = item.exercise.equipment?.toLowerCase() === "body weight";
+  const hasBodyWeight = isBodyweight && userBodyWeightKg != null;
+  // Bodyweight exercise, but we don't know the user's weight: weight stays
+  // optional, collapsed behind a toggle instead of forcing a number.
+  const needsToggle = isBodyweight && !hasBodyWeight;
 
   const [reps, setReps] = useState(lastSet?.reps ?? 8);
-  const [weight, setWeight] = useState(lastSet?.weight ?? 20);
+  const [weight, setWeight] = useState(lastSet?.weight ?? (hasBodyWeight ? userBodyWeightKg : isBodyweight ? 0 : 20));
   const [rpe, setRpe] = useState(lastSet?.rpe ?? 8);
+  const [addWeight, setAddWeight] = useState(!needsToggle || (lastSet?.weight ?? 0) > 0);
   const [savedLastId, setSavedLastId] = useState<string | null>(null);
   const showToast = useToast();
 
@@ -47,6 +57,7 @@ export function SetLogger({
     setReps(lastSet.reps ?? reps);
     setWeight(lastSet.weight ?? weight);
     setRpe(lastSet.rpe ?? rpe);
+    setAddWeight(!needsToggle || (lastSet.weight ?? 0) > 0);
     setSavedLastId(prefillKey);
   }
 
@@ -56,7 +67,7 @@ export function SetLogger({
       workoutExerciseId: item.id,
       setNumber: (sets?.length ?? 0) + 1,
       reps,
-      weight,
+      weight: needsToggle && !addWeight ? null : weight,
       rpe,
       note: null,
     });
@@ -131,14 +142,33 @@ export function SetLogger({
       </ul>
 
       {sets && sets.length > 0 && (
-        <EditLastSet clientId={sets[sets.length - 1].clientId} />
+        <EditLastSet clientId={sets[sets.length - 1].clientId} step={userWeightStepKg} />
       )}
 
       <div className="fixed bottom-20 left-0 right-0 z-30 mx-auto max-w-lg px-4">
         <div className="rounded-2xl border border-border bg-surface p-4 shadow-lg">
           <div className="grid grid-cols-2 gap-2">
             <Stepper label="Reps" value={reps} onChange={setReps} step={1} />
-            <Stepper label="Poids" value={weight} onChange={setWeight} step={2.5} unit="kg" />
+            {needsToggle && !addWeight ? (
+              <div className="w-full min-w-0 flex-1">
+                <p className="text-center text-xs font-medium text-muted">Poids</p>
+                <button
+                  type="button"
+                  onClick={() => setAddWeight(true)}
+                  className="mt-1 w-full rounded-lg border border-dashed border-border py-2 text-sm text-muted active:bg-border"
+                >
+                  + Ajouter du lest
+                </button>
+              </div>
+            ) : (
+              <Stepper
+                label={isBodyweight ? "Poids total" : "Poids"}
+                value={weight}
+                onChange={setWeight}
+                step={userWeightStepKg}
+                unit="kg"
+              />
+            )}
           </div>
           <div className="mt-2">
             <Stepper label="RPE (difficulté)" value={rpe} onChange={setRpe} step={0.5} min={1} max={10} />
@@ -170,7 +200,7 @@ export function SetLogger({
   );
 }
 
-function EditLastSet({ clientId }: { clientId: string }) {
+function EditLastSet({ clientId, step }: { clientId: string; step: number }) {
   const set = useLiveQuery(() => localDb.setLogs.get(clientId), [clientId]);
   if (!set) return null;
 
@@ -188,7 +218,7 @@ function EditLastSet({ clientId }: { clientId: string }) {
           label="Poids"
           value={set.weight ?? 0}
           onChange={(v) => updateSet(clientId, { weight: v })}
-          step={2.5}
+          step={step}
           unit="kg"
         />
       </div>
