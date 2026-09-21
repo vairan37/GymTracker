@@ -73,15 +73,17 @@ export function SettingsForm({ initial }: { initial: Prefs }) {
           <span className="text-sm font-semibold">Écart des boutons +/-</span>
           <p className="mt-0.5 text-xs text-muted">Incrément utilisé pour ajuster le poids pendant une séance.</p>
         </div>
-        <Stepper
-          label="Écart"
-          value={prefs.weightStepKg}
-          onChange={(v) => patch({ weightStepKg: v })}
-          step={0.25}
-          min={0.25}
-          max={25}
-          unit="kg"
-        />
+        <div className="flex items-center gap-2">
+          <Stepper
+            label="Écart"
+            value={prefs.weightStepKg}
+            onChange={(v) => patch({ weightStepKg: v })}
+            step={0.25}
+            min={0.25}
+            max={25}
+            unit="kg"
+          />
+        </div>
       </div>
 
       <div className="hr my-6 h-px bg-border" />
