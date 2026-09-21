@@ -164,7 +164,11 @@ export function SetLogger({
               <Stepper
                 label={isBodyweight ? "Poids total" : "Poids"}
                 value={weight}
-                onChange={setWeight}
+                onChange={(v) => {
+                  setWeight(v);
+                  // Back to 0 lest: collapse to the optional "+ Ajouter du lest" state.
+                  if (needsToggle && v <= 0) setAddWeight(false);
+                }}
                 step={userWeightStepKg}
                 unit="kg"
               />
