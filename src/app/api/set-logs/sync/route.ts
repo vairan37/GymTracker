@@ -8,7 +8,7 @@ const setLogSchema = z.object({
   workoutExerciseId: z.string().min(1),
   setNumber: z.number().int().min(1),
   reps: z.number().int().min(0).nullable(),
-  weight: z.number().min(0).nullable(),
+  weight: z.number().min(0).max(999).nullable(),
   rpe: z.number().min(0).max(10).nullable(),
   note: z.string().max(500).nullable(),
   createdAt: z.string().datetime(),
