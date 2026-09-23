@@ -19,6 +19,9 @@ model User {
   weightStepKg   Float    @default(1.5)
   secondaryColor String   @default("amber")
   theme          String   @default("system")
+  // When the user accepted the privacy policy at signup; null for accounts
+  // created before the checkbox existed.
+  privacyAcceptedAt DateTime?
 
   workouts Workout[]
 }

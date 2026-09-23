@@ -6,6 +6,7 @@ import { prisma } from "@/lib/db";
 const signupSchema = z.object({
   email: z.string().email(),
   password: z.string().min(8).max(200),
+  acceptPrivacy: z.literal(true),
 });
 
 export async function POST(request: NextRequest) {
@@ -23,7 +24,7 @@ export async function POST(request: NextRequest) {
 
   const passwordHash = await bcrypt.hash(password, 10);
   const user = await prisma.user.create({
-    data: { email, passwordHash },
+    data: { email, passwordHash, privacyAcceptedAt: new Date() },
     select: { id: true, email: true },
   });
 

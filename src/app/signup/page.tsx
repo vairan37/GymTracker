@@ -4,11 +4,14 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
+import { PrivacyDialog } from "@/components/legal/PrivacyDialog";
 
 export default function SignupPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [acceptPrivacy, setAcceptPrivacy] = useState(false);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -21,7 +24,7 @@ export default function SignupPage() {
       const res = await fetch("/api/signup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), password }),
+        body: JSON.stringify({ email: email.trim(), password, acceptPrivacy }),
       });
 
       if (!res.ok) {
@@ -86,11 +89,33 @@ export default function SignupPage() {
           <p className="mt-1 text-sm text-muted">8 caractères minimum.</p>
         </div>
 
+        {/* The policy link sits outside the <label> so opening it doesn't toggle the box. */}
+        <div className="flex items-start gap-3">
+          <input
+            id="accept-privacy"
+            type="checkbox"
+            checked={acceptPrivacy}
+            onChange={(e) => setAcceptPrivacy(e.target.checked)}
+            required
+            className="mt-0.5 h-5 w-5 shrink-0 accent-accent"
+          />
+          <p className="text-sm">
+            <label htmlFor="accept-privacy">J&apos;accepte la </label>
+            <button
+              type="button"
+              onClick={() => setPrivacyOpen(true)}
+              className="font-medium text-accent underline underline-offset-2"
+            >
+              politique de confidentialité
+            </button>
+          </p>
+        </div>
+
         {error && <p className="text-sm text-red-500">{error}</p>}
 
         <button
           type="submit"
-          disabled={!email.trim() || password.length < 8 || submitting}
+          disabled={!email.trim() || password.length < 8 || !acceptPrivacy || submitting}
           className="w-full rounded-full bg-accent py-3 font-medium text-accent-foreground disabled:opacity-50"
         >
           {submitting ? "Création..." : "Créer mon compte"}
@@ -103,6 +128,8 @@ export default function SignupPage() {
           Connecte-toi
         </Link>
       </p>
+
+      <PrivacyDialog open={privacyOpen} onClose={() => setPrivacyOpen(false)} />
     </div>
   );
 }
