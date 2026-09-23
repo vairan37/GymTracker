@@ -75,7 +75,7 @@ export function FilterBar({ categories, equipments, targets }: FilterBarProps) {
   );
 
   return (
-    <div className="sticky top-0 z-10 space-y-2 bg-background/95 backdrop-blur pb-2 pt-3">
+    <div className="sticky top-[env(safe-area-inset-top)] z-10 space-y-2 bg-background/95 backdrop-blur pb-2 pt-3">
       <input
         type="search"
         value={q}

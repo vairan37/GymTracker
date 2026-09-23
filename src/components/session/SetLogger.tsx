@@ -145,7 +145,7 @@ export function SetLogger({
         <EditLastSet clientId={sets[sets.length - 1].clientId} step={userWeightStepKg} />
       )}
 
-      <div className="fixed bottom-20 left-0 right-0 z-30 mx-auto max-w-lg px-4">
+      <div className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-0 right-0 z-30 mx-auto max-w-lg px-4">
         <div className="rounded-2xl border border-border bg-surface p-4 shadow-lg">
           <div className="grid grid-cols-2 gap-2">
             <Stepper label="Reps" value={reps} onChange={setReps} step={1} />

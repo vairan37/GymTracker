@@ -42,7 +42,7 @@ export function ExercisePicker({
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-background">
-      <div className="flex items-center gap-2 border-b border-border p-3">
+      <div className="flex items-center gap-2 border-b border-border p-3 pt-[calc(env(safe-area-inset-top)+0.75rem)]">
         <input
           autoFocus
           value={q}
@@ -60,7 +60,7 @@ export function ExercisePicker({
           Fermer
         </button>
       </div>
-      <div className="flex-1 overflow-y-auto p-3">
+      <div className="flex-1 overflow-y-auto p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
         {loading && results.length === 0 && (
           <p className="text-center text-muted">Chargement...</p>
         )}

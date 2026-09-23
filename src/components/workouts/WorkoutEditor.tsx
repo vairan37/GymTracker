@@ -264,7 +264,7 @@ export function WorkoutEditor({ workout }: { workout: WorkoutEditorData }) {
         </Link>
       </div>
 
-      <div className="fixed bottom-20 left-0 right-0 z-30 mx-auto max-w-lg px-4">
+      <div className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-0 right-0 z-30 mx-auto max-w-lg px-4">
         <div className="flex gap-2">
           {workout.isTemplate ? (
             <button

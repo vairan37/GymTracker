@@ -91,12 +91,20 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       className={`${poppins.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <head>{themeCss && <style dangerouslySetInnerHTML={{ __html: themeCss }} />}</head>
-      <body className="min-h-full flex flex-col bg-background text-foreground">
+      <body className="min-h-dvh flex flex-col bg-background text-foreground">
         <AuthSessionProvider>
           <ToastProvider>
             <SyncEngine />
             <RegisterServiceWorker />
-            <main className="flex-1 pb-20">{children}</main>
+            {/* Opaque strip behind the iOS status bar: with black-translucent the page
+                draws under it, so scrolled content would otherwise show through. */}
+            <div
+              aria-hidden
+              className="pointer-events-none fixed inset-x-0 top-0 z-40 h-[env(safe-area-inset-top)] bg-background"
+            />
+            <main className="flex-1 pt-[env(safe-area-inset-top)] pb-[calc(5rem+env(safe-area-inset-bottom))]">
+              {children}
+            </main>
             <BottomNav />
           </ToastProvider>
         </AuthSessionProvider>
