@@ -13,7 +13,7 @@ const items = [
   { href: "/account", label: "Profil", icon: <User className="h-5 w-5" /> },
 ];
 
-const hiddenOn = ["/login", "/signup", "/settings"];
+const hiddenOn = ["/login", "/signup", "/settings", "/privacy"];
 
 export function BottomNav() {
   const pathname = usePathname();

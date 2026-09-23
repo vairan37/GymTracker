@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import clsx from "clsx";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ChevronRight } from "lucide-react";
 import { useState, useTransition } from "react";
 import { COLOR_PRESETS, type SecondaryColor, type ThemeMode } from "@/lib/theme";
 import { LogoutButton } from "@/components/system/LogoutButton";
@@ -192,6 +192,13 @@ export function SettingsForm({ initial }: { initial: Prefs }) {
       <div className="hr my-6 h-px bg-border" />
 
       <h2 className="mb-2 text-xs font-heading font-bold uppercase tracking-wide text-muted">Compte</h2>
+      <Link
+        href="/privacy"
+        className="flex items-center justify-between rounded-lg border border-border bg-surface px-4 py-3 text-sm font-semibold active:bg-border"
+      >
+        Politique de confidentialité
+        <ChevronRight className="h-4 w-4 text-muted" />
+      </Link>
       <LogoutButton />
     </div>
   );
