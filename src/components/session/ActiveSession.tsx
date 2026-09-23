@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
@@ -10,6 +10,7 @@ import { seedFromServer, flushQueue } from "@/lib/offline/sync";
 import { useOnlineStatus } from "@/lib/offline/useOnlineStatus";
 import { useToast } from "@/components/system/ToastProvider";
 import { SetLogger } from "./SetLogger";
+import { SessionComplete } from "./SessionComplete";
 import type { WorkoutExerciseItem } from "@/components/workouts/WorkoutEditor";
 
 export type ActiveSessionData = {
@@ -45,6 +46,7 @@ export function ActiveSession({
   const router = useRouter();
   const [selected, setSelected] = useState(0);
   const [seeded, setSeeded] = useState(false);
+  const [celebrating, setCelebrating] = useState(false);
 
   useEffect(() => {
     seedFromServer(workout.id, serverSetLogs).finally(() => setSeeded(true));
@@ -69,15 +71,24 @@ export function ActiveSession({
     return counts;
   }, [workout.id]);
 
+  const leaveSession = useCallback(() => {
+    showToast("Séance enregistrée");
+    router.push("/workouts");
+  }, [showToast, router]);
+
   if (!seeded) {
     return <p className="p-6 text-center text-muted">Chargement de la séance...</p>;
   }
 
   const current = workout.exercises[selected];
 
+  const totalSets = Object.values(doneByExercise ?? {}).reduce((a, b) => a + b, 0);
+  const exercisesDone = workout.exercises.filter((it) => (doneByExercise?.[it.id] ?? 0) > 0).length;
+
+  // Only celebrate if something was actually logged; an empty session just leaves.
   function endSession() {
-    showToast("Séance enregistrée");
-    router.push("/workouts");
+    if (totalSets > 0) setCelebrating(true);
+    else leaveSession();
   }
 
   // Contextual footer button next to "Valider": once the current exercise's
@@ -103,6 +114,9 @@ export function ActiveSession({
 
   return (
     <div className="mx-auto max-w-lg px-4 pb-80">
+      {celebrating && (
+        <SessionComplete totalSets={totalSets} exercisesDone={exercisesDone} onDone={leaveSession} />
+      )}
       <div className="flex items-center justify-between pt-4">
         <h1 className="text-lg font-heading font-bold">{workout.name}</h1>
         <button
