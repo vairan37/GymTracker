@@ -121,3 +121,22 @@ export function findRecentPr(
   }
   return best;
 }
+
+/** Estimated one-rep max (Epley): weight × (1 + reps / 30). */
+export function epleyOneRepMax(weight: number, reps: number): number {
+  return weight * (1 + reps / 30);
+}
+
+export const REP_RANGES = [
+  { key: "1-3", label: "1-3 reps", min: 1, max: 3 },
+  { key: "4-6", label: "4-6 reps", min: 4, max: 6 },
+  { key: "8-12", label: "8-12 reps", min: 8, max: 12 },
+  { key: "15+", label: "15+ reps", min: 15, max: Infinity },
+] as const;
+
+export type RepRangeKey = (typeof REP_RANGES)[number]["key"];
+
+/** The rep range a set falls into, or null for reps outside every range (e.g. 7, 13-14). */
+export function repRangeOf(reps: number): RepRangeKey | null {
+  return REP_RANGES.find((r) => reps >= r.min && reps <= r.max)?.key ?? null;
+}

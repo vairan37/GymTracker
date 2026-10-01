@@ -3,8 +3,8 @@ import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
-import { effectiveWeight } from "@/lib/stats";
-import { Sparkline } from "@/components/history/Sparkline";
+import { effectiveWeight, epleyOneRepMax, repRangeOf, type RepRangeKey } from "@/lib/stats";
+import { ExerciseProgressChart } from "@/components/history/ExerciseProgressChart";
 
 export default async function ExerciseHistoryPage({
   params,
@@ -35,6 +35,8 @@ export default async function ExerciseHistoryPage({
     maxWeight: number;
     volume: number;
     sets: number;
+    oneRepMax: number | null;
+    prByRange: Partial<Record<RepRangeKey, number>>;
   };
 
   const sessions = new Map<string, Session>();
@@ -42,22 +44,29 @@ export default async function ExerciseHistoryPage({
     const workout = log.workoutExercise.workout;
     const key = workout.id;
     const date = workout.date ?? log.createdAt;
-    const existing = sessions.get(key);
     const weight = effectiveWeight({ weight: log.weight, equipment: exercise.equipment }, user?.bodyWeightKg ?? null) ?? 0;
     const volume = (log.reps ?? 0) * weight;
-    if (existing) {
-      existing.maxWeight = Math.max(existing.maxWeight, weight);
-      existing.volume += volume;
-      existing.sets += 1;
-    } else {
-      sessions.set(key, {
+    let session = sessions.get(key);
+    if (!session) {
+      session = {
         workoutId: workout.id,
         workoutName: workout.name,
         date,
         maxWeight: weight,
-        volume,
-        sets: 1,
-      });
+        volume: 0,
+        sets: 0,
+        oneRepMax: null,
+        prByRange: {},
+      };
+      sessions.set(key, session);
+    }
+    session.maxWeight = Math.max(session.maxWeight, weight);
+    session.volume += volume;
+    session.sets += 1;
+    if (log.reps != null && log.reps > 0) {
+      session.oneRepMax = Math.max(session.oneRepMax ?? 0, epleyOneRepMax(weight, log.reps));
+      const range = repRangeOf(log.reps);
+      if (range) session.prByRange[range] = Math.max(session.prByRange[range] ?? 0, weight);
     }
   }
 
@@ -83,16 +92,15 @@ export default async function ExerciseHistoryPage({
         <p className="mt-6 text-center text-muted">Pas encore de données.</p>
       ) : (
         <>
-          <section className="mt-4 rounded-2xl border border-border bg-surface p-4">
-            <h2 className="text-sm font-medium text-muted">Charge max par séance</h2>
-            <div className="mt-2">
-              <Sparkline
-                values={ordered.map((s) => s.maxWeight)}
-                dates={ordered.map((s) => s.date.toISOString())}
-                unit="kg"
-              />
-            </div>
-          </section>
+          <ExerciseProgressChart
+            sessions={ordered.map((s) => ({
+              date: s.date.toISOString(),
+              maxWeight: s.maxWeight,
+              volume: s.volume,
+              oneRepMax: s.oneRepMax,
+              prByRange: s.prByRange,
+            }))}
+          />
 
           <ul className="mt-4 space-y-2">
             {[...ordered].reverse().map((s) => (
