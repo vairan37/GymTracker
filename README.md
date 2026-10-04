@@ -20,6 +20,28 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Base de dev locale
+
+`npm run dev` utilise une base SQLite locale (`prisma/dev.db`) dès que `.env.development.local` contient :
+
+```
+DATABASE_URL="file:./prisma/dev.db"
+DATABASE_AUTH_TOKEN=""
+```
+
+Sans ce fichier, `npm run dev` pointe sur Turso via `.env`. `next build` / `next start` et Vercel n'en tiennent jamais compte.
+
+```bash
+npm run db:dev   # recrée la base : migrations + exercices + comptes de démo
+```
+
+Le script refuse toute URL qui n'est pas `file:`. Il réinitialise la base en place, donc pas besoin de redémarrer `npm run dev`. Comptes créés (mot de passe `password123`) :
+
+- `test@local.dev` : 3 gabarits (Push / Pull / Jambes, dont des séries dégressives « dernière série » et « toutes »), 8 semaines d'historique avec une semaine creuse, une séance en cours aujourd'hui, une prévue demain, des exercices au poids du corps avec et sans charge ;
+- `vide@local.dev` : compte vide, sans acceptation de la politique de confidentialité (comme les comptes anciens).
+
+Pour une nouvelle migration : l'ajouter dans `prisma/migrations/`, lancer `npm run db:dev`, tester, puis seulement l'appliquer sur Turso. Pour un nouveau cas de test, compléter `scripts/dev-db.ts`.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:
