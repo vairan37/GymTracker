@@ -21,7 +21,7 @@ export async function GET(
     include: {
       exercises: {
         orderBy: { order: "asc" },
-        include: { exercise: true, setLogs: { orderBy: { setNumber: "asc" } } },
+        include: { exercise: true, setLogs: { orderBy: [{ setNumber: "asc" }, { dropIndex: "asc" }] } },
       },
     },
   });

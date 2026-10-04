@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import clsx from "clsx";
 
 // Long-press timing: first repeat after HOLD_DELAY_MS, then each tick speeds
 // up by HOLD_ACCEL_MS down to HOLD_MIN_DELAY_MS.
@@ -16,6 +17,7 @@ export function Stepper({
   min = 0,
   max = 999,
   unit,
+  size = "md",
 }: {
   label: string;
   value: number;
@@ -24,6 +26,8 @@ export function Stepper({
   min?: number;
   max?: number;
   unit?: string;
+  /** "sm": compact inline row (label kept for screen readers only, no unit line). */
+  size?: "md" | "sm";
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(() => String(value));
@@ -73,8 +77,8 @@ export function Stepper({
 
   return (
     <div className="w-full min-w-0 flex-1">
-      <p className="text-center text-xs font-medium text-muted">{label}</p>
-      <div className="mt-1 flex items-center justify-center gap-0.5">
+      <p className={clsx("text-center text-xs font-medium text-muted", size === "sm" && "sr-only")}>{label}</p>
+      <div className={clsx("flex items-center justify-center gap-0.5", size === "md" && "mt-1")}>
         <button
           type="button"
           aria-label={`Diminuer ${label}`}
@@ -82,7 +86,10 @@ export function Stepper({
           onPointerUp={clearHold}
           onPointerLeave={clearHold}
           onPointerCancel={clearHold}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-surface text-xl active:bg-border"
+          className={clsx(
+            "flex shrink-0 items-center justify-center rounded-full border border-border bg-surface active:bg-border",
+            size === "sm" ? "h-9 w-9 text-lg" : "h-11 w-11 text-xl"
+          )}
         >
           −
         </button>
@@ -103,14 +110,20 @@ export function Stepper({
               }
             }}
             style={{ fontSize: 16 }}
-            className="h-11 w-16 min-w-0 rounded-lg border border-accent bg-surface px-1 text-center font-semibold tabular-nums"
+            className={clsx(
+              "min-w-0 rounded-lg border border-accent bg-surface px-1 text-center font-semibold tabular-nums",
+              size === "sm" ? "h-9 w-12" : "h-11 w-16"
+            )}
           />
         ) : (
           <button
             type="button"
             onClick={startEdit}
             style={{ fontSize: 16 }}
-            className="flex h-11 w-16 min-w-0 items-center justify-center rounded-lg border border-border bg-surface px-1 font-semibold tabular-nums"
+            className={clsx(
+              "flex min-w-0 items-center justify-center rounded-lg border border-border bg-surface px-1 font-semibold tabular-nums",
+              size === "sm" ? "h-9 w-12" : "h-11 w-16"
+            )}
           >
             {value}
           </button>
@@ -122,12 +135,15 @@ export function Stepper({
           onPointerUp={clearHold}
           onPointerLeave={clearHold}
           onPointerCancel={clearHold}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-surface text-xl active:bg-border"
+          className={clsx(
+            "flex shrink-0 items-center justify-center rounded-full border border-border bg-surface active:bg-border",
+            size === "sm" ? "h-9 w-9 text-lg" : "h-11 w-11 text-xl"
+          )}
         >
           +
         </button>
       </div>
-      {unit && <p className="mt-0.5 text-center text-[11px] text-muted">{unit}</p>}
+      {unit && size === "md" && <p className="mt-0.5 text-center text-[11px] text-muted">{unit}</p>}
     </div>
   );
 }

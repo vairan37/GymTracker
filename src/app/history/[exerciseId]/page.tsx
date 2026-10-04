@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
-import { effectiveWeight, epleyOneRepMax, repRangeOf, type RepRangeKey } from "@/lib/stats";
+import { effectiveWeight, summarizeSets } from "@/lib/stats";
 import { ExerciseProgressChart } from "@/components/history/ExerciseProgressChart";
 
 export default async function ExerciseHistoryPage({
@@ -28,49 +28,27 @@ export default async function ExerciseHistoryPage({
     orderBy: { createdAt: "asc" },
   });
 
-  type Session = {
-    workoutId: string;
-    workoutName: string;
-    date: Date;
-    maxWeight: number;
-    volume: number;
-    sets: number;
-    oneRepMax: number | null;
-    prByRange: Partial<Record<RepRangeKey, number>>;
-  };
-
-  const sessions = new Map<string, Session>();
+  // Rows grouped per workout, then summarized: volume counts every drop
+  // step, max / 1RM / PR read main steps only, sets counts distinct sets.
+  const byWorkout = new Map<string, typeof setLogs>();
   for (const log of setLogs) {
-    const workout = log.workoutExercise.workout;
-    const key = workout.id;
-    const date = workout.date ?? log.createdAt;
-    const weight = effectiveWeight({ weight: log.weight, equipment: exercise.equipment }, user?.bodyWeightKg ?? null) ?? 0;
-    const volume = (log.reps ?? 0) * weight;
-    let session = sessions.get(key);
-    if (!session) {
-      session = {
-        workoutId: workout.id,
-        workoutName: workout.name,
-        date,
-        maxWeight: weight,
-        volume: 0,
-        sets: 0,
-        oneRepMax: null,
-        prByRange: {},
-      };
-      sessions.set(key, session);
-    }
-    session.maxWeight = Math.max(session.maxWeight, weight);
-    session.volume += volume;
-    session.sets += 1;
-    if (log.reps != null && log.reps > 0) {
-      session.oneRepMax = Math.max(session.oneRepMax ?? 0, epleyOneRepMax(weight, log.reps));
-      const range = repRangeOf(log.reps);
-      if (range) session.prByRange[range] = Math.max(session.prByRange[range] ?? 0, weight);
-    }
+    const rows = byWorkout.get(log.workoutExercise.workout.id);
+    if (rows) rows.push(log);
+    else byWorkout.set(log.workoutExercise.workout.id, [log]);
   }
+  const weightOf = (log: (typeof setLogs)[number]) =>
+    effectiveWeight({ weight: log.weight, equipment: exercise.equipment }, user?.bodyWeightKg ?? null) ?? 0;
+  const sessions = Array.from(byWorkout.values(), (rows) => {
+    const workout = rows[0].workoutExercise.workout;
+    return {
+      workoutId: workout.id,
+      workoutName: workout.name,
+      date: workout.date ?? rows[0].createdAt,
+      ...summarizeSets(rows, weightOf),
+    };
+  });
 
-  const ordered = Array.from(sessions.values()).sort(
+  const ordered = sessions.sort(
     (a, b) => a.date.getTime() - b.date.getTime()
   );
 

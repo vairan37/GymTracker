@@ -20,11 +20,11 @@ import {
 import { ExercisePicker } from "./ExercisePicker";
 import { SortableExerciseItem } from "./SortableExerciseItem";
 import type { ExerciseSummary } from "@/lib/types";
+import { pickSetPlan, type SetPlan } from "@/lib/sets";
 
-export type WorkoutExerciseItem = {
+export type WorkoutExerciseItem = SetPlan & {
   id: string;
   order: number;
-  plannedSets: number;
   exercise: ExerciseSummary;
 };
 
@@ -93,7 +93,7 @@ export function WorkoutEditor({ workout }: { workout: WorkoutEditorData }) {
         {
           id: workoutExercise.id,
           order: workoutExercise.order,
-          plannedSets: workoutExercise.plannedSets,
+          ...pickSetPlan(workoutExercise),
           exercise,
         },
       ]);
@@ -105,14 +105,14 @@ export function WorkoutEditor({ workout }: { workout: WorkoutEditorData }) {
     await fetch(`/api/workout-exercises/${id}`, { method: "DELETE" });
   }
 
-  async function updatePlannedSets(id: string, plannedSets: number) {
+  async function updatePlan(id: string, patch: Partial<SetPlan>) {
     setItems((prev) =>
-      prev.map((i) => (i.id === id ? { ...i, plannedSets } : i))
+      prev.map((i) => (i.id === id ? { ...i, ...patch } : i))
     );
     await fetch(`/api/workout-exercises/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ plannedSets }),
+      body: JSON.stringify(patch),
     });
   }
 
@@ -241,7 +241,7 @@ export function WorkoutEditor({ workout }: { workout: WorkoutEditorData }) {
               <SortableExerciseItem
                 key={item.id}
                 item={item}
-                onPlannedSetsChange={updatePlannedSets}
+                onPlanChange={updatePlan}
                 onRemove={removeExercise}
               />
             ))}

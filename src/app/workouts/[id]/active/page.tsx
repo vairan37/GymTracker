@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
+import { parseSetType, pickSetPlan } from "@/lib/sets";
 import { ActiveSession } from "@/components/session/ActiveSession";
 
 export default async function ActiveSessionPage({
@@ -32,6 +33,8 @@ export default async function ActiveSessionPage({
       clientId: s.clientId,
       workoutExerciseId: we.id,
       setNumber: s.setNumber,
+      setType: parseSetType(s.setType),
+      dropIndex: s.dropIndex,
       reps: s.reps,
       weight: s.weight,
       rpe: s.rpe,
@@ -50,7 +53,7 @@ export default async function ActiveSessionPage({
         exercises: workout.exercises.map((we) => ({
           id: we.id,
           order: we.order,
-          plannedSets: we.plannedSets,
+          ...pickSetPlan(we),
           exercise: {
             id: we.exercise.id,
             name: we.exercise.name,

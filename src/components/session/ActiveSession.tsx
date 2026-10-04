@@ -6,6 +6,7 @@ import clsx from "clsx";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { localDb } from "@/lib/offline/db";
+import { groupSets, type SetType } from "@/lib/sets";
 import { seedFromServer, flushQueue } from "@/lib/offline/sync";
 import { useOnlineStatus } from "@/lib/offline/useOnlineStatus";
 import { useToast } from "@/components/system/ToastProvider";
@@ -23,6 +24,8 @@ type ServerSetLog = {
   clientId: string;
   workoutExerciseId: string;
   setNumber: number;
+  setType: SetType;
+  dropIndex: number;
   reps: number | null;
   weight: number | null;
   rpe: number | null;
@@ -54,20 +57,24 @@ export function ActiveSession({
   }, [workout.id]);
 
   const pendingCount = useLiveQuery(
-    () =>
-      localDb.setLogs
-        .filter((l) => l.workoutId === workout.id && l.syncedAt === null)
-        .count(),
+    async () =>
+      groupSets(
+        await localDb.setLogs
+          .filter((l) => l.workoutId === workout.id && l.syncedAt === null)
+          .toArray()
+      ).length,
     [workout.id]
   );
 
+  // Sets done per exercise: a drop set counts once, however many steps it has.
   const doneByExercise = useLiveQuery(async () => {
     const rows = await localDb.setLogs
       .where("workoutId")
       .equals(workout.id)
+      .filter((l) => !l.deleted)
       .toArray();
     const counts: Record<string, number> = {};
-    for (const r of rows) counts[r.workoutExerciseId] = (counts[r.workoutExerciseId] ?? 0) + 1;
+    for (const g of groupSets(rows)) counts[g.workoutExerciseId] = (counts[g.workoutExerciseId] ?? 0) + 1;
     return counts;
   }, [workout.id]);
 

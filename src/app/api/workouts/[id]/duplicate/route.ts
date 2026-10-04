@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
+import { pickSetPlan } from "@/lib/sets";
 
 const duplicateSchema = z.object({
   asTemplate: z.boolean().optional().default(false),
@@ -45,7 +46,7 @@ export async function POST(
         create: source.exercises.map((we) => ({
           exerciseId: we.exerciseId,
           order: we.order,
-          plannedSets: we.plannedSets,
+          ...pickSetPlan(we),
         })),
       },
     },

@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
 import { getUserSetLogs, volumeOf, effectiveWeight, startOfWeek, isoDate } from "@/lib/stats";
+import { isMainStep } from "@/lib/sets";
 import { ProgressTabs } from "@/components/history/ProgressTabs";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +27,7 @@ export default async function HistoryPage() {
 
   const lastByExercise = new Map<string, { weight: number | null; day: Date }>();
   for (const l of logs) {
+    if (!isMainStep(l)) continue;
     const cur = lastByExercise.get(l.exerciseId);
     if (!cur || l.day >= cur.day) {
       lastByExercise.set(l.exerciseId, { weight: effectiveWeight(l, user.bodyWeightKg), day: l.day });

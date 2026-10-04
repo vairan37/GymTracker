@@ -73,6 +73,15 @@ model WorkoutExercise {
   exercise    Exercise @relation(fields: [exerciseId], references: [id])
   order       Int
   plannedSets Int
+  // Planned set type (see SET_TYPES in src/lib/sets.ts). The drop* fields
+  // only matter when it is "drop": how many steps each drop set has (main
+  // step included), how much the weight drops per step, and whether every
+  // planned set or only the last one is a drop set.
+  plannedSetType String @default("normal")
+  dropSteps      Int    @default(3)
+  dropAmount     Float  @default(20)
+  dropUnit       String @default("percent") // "percent" | "kg"
+  dropScope      String @default("last") // "last" | "all"
 
   setLogs SetLog[]
 
@@ -85,6 +94,10 @@ model SetLog {
   workoutExerciseId String
   workoutExercise   WorkoutExercise @relation(fields: [workoutExerciseId], references: [id], onDelete: Cascade)
   setNumber         Int
+  // A set is one or more rows sharing a setNumber: dropIndex 0 is the main
+  // step, 1, 2… are the drop steps that follow it without rest.
+  setType           String          @default("normal")
+  dropIndex         Int             @default(0)
   reps              Int?
   weight            Float?
   rpe               Float?
@@ -92,5 +105,6 @@ model SetLog {
   clientId          String          @unique
   createdAt         DateTime        @default(now())
 
+  @@unique([workoutExerciseId, setNumber, dropIndex])
   @@index([workoutExerciseId])
 }

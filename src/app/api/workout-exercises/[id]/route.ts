@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
+import { setPlanSchema } from "@/lib/sets";
 
-const patchSchema = z.object({
+const patchSchema = setPlanSchema.partial().extend({
   order: z.number().int().min(0).optional(),
   plannedSets: z.number().int().min(1).max(20).optional(),
 });

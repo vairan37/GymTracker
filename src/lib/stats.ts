@@ -1,6 +1,16 @@
 import { prisma } from "@/lib/db";
+import { groupSets, isMainStep, type SetRowKey } from "@/lib/sets";
 
+/**
+ * One logged row. A drop set spans several rows (one per step): volume adds
+ * every step, while records, progression and 1RM read the main step only
+ * (`isMainStep`) — the drop steps are lighter by design.
+ */
 export type UserSetLogRow = {
+  workoutExerciseId: string;
+  setNumber: number;
+  setType: string;
+  dropIndex: number;
   exerciseId: string;
   exerciseName: string;
   target: string;
@@ -29,6 +39,10 @@ export async function getUserSetLogs(userId: string): Promise<UserSetLogRow[]> {
   });
 
   return logs.map((l) => ({
+    workoutExerciseId: l.workoutExerciseId,
+    setNumber: l.setNumber,
+    setType: l.setType,
+    dropIndex: l.dropIndex,
     exerciseId: l.workoutExercise.exercise.id,
     exerciseName: l.workoutExercise.exercise.name,
     target: l.workoutExercise.exercise.target,
@@ -99,11 +113,12 @@ export function computeStreakWeeks(sessionDays: Date[], weeklyGoal: number, toda
   return streak;
 }
 
-/** The most recently achieved all-time PR (max weight ever) across all exercises. */
+/** The most recently achieved all-time PR (max weight ever, main steps only) across all exercises. */
 export function findRecentPr(
-  logs: UserSetLogRow[],
+  allLogs: UserSetLogRow[],
   userBodyWeightKg: number | null = null
 ): { exerciseName: string; weight: number; day: Date } | null {
+  const logs = allLogs.filter(isMainStep);
   const maxByExercise = new Map<string, number>();
   for (const l of logs) {
     const w = effectiveWeight(l, userBodyWeightKg);
@@ -139,4 +154,40 @@ export type RepRangeKey = (typeof REP_RANGES)[number]["key"];
 /** The rep range a set falls into, or null for reps outside every range (e.g. 7, 13-14). */
 export function repRangeOf(reps: number): RepRangeKey | null {
   return REP_RANGES.find((r) => reps >= r.min && reps <= r.max)?.key ?? null;
+}
+
+export type SetsSummary = {
+  /** Distinct sets — a drop set counts once. */
+  sets: number;
+  /** Σ weight × reps over every step, drop steps included. */
+  volume: number;
+  /** Heaviest main step. */
+  maxWeight: number;
+  /** Best Epley estimate over main steps with reps, null if none had reps. */
+  oneRepMax: number | null;
+  /** Heaviest main step per rep range. */
+  prByRange: Partial<Record<RepRangeKey, number>>;
+};
+
+/**
+ * Aggregates a batch of rows (typically one session of one exercise).
+ * `weightOf` resolves each row's load (see effectiveWeight).
+ */
+export function summarizeSets<T extends SetRowKey & { reps: number | null }>(
+  rows: readonly T[],
+  weightOf: (row: T) => number
+): SetsSummary {
+  const summary: SetsSummary = { sets: groupSets(rows).length, volume: 0, maxWeight: 0, oneRepMax: null, prByRange: {} };
+  for (const row of rows) {
+    const weight = weightOf(row);
+    summary.volume += weight * (row.reps ?? 0);
+    if (!isMainStep(row)) continue;
+    summary.maxWeight = Math.max(summary.maxWeight, weight);
+    if (row.reps != null && row.reps > 0) {
+      summary.oneRepMax = Math.max(summary.oneRepMax ?? 0, epleyOneRepMax(weight, row.reps));
+      const range = repRangeOf(row.reps);
+      if (range) summary.prByRange[range] = Math.max(summary.prByRange[range] ?? 0, weight);
+    }
+  }
+  return summary;
 }

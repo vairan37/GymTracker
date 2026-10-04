@@ -4,15 +4,24 @@ import Image from "next/image";
 import { GripVertical, X } from "lucide-react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import clsx from "clsx";
+import {
+  MAX_DROP_STEPS,
+  MIN_DROP_STEPS,
+  parseSetType,
+  SET_TYPE_LABELS,
+  SET_TYPES,
+  type SetPlan,
+} from "@/lib/sets";
 import type { WorkoutExerciseItem } from "./WorkoutEditor";
 
 export function SortableExerciseItem({
   item,
-  onPlannedSetsChange,
+  onPlanChange,
   onRemove,
 }: {
   item: WorkoutExerciseItem;
-  onPlannedSetsChange: (id: string, plannedSets: number) => void;
+  onPlanChange: (id: string, patch: Partial<SetPlan>) => void;
   onRemove: (id: string) => void;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
@@ -58,11 +67,69 @@ export function SortableExerciseItem({
             max={20}
             value={item.plannedSets}
             onChange={(e) =>
-              onPlannedSetsChange(item.id, Number(e.target.value) || 1)
+              onPlanChange(item.id, { plannedSets: Number(e.target.value) || 1 })
             }
             className="w-14 rounded-md border border-border bg-background px-2 py-1 text-center"
           />
         </div>
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          {SET_TYPES.map((type) => (
+            <Chip
+              key={type}
+              active={parseSetType(item.plannedSetType) === type}
+              onClick={() => onPlanChange(item.id, { plannedSetType: type })}
+            >
+              {SET_TYPE_LABELS[type]}
+            </Chip>
+          ))}
+        </div>
+        {parseSetType(item.plannedSetType) === "drop" && (
+          <div className="mt-2 space-y-2 text-sm text-muted">
+            <div className="flex flex-wrap items-center gap-2">
+              <label htmlFor={`drop-steps-${item.id}`}>Paliers</label>
+              <input
+                id={`drop-steps-${item.id}`}
+                type="number"
+                min={MIN_DROP_STEPS}
+                max={MAX_DROP_STEPS}
+                value={item.dropSteps}
+                onChange={(e) =>
+                  onPlanChange(item.id, {
+                    dropSteps: Math.min(MAX_DROP_STEPS, Math.max(MIN_DROP_STEPS, Number(e.target.value) || MIN_DROP_STEPS)),
+                  })
+                }
+                className="w-12 rounded-md border border-border bg-background px-2 py-1 text-center text-foreground"
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <label htmlFor={`drop-amount-${item.id}`}>Baisse par palier</label>
+              <input
+                id={`drop-amount-${item.id}`}
+                type="number"
+                inputMode="decimal"
+                min={0}
+                value={item.dropAmount}
+                onChange={(e) => onPlanChange(item.id, { dropAmount: Math.max(0, Number(e.target.value) || 0) })}
+                className="w-14 rounded-md border border-border bg-background px-2 py-1 text-center text-foreground"
+              />
+              <Chip active={item.dropUnit === "percent"} onClick={() => onPlanChange(item.id, { dropUnit: "percent" })}>
+                %
+              </Chip>
+              <Chip active={item.dropUnit === "kg"} onClick={() => onPlanChange(item.id, { dropUnit: "kg" })}>
+                kg
+              </Chip>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span>Sur</span>
+              <Chip active={item.dropScope === "last"} onClick={() => onPlanChange(item.id, { dropScope: "last" })}>
+                la dernière série
+              </Chip>
+              <Chip active={item.dropScope === "all"} onClick={() => onPlanChange(item.id, { dropScope: "all" })}>
+                toutes les séries
+              </Chip>
+            </div>
+          </div>
+        )}
       </div>
       <button
         aria-label="Retirer"
@@ -72,5 +139,29 @@ export function SortableExerciseItem({
         <X className="h-4 w-4" />
       </button>
     </li>
+  );
+}
+
+function Chip({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={clsx(
+        "rounded-pill border px-2.5 py-0.5 text-xs font-semibold",
+        active ? "border-accent bg-accent text-accent-foreground" : "border-border text-muted"
+      )}
+    >
+      {children}
+    </button>
   );
 }

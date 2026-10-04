@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
+import { pickSetPlan } from "@/lib/sets";
 import { WorkoutEditor } from "@/components/workouts/WorkoutEditor";
 
 export default async function WorkoutDetailPage({
@@ -32,7 +33,7 @@ export default async function WorkoutDetailPage({
         exercises: workout.exercises.map((we) => ({
           id: we.id,
           order: we.order,
-          plannedSets: we.plannedSets,
+          ...pickSetPlan(we),
           exercise: {
             id: we.exercise.id,
             name: we.exercise.name,
