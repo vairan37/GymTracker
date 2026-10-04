@@ -65,7 +65,10 @@ export function SetLogger({
 
   const [reps, setReps] = useState(lastSet?.reps ?? 8);
   const [weight, setWeight] = useState(lastSet?.weight ?? (hasBodyWeight ? userBodyWeightKg : isBodyweight ? 0 : 20));
-  const [rpe, setRpe] = useState(lastSet?.rpe ?? 8);
+  // RPE hidden for now (kept in the data model, new sets store null) —
+  // uncomment these lines, the prefill, the stepper and the two displays
+  // below to bring it back, and pass `rpe` instead of null in handleLogSet.
+  // const [rpe, setRpe] = useState(lastSet?.rpe ?? 8);
   const [addWeight, setAddWeight] = useState(!needsToggle || (lastSet?.weight ?? 0) > 0);
   const [drops, setDrops] = useState<DraftStep[]>(() => defaultDrops(setNumber, lastGroup));
   const [savedLastId, setSavedLastId] = useState<string | null>(null);
@@ -79,7 +82,7 @@ export function SetLogger({
     if (lastSet) {
       setReps(lastSet.reps ?? reps);
       setWeight(lastSet.weight ?? weight);
-      setRpe(lastSet.rpe ?? rpe);
+      // setRpe(lastSet.rpe ?? rpe);
       setAddWeight(!needsToggle || (lastSet.weight ?? 0) > 0);
     }
     setDrops(defaultDrops(setNumber, lastGroup));
@@ -106,7 +109,7 @@ export function SetLogger({
       workoutId,
       workoutExerciseId: item.id,
       setType: isDrop ? "drop" : "normal",
-      steps: [{ reps, weight: mainWeight, rpe }, ...resolvedDrops.map((d) => ({ ...d, rpe: null }))],
+      steps: [{ reps, weight: mainWeight, rpe: null /* RPE hidden: rpe */ }, ...resolvedDrops.map((d) => ({ ...d, rpe: null }))],
     });
     showToast("Série enregistrée");
   }
@@ -257,9 +260,11 @@ export function SetLogger({
               ))}
             </ol>
           )}
+          {/* RPE hidden for now:
           <div className="mt-2">
             <Stepper label="RPE (difficulté)" value={rpe} onChange={setRpe} step={0.5} min={1} max={10} />
           </div>
+          */}
           <div className="mt-4 flex gap-2">
             <button
               onClick={handleLogSet}
@@ -329,7 +334,7 @@ function LoggedSet({
       <li className="flex items-center justify-between rounded-lg border border-border bg-surface px-3 py-2 text-sm">
         <span>
           Série {s.setNumber} — {s.weight ?? "–"} kg × {s.reps ?? "–"} reps
-          {s.rpe != null && <> · RPE {s.rpe}</>}
+          {/* RPE hidden for now: {s.rpe != null && <> · RPE {s.rpe}</>} */}
         </span>
         <span className="flex items-center gap-2">
           {addStepButton}
@@ -348,7 +353,7 @@ function LoggedSet({
           <span className="rounded-pill bg-accent-100 px-2 py-0.5 text-[10px] font-semibold text-accent-700">
             {SET_TYPE_LABELS.drop}
           </span>
-          {s.rpe != null && <span className="text-muted">RPE {s.rpe}</span>}
+          {/* RPE hidden for now: {s.rpe != null && <span className="text-muted">RPE {s.rpe}</span>} */}
         </span>
         <span className="flex items-center gap-2">
           {addStepButton}
