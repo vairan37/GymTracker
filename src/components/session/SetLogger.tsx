@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { Check, Clock, Plus, X } from "lucide-react";
 import clsx from "clsx";
@@ -33,12 +33,15 @@ export function SetLogger({
   footerSecondary,
   userBodyWeightKg,
   userWeightStepKg,
+  onComposerResize,
 }: {
   workoutId: string;
   item: WorkoutExerciseItem;
   footerSecondary?: FooterSecondary;
   userBodyWeightKg: number | null;
   userWeightStepKg: number;
+  /** Height of the fixed composer, which grows with each drop step. */
+  onComposerResize?: (height: number) => void;
 }) {
   const rows = useLiveQuery(() => liveSetLogs(item.id), [item.id]);
   const sets = useMemo(() => groupSets(rows ?? []), [rows]);
@@ -73,6 +76,15 @@ export function SetLogger({
   const [drops, setDrops] = useState<DraftStep[]>(() => defaultDrops(setNumber, lastGroup));
   const [savedLastId, setSavedLastId] = useState<string | null>(null);
   const showToast = useToast();
+  const composerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = composerRef.current;
+    if (!el || !onComposerResize) return;
+    const observer = new ResizeObserver(() => onComposerResize(el.offsetHeight));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [onComposerResize]);
 
   // Keep the quick-entry defaults following the last logged set's main step
   // so each new set starts from where the previous one left off.
@@ -173,10 +185,11 @@ export function SetLogger({
       </ul>
 
       {lastSet && <EditLastSet clientId={lastSet.clientId} step={userWeightStepKg} />}
-      {/* The fixed composer grows with each drop step; keep the list scrollable past it. */}
-      <div aria-hidden style={{ height: drops.length * 44 + (isDrop ? 36 : 0) }} />
 
-      <div className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-0 right-0 z-30 mx-auto max-w-lg px-4">
+      <div
+        ref={composerRef}
+        className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-0 right-0 z-30 mx-auto max-w-lg px-4"
+      >
         <div className="rounded-2xl border border-border bg-surface p-4 shadow-lg">
           <div className="mb-2 flex items-center gap-2">
             <button

@@ -50,6 +50,7 @@ export function ActiveSession({
   const [selected, setSelected] = useState(0);
   const [seeded, setSeeded] = useState(false);
   const [celebrating, setCelebrating] = useState(false);
+  const [composerHeight, setComposerHeight] = useState<number | null>(null);
 
   useEffect(() => {
     seedFromServer(workout.id, serverSetLogs).finally(() => setSeeded(true));
@@ -120,7 +121,12 @@ export function ActiveSession({
   }
 
   return (
-    <div className="mx-auto max-w-lg px-4 pb-80">
+    // Bottom space = the fixed composer's measured height (it grows with drop
+    // steps) plus a gap, so the last content always scrolls clear of it.
+    <div
+      className={clsx("mx-auto max-w-lg px-4", composerHeight == null && "pb-80")}
+      style={composerHeight == null ? undefined : { paddingBottom: composerHeight + 16 }}
+    >
       {celebrating && (
         <SessionComplete totalSets={totalSets} exercisesDone={exercisesDone} onDone={leaveSession} />
       )}
@@ -183,6 +189,7 @@ export function ActiveSession({
             footerSecondary={footerSecondary}
             userBodyWeightKg={userBodyWeightKg}
             userWeightStepKg={userWeightStepKg}
+            onComposerResize={setComposerHeight}
           />
           <div className="mt-5 flex justify-between text-sm">
             <button
