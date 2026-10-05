@@ -120,12 +120,12 @@ export function SortableExerciseItem({
               </Chip>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
-              <span>Sur</span>
+              <span className="w-full">Séries touchées</span>
               <Chip active={item.dropScope === "last"} onClick={() => onPlanChange(item.id, { dropScope: "last" })}>
-                la dernière série
+                dernière
               </Chip>
               <Chip active={item.dropScope === "all"} onClick={() => onPlanChange(item.id, { dropScope: "all" })}>
-                toutes les séries
+                toutes
               </Chip>
             </div>
           </div>
