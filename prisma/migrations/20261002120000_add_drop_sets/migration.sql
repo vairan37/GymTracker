@@ -2,21 +2,25 @@
 -- never renumbered the rest, and the next set took count + 1). Renumber only
 -- the affected exercises, keeping their order, so the unique index below can
 -- be created. Exercises without duplicates keep their numbers untouched.
-UPDATE "SetLog"
-SET "setNumber" = (
-    SELECT "rn" FROM (
-        SELECT "id", ROW_NUMBER() OVER (
-            PARTITION BY "workoutExerciseId" ORDER BY "setNumber", "createdAt", "id"
-        ) AS "rn"
-        FROM "SetLog"
-    ) AS "r"
-    WHERE "r"."id" = "SetLog"."id"
-)
+-- The new numbers are computed once into a scratch table, then copied
+-- over: an UPDATE whose subquery ranks the table it is modifying can see
+-- its own partial writes on some engines (it left duplicates on Turso).
+CREATE TABLE "_SetLogRenumber" AS
+SELECT "id", ROW_NUMBER() OVER (
+    PARTITION BY "workoutExerciseId" ORDER BY "setNumber", "createdAt", "id"
+) AS "rn"
+FROM "SetLog"
 WHERE "workoutExerciseId" IN (
     SELECT "workoutExerciseId" FROM "SetLog"
     GROUP BY "workoutExerciseId", "setNumber"
     HAVING COUNT(*) > 1
 );
+
+UPDATE "SetLog"
+SET "setNumber" = (SELECT "rn" FROM "_SetLogRenumber" WHERE "_SetLogRenumber"."id" = "SetLog"."id")
+WHERE "id" IN (SELECT "id" FROM "_SetLogRenumber");
+
+DROP TABLE "_SetLogRenumber";
 
 -- AlterTable
 ALTER TABLE "SetLog" ADD COLUMN "setType" TEXT NOT NULL DEFAULT 'normal';

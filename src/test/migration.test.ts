@@ -53,4 +53,34 @@ describe("add_drop_sets migration", () => {
       ["c", 3],
     ]);
   });
+
+  it("renumbers when creation order disagrees with set numbers", async () => {
+    const db = await createTestDb({ upTo: DROP_SETS_MIGRATION });
+    cleanup = db.cleanup;
+    // Set 2 deleted, next set logged as count + 1 = 3 (a duplicate), and so on.
+    await db.client.executeMultiple(`
+      INSERT INTO "User" (id, email, passwordHash) VALUES ('u', 'u@t', 'x');
+      INSERT INTO "Exercise" VALUES ('e', 'n', 'c', 'b', 'barbell', 't', 'm', '[]', '', '[]', '', '', '');
+      INSERT INTO "Workout" (id, userId, name) VALUES ('w', 'u', 'Push');
+      INSERT INTO "WorkoutExercise" (id, workoutId, exerciseId, "order", plannedSets) VALUES ('we', 'w', 'e', 0, 3);
+      INSERT INTO "SetLog" (id, workoutExerciseId, setNumber, clientId, createdAt) VALUES
+        ('r1', 'we', 1, 'c1', '2026-01-01 10:00:00'),
+        ('r3', 'we', 3, 'c3', '2026-01-01 10:10:00'),
+        ('r4', 'we', 3, 'c4', '2026-01-01 10:15:00'),
+        ('r5', 'we', 4, 'c5', '2026-01-01 10:20:00'),
+        ('r6', 'we', 4, 'c6', '2026-01-01 10:25:00');
+    `);
+    await applyMigration(db.client, DROP_SETS_MIGRATION);
+
+    const rows = await db.client.execute(`SELECT id, setNumber FROM "SetLog" ORDER BY setNumber`);
+    expect(rows.rows.map((r) => [r.id, r.setNumber])).toEqual([
+      ["r1", 1],
+      ["r3", 2],
+      ["r4", 3],
+      ["r5", 4],
+      ["r6", 5],
+    ]);
+    const scratch = await db.client.execute(`SELECT name FROM sqlite_master WHERE name = '_SetLogRenumber'`);
+    expect(scratch.rows).toHaveLength(0);
+  });
 });
