@@ -37,7 +37,7 @@ npm run db:dev   # recrée la base : migrations + exercices + comptes de démo
 
 Le script refuse toute URL qui n'est pas `file:`. Il réinitialise la base en place, donc pas besoin de redémarrer `npm run dev`. Comptes créés (mot de passe `password123`) :
 
-- `test@local.dev` : 3 gabarits (Push / Pull / Jambes, dont des séries dégressives « dernière série » et « toutes »), 8 semaines d'historique avec une semaine creuse, une séance en cours aujourd'hui, une prévue demain, des exercices au poids du corps avec et sans charge ;
+- `test@local.dev` : 3 gabarits (Push / Pull / Jambes, dont des séries dégressives « dernière série » et « toutes »), 8 semaines d'historique avec une semaine creuse, une séance en cours aujourd'hui, une prévue demain, des exercices au poids du corps avec et sans charge, des séries unilatérales symétriques (élévations latérales) et asymétriques + dégressives (curls), donc des séances mixtes ;
 - `vide@local.dev` : compte vide, sans acceptation de la politique de confidentialité (comme les comptes anciens).
 
 Pour une nouvelle migration : l'ajouter dans `prisma/migrations/`, lancer `npm run db:dev`, tester, puis seulement l'appliquer sur Turso. Pour un nouveau cas de test, compléter `scripts/dev-db.ts`.

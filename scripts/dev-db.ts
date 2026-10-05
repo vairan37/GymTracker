@@ -33,6 +33,9 @@ type PlannedExercise = Partial<SetPlan> & {
   progression: number;
   /** Reps per set, cycled — spreads sets over the PR rep ranges. */
   reps: number[];
+  /** Logged per side; `rightOffset` makes the right side lighter (asymmetric). */
+  unilateral?: boolean;
+  rightOffset?: number;
 };
 
 const TEMPLATES: Record<string, PlannedExercise[]> = {
@@ -44,12 +47,15 @@ const TEMPLATES: Record<string, PlannedExercise[]> = {
     { exerciseId: "0251", plannedSets: 3, startWeight: null, progression: 0, reps: [12, 10, 8] },
     // Drop set on every set, dropping by kg.
     { exerciseId: "0201", plannedSets: 3, startWeight: 30, progression: 0.5, reps: [12], plannedSetType: "drop", dropSteps: 2, dropAmount: 5, dropUnit: "kg", dropScope: "all" },
+    // Unilateral, same load on both sides.
+    { exerciseId: "0334", plannedSets: 3, startWeight: 7.5, progression: 0.25, reps: [15, 12, 12], unilateral: true },
   ],
   Pull: [
     // Bodyweight with the total weight logged (body weight + belt).
     { exerciseId: "0652", plannedSets: 4, startWeight: BODY_WEIGHT, progression: 0.5, reps: [8, 6, 6, 5] },
     { exerciseId: "0027", plannedSets: 4, startWeight: 50, progression: 1, reps: [8] },
-    { exerciseId: "0294", plannedSets: 3, startWeight: 10, progression: 0.25, reps: [12, 10, 10], plannedSetType: "drop", dropSteps: 3, dropAmount: 25, dropUnit: "percent", dropScope: "last" },
+    // Unilateral + drop set on the last set, right side weaker.
+    { exerciseId: "0294", plannedSets: 3, startWeight: 12.5, progression: 0.25, reps: [12, 10, 10], plannedSetType: "drop", dropSteps: 3, dropAmount: 25, dropUnit: "percent", dropScope: "last", unilateral: true, rightOffset: 2.5 },
   ],
   Jambes: [
     // Heavy triples for the 1-3 rep range.
@@ -98,7 +104,10 @@ function setRows(ex: PlannedExercise, workoutExerciseId: string, sessionIndex: n
     const reps = ex.reps[(setNumber - 1) % ex.reps.length];
     const setType = plannedSetTypeFor(setNumber, plan);
     const steps = setType === "drop" ? plan.dropSteps : 1;
+    const drop = { amount: plan.dropAmount, unit: plan.dropUnit };
+    const unilateral = ex.unilateral ?? false;
     let stepWeight = weight;
+    let stepWeightRight = unilateral && weight != null ? Math.max(0, weight - (ex.rightOffset ?? 0)) : null;
     for (let dropIndex = 0; dropIndex < steps; dropIndex++) {
       rows.push({
         clientId: randomUUID(),
@@ -106,12 +115,17 @@ function setRows(ex: PlannedExercise, workoutExerciseId: string, sessionIndex: n
         setNumber,
         setType,
         dropIndex,
+        unilateral,
         reps,
         weight: stepWeight,
+        // The weaker side manages one rep less when it is lighter.
+        repsRight: unilateral ? reps - (ex.rightOffset ? 1 : 0) : null,
+        weightRight: stepWeightRight,
         rpe: dropIndex === 0 ? 7 + ((sessionIndex + setNumber) % 5) / 2 : null,
         createdAt: new Date(day.getTime() + (setNumber * 3 + dropIndex) * 60_000),
       });
-      if (stepWeight != null) stepWeight = nextDropWeight(stepWeight, { amount: plan.dropAmount, unit: plan.dropUnit }, LOAD_STEP);
+      if (stepWeight != null) stepWeight = nextDropWeight(stepWeight, drop, LOAD_STEP);
+      if (stepWeightRight != null) stepWeightRight = nextDropWeight(stepWeightRight, drop, LOAD_STEP);
     }
   }
   return rows;
