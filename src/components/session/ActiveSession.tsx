@@ -13,9 +13,13 @@ import { useToast } from "@/components/system/ToastProvider";
 import { SetLogger } from "./SetLogger";
 import { SessionComplete } from "./SessionComplete";
 import type { WorkoutExerciseItem } from "@/components/workouts/WorkoutEditor";
+import type { HistorySet } from "@/lib/server/lastSets";
 
-/** An exercise of the running session, with how it was last done elsewhere. */
-export type SessionExerciseItem = WorkoutExerciseItem & { lastUnilateral: boolean };
+/**
+ * An exercise of the running session, with its sets the last time it was
+ * done elsewhere — loaded once with the page, kept in memory for prefill.
+ */
+export type SessionExerciseItem = WorkoutExerciseItem & { lastTime: HistorySet[] };
 
 export type ActiveSessionData = {
   id: string;

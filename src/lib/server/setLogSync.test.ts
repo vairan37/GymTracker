@@ -168,6 +168,15 @@ describe("applySetLogSync", () => {
     expect(await stored()).toEqual(["b:1.0:normal", "c:2.0:normal"]);
   });
 
+  it("keeps the exercise's lastSetAt on its newest set, null once emptied", async () => {
+    const lastSetAt = async () => (await db.prisma.workoutExercise.findUniqueOrThrow({ where: { id: weId } })).lastSetAt;
+    expect(await lastSetAt()).toBeNull();
+    await applySetLogSync(db.prisma, "user-1", payload([{ clientId: "a", setNumber: 1 }]));
+    expect((await lastSetAt())?.toISOString()).toBe(at);
+    await applySetLogSync(db.prisma, "user-1", payload([], ["a"]));
+    expect(await lastSetAt()).toBeNull();
+  });
+
   it("acknowledges a deletion even when the row never reached the server", async () => {
     const res = await applySetLogSync(db.prisma, "user-1", payload([], ["ghost"]));
     expect(res.syncedClientIds).toEqual(["ghost"]);

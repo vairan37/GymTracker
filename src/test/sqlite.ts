@@ -58,6 +58,6 @@ export async function seedWorkoutExercise(prisma: PrismaClient, userId = "user-1
   });
   const workout = await prisma.workout.create({ data: { userId, name: "Push" } });
   return prisma.workoutExercise.create({
-    data: { workoutId: workout.id, exerciseId: "ex-1", order: 0, plannedSets: 3 },
+    data: { workoutId: workout.id, userId, exerciseId: "ex-1", order: 0, plannedSets: 3 },
   });
 }

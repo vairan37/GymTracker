@@ -4,6 +4,22 @@ import { setTypeSchema } from "@/lib/sets";
 
 export const SYNC_MAX_ROWS = 500;
 
+/**
+ * Keeps WorkoutExercise.lastSetAt (the "last time" lookup key) equal to its
+ * newest set's createdAt — null once every set is deleted, so an emptied
+ * exercise no longer counts as the last time. Computed in SQL, like the
+ * migration's backfill, so every value has the same stored format.
+ */
+export async function refreshLastSetAt(
+  tx: Pick<PrismaClient, "$executeRaw">,
+  workoutExerciseId: string
+) {
+  await tx.$executeRaw`
+    UPDATE "WorkoutExercise"
+    SET "lastSetAt" = (SELECT MAX("createdAt") FROM "SetLog" WHERE "workoutExerciseId" = ${workoutExerciseId})
+    WHERE "id" = ${workoutExerciseId}`;
+}
+
 export const syncedSetLogSchema = z.object({
   clientId: z.string().min(1),
   workoutExerciseId: z.string().min(1),
@@ -131,6 +147,8 @@ export async function applySetLogSync(
             update: values,
           });
         }
+
+        await refreshLastSetAt(tx, workoutExerciseId);
       });
       syncedClientIds.push(...deletes, ...upserts.map((u) => u.clientId));
     } catch {

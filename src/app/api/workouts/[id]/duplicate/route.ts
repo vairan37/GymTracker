@@ -44,6 +44,7 @@ export async function POST(
       sourceId: source.id,
       exercises: {
         create: source.exercises.map((we) => ({
+          userId,
           exerciseId: we.exerciseId,
           order: we.order,
           ...pickSetPlan(we),

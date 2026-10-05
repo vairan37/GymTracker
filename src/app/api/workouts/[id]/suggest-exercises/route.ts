@@ -47,7 +47,7 @@ export async function POST(
   for (const exerciseId of exerciseIds) {
     if (existingIds.has(exerciseId)) continue;
     const we = await prisma.workoutExercise.create({
-      data: { workoutId, exerciseId, plannedSets, order: nextOrder },
+      data: { workoutId, userId, exerciseId, plannedSets, order: nextOrder },
       include: { exercise: true },
     });
     nextOrder++;

@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
 import { parseSetType, pickSetPlan } from "@/lib/sets";
+import { getLastSetsByExercise } from "@/lib/server/lastSets";
 import { ActiveSession } from "@/components/session/ActiveSession";
 
 export default async function ActiveSessionPage({
@@ -28,19 +29,13 @@ export default async function ActiveSessionPage({
 
   if (!workout) notFound();
 
-  // Unilateral is remembered per exercise without storing a preference: the
-  // composer starts the way this exercise was last done in another session.
-  const lastModes = await Promise.all(
-    workout.exercises.map((we) =>
-      prisma.setLog.findFirst({
-        where: {
-          dropIndex: 0,
-          workoutExercise: { exerciseId: we.exerciseId, workoutId: { not: workout.id }, workout: { userId } },
-        },
-        orderBy: { createdAt: "desc" },
-        select: { unilateral: true },
-      })
-    )
+  // How each exercise was done last time (another session): one query for
+  // all of them, then kept in memory client-side to prefill the composer.
+  const lastTime = await getLastSetsByExercise(
+    prisma,
+    userId,
+    workout.id,
+    workout.exercises.map((we) => we.exerciseId)
   );
 
   const serverSetLogs = workout.exercises.flatMap((we) =>
@@ -68,10 +63,10 @@ export default async function ActiveSessionPage({
       workout={{
         id: workout.id,
         name: workout.name,
-        exercises: workout.exercises.map((we, i) => ({
+        exercises: workout.exercises.map((we) => ({
           id: we.id,
           order: we.order,
-          lastUnilateral: lastModes[i]?.unilateral ?? false,
+          lastTime: lastTime.get(we.exerciseId) ?? [],
           ...pickSetPlan(we),
           exercise: {
             id: we.exercise.id,

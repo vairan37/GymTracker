@@ -15,7 +15,6 @@ import {
   nextSetNumber,
   resolveDropSteps,
   resolveRightSide,
-  parseSetType,
   plannedSetTypeFor,
   SET_TYPE_LABELS,
   SIDE_LABELS,
@@ -23,20 +22,15 @@ import {
 } from "@/lib/sets";
 import { Stepper } from "@/components/ui/Stepper";
 import { useToast } from "@/components/system/ToastProvider";
+import { composerDefaults, type DraftStep } from "@/lib/prefill";
 import type { SessionExerciseItem } from "./ActiveSession";
 
 export type FooterSecondary = { label: string; onClick: () => void; primary?: boolean };
 
-/**
- * A drop step in the composer. Left values left null follow the previous
- * step; right values left null mirror the left side of the same step.
- */
-type DraftStep = { reps: number | null; weight: number | null; repsRight: number | null; weightRight: number | null };
 /** Right-side overrides of the main step; null mirrors the left side. */
 type RightOverride = { reps: number | null; weight: number | null };
 
 const EMPTY_STEP: DraftStep = { reps: null, weight: null, repsRight: null, weightRight: null };
-const MIRROR: RightOverride = { reps: null, weight: null };
 
 export const UNILATERAL_LABEL = "Unilatéral";
 
@@ -69,29 +63,14 @@ export function SetLogger({
   const needsToggle = isBodyweight && !hasBodyWeight;
   const drop = { amount: item.dropAmount, unit: item.dropUnit };
 
-  // A template that plans a set type decides; otherwise keep doing what the
-  // previous set did (a drop set is usually followed by another).
-  function defaultDrops(forSet: number, previous: SetGroup<LocalSetLog> | null): DraftStep[] {
-    const planned = parseSetType(item.plannedSetType) !== "normal";
-    const isDrop = planned ? plannedSetTypeFor(forSet, item) === "drop" : previous?.setType === "drop";
-    if (!isDrop) return [];
-    const steps = !planned && previous ? previous.steps.length : item.dropSteps;
-    return Array.from({ length: Math.max(1, steps - 1) }, () => EMPTY_STEP);
-  }
-
-  // Unilateral follows the previous set of this session, else how this
-  // exercise was last done in another session.
-  function defaultUnilateral(previous: SetGroup<LocalSetLog> | null): boolean {
-    return previous ? previous.main.unilateral : item.lastUnilateral;
-  }
-
-  // An asymmetric previous set keeps its right side; a symmetric one mirrors.
-  function defaultRight(previous: LocalSetLog | null): RightOverride {
-    if (!previous?.unilateral) return MIRROR;
-    return {
-      reps: previous.repsRight !== previous.reps ? previous.repsRight : null,
-      weight: previous.weightRight !== previous.weight ? previous.weightRight : null,
-    };
+  /** Where the next set starts from: see composerDefaults. */
+  function defaultsFor(forSet: number, previous: SetGroup<LocalSetLog> | null) {
+    return composerDefaults({
+      setNumber: forSet,
+      plan: item,
+      previous: previous && { setType: previous.setType, unilateral: previous.main.unilateral, steps: previous.steps },
+      history: item.lastTime,
+    });
   }
 
   const [reps, setReps] = useState(lastSet?.reps ?? 8);
@@ -101,9 +80,10 @@ export function SetLogger({
   // below to bring it back, and pass `rpe` instead of null in handleLogSet.
   // const [rpe, setRpe] = useState(lastSet?.rpe ?? 8);
   const [addWeight, setAddWeight] = useState(!needsToggle || (lastSet?.weight ?? 0) > 0);
-  const [drops, setDrops] = useState<DraftStep[]>(() => defaultDrops(setNumber, lastGroup));
-  const [unilateral, setUnilateral] = useState(() => defaultUnilateral(lastGroup));
-  const [right, setRight] = useState<RightOverride>(() => defaultRight(lastSet));
+  // Set on the first render by the prefill below.
+  const [drops, setDrops] = useState<DraftStep[]>([]);
+  const [unilateral, setUnilateral] = useState(false);
+  const [right, setRight] = useState<RightOverride>({ reps: null, weight: null });
   const [savedLastId, setSavedLastId] = useState<string | null>(null);
   const showToast = useToast();
   const composerRef = useRef<HTMLDivElement>(null);
@@ -116,20 +96,21 @@ export function SetLogger({
     return () => observer.disconnect();
   }, [onComposerResize]);
 
-  // Keep the quick-entry defaults following the last logged set's main step
-  // so each new set starts from where the previous one left off.
-  // The drop steps also reset when switching exercise, to that exercise's plan.
+  // Re-prefill whenever the next set changes (exercise switched, set logged
+  // or deleted): from last time's same set, this session's previous set, or
+  // last time's last set — suggestions only, every input stays editable.
   const prefillKey = `${item.id}:${lastSet?.clientId ?? ""}:${setNumber}`;
   if (prefillKey !== savedLastId) {
-    if (lastSet) {
-      setReps(lastSet.reps ?? reps);
-      setWeight(lastSet.weight ?? weight);
+    const defaults = defaultsFor(setNumber, lastGroup);
+    if (defaults.main) {
+      setReps(defaults.main.reps ?? reps);
+      setWeight(defaults.main.weight ?? weight);
       // setRpe(lastSet.rpe ?? rpe);
-      setAddWeight(!needsToggle || (lastSet.weight ?? 0) > 0);
+      setAddWeight(!needsToggle || (defaults.main.weight ?? 0) > 0);
     }
-    setDrops(defaultDrops(setNumber, lastGroup));
-    setUnilateral(defaultUnilateral(lastGroup));
-    setRight(defaultRight(lastSet));
+    setDrops(defaults.drops);
+    setUnilateral(defaults.unilateral);
+    setRight(defaults.right);
     setSavedLastId(prefillKey);
   }
 
@@ -155,7 +136,7 @@ export function SetLogger({
   }
 
   function mirrorLeft() {
-    setRight(MIRROR);
+    setRight({ reps: null, weight: null });
     setDrops((prev) => prev.map((d) => ({ ...d, repsRight: null, weightRight: null })));
   }
 

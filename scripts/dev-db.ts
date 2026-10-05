@@ -146,7 +146,7 @@ async function createWorkout(
       date: opts.date ?? null,
       sourceId: opts.sourceId,
       exercises: {
-        create: exercises.map((ex, order) => ({ exerciseId: ex.exerciseId, order, ...planOf(ex) })),
+        create: exercises.map((ex, order) => ({ userId, exerciseId: ex.exerciseId, order, ...planOf(ex) })),
       },
     },
     include: { exercises: { orderBy: { order: "asc" } } },
@@ -223,6 +223,10 @@ async function main() {
       data: setRows(TEMPLATES.Pull[0], inProgress.exercises[0].id, sessionsDone.Pull + 1, daysAgo(0), 2),
     });
     await createWorkout(prisma, user.id, "Jambes", TEMPLATES.Jambes, { date: daysAgo(-1), sourceId: templates.Jambes.id });
+    // Sets were bulk-inserted, bypassing the sync that maintains lastSetAt.
+    await client.execute(
+      `UPDATE "WorkoutExercise" SET "lastSetAt" = (SELECT MAX("createdAt") FROM "SetLog" WHERE "SetLog"."workoutExerciseId" = "WorkoutExercise"."id")`
+    );
     console.log(`✓ test@local.dev : ${Object.keys(TEMPLATES).length} gabarits, ${HISTORY.length} séances passées (${setCount} lignes), 1 en cours, 1 prévue`);
 
     // Empty account, created before the privacy checkbox existed.

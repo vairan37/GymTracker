@@ -112,3 +112,33 @@ describe("add_unilateral_sets migration", () => {
     ]);
   });
 });
+
+describe("add_last_set_lookup migration", () => {
+  let cleanup: (() => Promise<void>) | undefined;
+  afterEach(() => cleanup?.());
+
+  it("backfills the owner and the newest set date, sets untouched", async () => {
+    const db = await createTestDb({ upTo: "20261006120000_add_last_set_lookup" });
+    cleanup = db.cleanup;
+    await db.client.executeMultiple(`
+      INSERT INTO "User" (id, email, passwordHash) VALUES ('u', 'u@t', 'x');
+      INSERT INTO "Exercise" VALUES ('e', 'n', 'c', 'b', 'barbell', 't', 'm', '[]', '', '[]', '', '', '');
+      INSERT INTO "Workout" (id, userId, name) VALUES ('w', 'u', 'Push');
+      INSERT INTO "WorkoutExercise" (id, workoutId, exerciseId, "order", plannedSets) VALUES ('done', 'w', 'e', 0, 3), ('empty', 'w', 'e', 1, 3);
+      INSERT INTO "SetLog" (id, workoutExerciseId, setNumber, clientId, createdAt, reps, weight) VALUES
+        ('a', 'done', 1, 'ca', '2026-09-01T10:00:00.000+00:00', 8, 60),
+        ('b', 'done', 2, 'cb', '2026-09-01T10:05:00.000+00:00', 8, 62.5);
+    `);
+    const before = await db.client.execute(`SELECT * FROM "SetLog" ORDER BY id`);
+    await applyMigration(db.client, "20261006120000_add_last_set_lookup");
+
+    const we = await db.client.execute(`SELECT id, userId, lastSetAt FROM "WorkoutExercise" ORDER BY id`);
+    expect(we.rows.map((r) => ({ ...r }))).toEqual([
+      { id: "done", userId: "u", lastSetAt: "2026-09-01T10:05:00.000+00:00" },
+      { id: "empty", userId: "u", lastSetAt: null },
+    ]);
+    const after = await db.client.execute(`SELECT * FROM "SetLog" ORDER BY id`);
+    expect(after.rows.map((r) => ({ ...r }))).toEqual(before.rows.map((r) => ({ ...r })));
+  });
+});
+

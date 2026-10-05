@@ -82,11 +82,19 @@ model WorkoutExercise {
   dropAmount     Float  @default(20)
   dropUnit       String @default("percent") // "percent" | "kg"
   dropScope      String @default("last") // "last" | "all"
+  // Denormalized for the "last time this exercise was done" lookup, which
+  // needs one index over (user, exercise, date) — data spread over Workout,
+  // WorkoutExercise and SetLog otherwise. userId copies workout.userId;
+  // lastSetAt is the newest set's createdAt (null while nothing is logged),
+  // kept up to date by the set sync.
+  userId    String?
+  lastSetAt DateTime?
 
   setLogs SetLog[]
 
   @@index([workoutId])
   @@index([exerciseId])
+  @@index([userId, exerciseId, lastSetAt])
 }
 
 model SetLog {

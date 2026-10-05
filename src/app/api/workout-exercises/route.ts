@@ -33,6 +33,7 @@ export async function POST(request: NextRequest) {
   const workoutExercise = await prisma.workoutExercise.create({
     data: {
       workoutId,
+      userId,
       exerciseId,
       plannedSets,
       order: (last?.order ?? -1) + 1,
