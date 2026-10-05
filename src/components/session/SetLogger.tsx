@@ -2,30 +2,43 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
-import { Check, Clock, Plus, X } from "lucide-react";
+import { Check, Clock, Link2, Link2Off, Plus, X } from "lucide-react";
 import clsx from "clsx";
 import { useLiveQuery } from "dexie-react-hooks";
 import { localDb, liveSetLogs, type LocalSetLog } from "@/lib/offline/db";
 import { addStep, logSetGroup, removeSet, removeStep, updateSet } from "@/lib/offline/sync";
 import {
+  formatStepLoad,
   groupSets,
   MAX_DROP_STEPS,
   nextDropWeight,
   nextSetNumber,
   resolveDropSteps,
+  resolveRightSide,
   parseSetType,
   plannedSetTypeFor,
   SET_TYPE_LABELS,
+  SIDE_LABELS,
   type SetGroup,
 } from "@/lib/sets";
 import { Stepper } from "@/components/ui/Stepper";
 import { useToast } from "@/components/system/ToastProvider";
-import type { WorkoutExerciseItem } from "@/components/workouts/WorkoutEditor";
+import type { SessionExerciseItem } from "./ActiveSession";
 
 export type FooterSecondary = { label: string; onClick: () => void; primary?: boolean };
 
-/** A drop step in the composer: null means "follow the previous step". */
-type DraftStep = { reps: number | null; weight: number | null };
+/**
+ * A drop step in the composer. Left values left null follow the previous
+ * step; right values left null mirror the left side of the same step.
+ */
+type DraftStep = { reps: number | null; weight: number | null; repsRight: number | null; weightRight: number | null };
+/** Right-side overrides of the main step; null mirrors the left side. */
+type RightOverride = { reps: number | null; weight: number | null };
+
+const EMPTY_STEP: DraftStep = { reps: null, weight: null, repsRight: null, weightRight: null };
+const MIRROR: RightOverride = { reps: null, weight: null };
+
+export const UNILATERAL_LABEL = "Unilatéral";
 
 export function SetLogger({
   workoutId,
@@ -36,7 +49,7 @@ export function SetLogger({
   onComposerResize,
 }: {
   workoutId: string;
-  item: WorkoutExerciseItem;
+  item: SessionExerciseItem;
   footerSecondary?: FooterSecondary;
   userBodyWeightKg: number | null;
   userWeightStepKg: number;
@@ -63,7 +76,22 @@ export function SetLogger({
     const isDrop = planned ? plannedSetTypeFor(forSet, item) === "drop" : previous?.setType === "drop";
     if (!isDrop) return [];
     const steps = !planned && previous ? previous.steps.length : item.dropSteps;
-    return Array.from({ length: Math.max(1, steps - 1) }, () => ({ reps: null, weight: null }));
+    return Array.from({ length: Math.max(1, steps - 1) }, () => EMPTY_STEP);
+  }
+
+  // Unilateral follows the previous set of this session, else how this
+  // exercise was last done in another session.
+  function defaultUnilateral(previous: SetGroup<LocalSetLog> | null): boolean {
+    return previous ? previous.main.unilateral : item.lastUnilateral;
+  }
+
+  // An asymmetric previous set keeps its right side; a symmetric one mirrors.
+  function defaultRight(previous: LocalSetLog | null): RightOverride {
+    if (!previous?.unilateral) return MIRROR;
+    return {
+      reps: previous.repsRight !== previous.reps ? previous.repsRight : null,
+      weight: previous.weightRight !== previous.weight ? previous.weightRight : null,
+    };
   }
 
   const [reps, setReps] = useState(lastSet?.reps ?? 8);
@@ -74,6 +102,8 @@ export function SetLogger({
   // const [rpe, setRpe] = useState(lastSet?.rpe ?? 8);
   const [addWeight, setAddWeight] = useState(!needsToggle || (lastSet?.weight ?? 0) > 0);
   const [drops, setDrops] = useState<DraftStep[]>(() => defaultDrops(setNumber, lastGroup));
+  const [unilateral, setUnilateral] = useState(() => defaultUnilateral(lastGroup));
+  const [right, setRight] = useState<RightOverride>(() => defaultRight(lastSet));
   const [savedLastId, setSavedLastId] = useState<string | null>(null);
   const showToast = useToast();
   const composerRef = useRef<HTMLDivElement>(null);
@@ -98,6 +128,8 @@ export function SetLogger({
       setAddWeight(!needsToggle || (lastSet.weight ?? 0) > 0);
     }
     setDrops(defaultDrops(setNumber, lastGroup));
+    setUnilateral(defaultUnilateral(lastGroup));
+    setRight(defaultRight(lastSet));
     setSavedLastId(prefillKey);
   }
 
@@ -105,11 +137,26 @@ export function SetLogger({
   // Each untouched step follows the one before it, so changing the main
   // weight re-derives the whole chain.
   const resolvedDrops = resolveDropSteps({ reps, weight: mainWeight }, drops, drop, userWeightStepKg);
+  // Every step, main first: the left side (or the only side), then the right.
+  const leftSteps = [{ reps, weight: mainWeight }, ...resolvedDrops];
+  const rightSteps = resolveRightSide(
+    leftSteps,
+    [{ reps: null, weight: null }, ...drops],
+    [right, ...drops.map((d) => ({ reps: d.repsRight, weight: d.weightRight }))],
+    drop,
+    userWeightStepKg
+  );
+  const rightEdited = [right, ...drops].some((o) => o.reps != null || o.weight != null);
 
   const isDrop = drops.length > 0;
 
   function toggleDrop() {
-    setDrops(isDrop ? [] : Array.from({ length: Math.max(1, item.dropSteps - 1) }, () => ({ reps: null, weight: null })));
+    setDrops(isDrop ? [] : Array.from({ length: Math.max(1, item.dropSteps - 1) }, () => EMPTY_STEP));
+  }
+
+  function mirrorLeft() {
+    setRight(MIRROR);
+    setDrops((prev) => prev.map((d) => ({ ...d, repsRight: null, weightRight: null })));
   }
 
   function editDrop(index: number, patch: Partial<DraftStep>) {
@@ -121,17 +168,27 @@ export function SetLogger({
       workoutId,
       workoutExerciseId: item.id,
       setType: isDrop ? "drop" : "normal",
-      steps: [{ reps, weight: mainWeight, rpe: null /* RPE hidden: rpe */ }, ...resolvedDrops.map((d) => ({ ...d, rpe: null }))],
+      unilateral,
+      steps: leftSteps.map((l, i) => ({
+        reps: l.reps,
+        weight: l.weight,
+        rpe: null /* RPE hidden: i === 0 ? rpe : null */,
+        repsRight: unilateral ? rightSteps[i].reps : null,
+        weightRight: unilateral ? rightSteps[i].weight : null,
+      })),
     });
     showToast("Série enregistrée");
   }
 
   function handleAddStepTo(group: SetGroup<LocalSetLog>) {
     const last = group.steps[group.steps.length - 1];
+    const dropFrom = (w: number | null) => (w == null ? null : nextDropWeight(w, drop, userWeightStepKg));
     void addStep(workoutId, item.id, group.setNumber, {
       reps: last.reps,
-      weight: last.weight == null ? null : nextDropWeight(last.weight, drop, userWeightStepKg),
+      weight: dropFrom(last.weight),
       rpe: null,
+      repsRight: last.repsRight,
+      weightRight: dropFrom(last.weightRight),
     });
   }
 
@@ -192,27 +249,101 @@ export function SetLogger({
       >
         <div className="rounded-2xl border border-border bg-surface p-4 shadow-lg">
           <div className="mb-2 flex items-center gap-2">
-            <button
-              type="button"
-              aria-pressed={isDrop}
-              onClick={toggleDrop}
-              className={clsx(
-                "rounded-pill border px-3 py-1 text-xs font-semibold",
-                isDrop ? "border-accent bg-accent text-accent-foreground" : "border-border text-muted"
-              )}
-            >
+            <ToggleChip active={isDrop} onClick={toggleDrop}>
               {SET_TYPE_LABELS.drop}
-            </button>
+            </ToggleChip>
             {isDrop && drops.length < MAX_DROP_STEPS - 1 && (
               <button
                 type="button"
-                onClick={() => setDrops((prev) => [...prev, { reps: null, weight: null }])}
+                onClick={() => setDrops((prev) => [...prev, EMPTY_STEP])}
                 className="flex items-center gap-1 rounded-pill border border-dashed border-border px-3 py-1 text-xs font-semibold text-muted"
               >
                 <Plus className="h-3 w-3" /> Palier
               </button>
             )}
+            {/* Top-right corner of the card. */}
+            <div className="ml-auto">
+              <ToggleChip active={unilateral} onClick={() => setUnilateral((u) => !u)}>
+                {UNILATERAL_LABEL}
+              </ToggleChip>
+            </div>
           </div>
+          {unilateral ? (
+            // One row per side, headers once — the same grid as the drop
+            // steps below, so main and drop rows line up.
+            <div className="space-y-1 border-l-2 border-transparent pl-2">
+              <div className="flex items-center gap-1 text-center text-[11px] font-medium text-muted">
+                <span className="w-5 shrink-0" />
+                <div className="flex min-w-0 flex-1 items-center gap-1">
+                  <span className="w-3 shrink-0" />
+                  <span className="flex-1">Reps</span>
+                  {mainWeight != null && <span className="flex-1">Poids (kg)</span>}
+                </div>
+                <span className="w-7 shrink-0" />
+              </div>
+              <div className="flex items-center gap-1">
+                <span className="w-5 shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <StepRow
+                    side={SIDE_LABELS.left}
+                    label="gauche"
+                    reps={reps}
+                    weight={mainWeight}
+                    onReps={setReps}
+                    onWeight={setWeight}
+                    step={userWeightStepKg}
+                  />
+                </div>
+                <span className="w-7 shrink-0" />
+              </div>
+              <div className="flex items-center gap-1">
+                <span className="w-5 shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <StepRow
+                    side={SIDE_LABELS.right}
+                    label="droite"
+                    reps={rightSteps[0].reps}
+                    weight={rightSteps[0].weight}
+                    onReps={(v) => setRight((o) => ({ ...o, reps: v }))}
+                    onWeight={(v) => setRight((o) => ({ ...o, weight: v }))}
+                    step={userWeightStepKg}
+                  />
+                </div>
+                <span className="flex w-7 shrink-0 justify-center">
+                  {/* Linked: D follows G. Unlinked (D edited): tap to link again. */}
+                  {rightEdited ? (
+                    <button
+                      type="button"
+                      onClick={mirrorLeft}
+                      aria-label={`Relier ${SIDE_LABELS.right} à ${SIDE_LABELS.left}`}
+                      title={`Relier ${SIDE_LABELS.right} à ${SIDE_LABELS.left}`}
+                      className="py-1 text-accent"
+                    >
+                      <Link2Off className="h-4 w-4" />
+                    </button>
+                  ) : (
+                    <span
+                      role="img"
+                      aria-label={`${SIDE_LABELS.right} suit ${SIDE_LABELS.left}`}
+                      title={`${SIDE_LABELS.right} suit ${SIDE_LABELS.left}`}
+                      className="text-muted"
+                    >
+                      <Link2 className="h-4 w-4" />
+                    </span>
+                  )}
+                </span>
+              </div>
+              {needsToggle && !addWeight && (
+                <button
+                  type="button"
+                  onClick={() => setAddWeight(true)}
+                  className="w-full rounded-lg border border-dashed border-border py-2 text-sm text-muted active:bg-border"
+                >
+                  + Ajouter du lest
+                </button>
+              )}
+            </div>
+          ) : (
           <div className="grid grid-cols-2 gap-2">
             <Stepper label="Reps" value={reps} onChange={setReps} step={1} />
             {needsToggle && !addWeight ? (
@@ -240,32 +371,46 @@ export function SetLogger({
               />
             )}
           </div>
+          )}
           {isDrop && (
-            <ol className="mt-2 space-y-1.5 border-l-2 border-accent/40 pl-2">
+            // Unilateral: each step is a G/D pair, so a rule between steps
+            // (and above the first one) keeps the pairs apart.
+            <ol
+              className={clsx(
+                "mt-2 border-l-2 border-accent/40 pl-2",
+                unilateral ? "divide-y divide-border border-t border-t-border" : "space-y-1.5"
+              )}
+            >
               {resolvedDrops.map((d, i) => (
-                <li key={i} className="flex items-center gap-1">
+                <li key={i} className={clsx("flex items-center gap-1", unilateral && "py-1.5")}>
                   <span className="w-5 shrink-0 text-xs font-semibold text-muted">P{i + 2}</span>
-                  <Stepper
-                    size="sm"
-                    label={`Reps palier ${i + 2}`}
-                    value={d.reps}
-                    onChange={(v) => editDrop(i, { reps: v })}
-                    step={1}
-                  />
-                  {d.weight != null && (
-                    <Stepper
-                      size="sm"
-                      label={`Poids palier ${i + 2} (kg)`}
-                      value={d.weight}
-                      onChange={(v) => editDrop(i, { weight: v })}
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <StepRow
+                      side={unilateral ? SIDE_LABELS.left : undefined}
+                      label={unilateral ? `palier ${i + 2} ${SIDE_LABELS.left}` : `palier ${i + 2}`}
+                      reps={d.reps}
+                      weight={d.weight}
+                      onReps={(v) => editDrop(i, { reps: v })}
+                      onWeight={(v) => editDrop(i, { weight: v })}
                       step={userWeightStepKg}
                     />
-                  )}
+                    {unilateral && (
+                      <StepRow
+                        side={SIDE_LABELS.right}
+                        label={`palier ${i + 2} ${SIDE_LABELS.right}`}
+                        reps={rightSteps[i + 1].reps}
+                        weight={rightSteps[i + 1].weight}
+                        onReps={(v) => editDrop(i, { repsRight: v })}
+                        onWeight={(v) => editDrop(i, { weightRight: v })}
+                        step={userWeightStepKg}
+                      />
+                    )}
+                  </div>
                   <button
                     type="button"
                     aria-label={`Retirer le palier ${i + 2}`}
                     onClick={() => setDrops((prev) => prev.filter((_, j) => j !== i))}
-                    className="shrink-0 p-1 text-muted"
+                    className="flex w-7 shrink-0 justify-center py-1 text-muted"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -346,7 +491,7 @@ function LoggedSet({
     return (
       <li className="flex items-center justify-between rounded-lg border border-border bg-surface px-3 py-2 text-sm">
         <span>
-          Série {s.setNumber} — {s.weight ?? "–"} kg × {s.reps ?? "–"} reps
+          Série {s.setNumber} — {formatStepLoad(s)}
           {/* RPE hidden for now: {s.rpe != null && <> · RPE {s.rpe}</>} */}
         </span>
         <span className="flex items-center gap-2">
@@ -378,7 +523,7 @@ function LoggedSet({
         {group.steps.map((step) => (
           <li key={step.clientId} className="flex items-center justify-between">
             <span className={clsx(step.dropIndex > 0 && "text-muted")}>
-              {step.weight ?? "–"} kg × {step.reps ?? "–"} reps
+              {formatStepLoad(step)}
             </span>
             {step.dropIndex > 0 && (
               <button
@@ -396,6 +541,50 @@ function LoggedSet({
   );
 }
 
+function ToggleChip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={clsx(
+        "rounded-pill border px-3 py-1 text-xs font-semibold",
+        active ? "border-accent bg-accent text-accent-foreground" : "border-border text-muted"
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** A drop step's compact reps/weight, optionally tagged with its side. */
+function StepRow({
+  side,
+  label,
+  reps,
+  weight,
+  onReps,
+  onWeight,
+  step,
+}: {
+  side?: string;
+  label: string;
+  reps: number;
+  weight: number | null;
+  onReps: (v: number) => void;
+  onWeight: (v: number) => void;
+  step: number;
+}) {
+  const suffix = ` ${label}`;
+  return (
+    <div className="flex items-center gap-1">
+      {side && <span className="w-3 shrink-0 text-[11px] font-semibold text-muted">{side}</span>}
+      <Stepper size="sm" label={`Reps${suffix}`} value={reps} onChange={onReps} step={1} />
+      {weight != null && <Stepper size="sm" label={`Poids${suffix} (kg)`} value={weight} onChange={onWeight} step={step} />}
+    </div>
+  );
+}
+
 function EditLastSet({ clientId, step }: { clientId: string; step: number }) {
   const set = useLiveQuery(() => localDb.setLogs.get(clientId), [clientId]);
   if (!set) return null;
@@ -405,19 +594,36 @@ function EditLastSet({ clientId, step }: { clientId: string; step: number }) {
       <summary>Corriger la dernière série</summary>
       <div className="mt-2 flex gap-2">
         <Stepper
-          label="Reps"
+          label={set.unilateral ? `Reps ${SIDE_LABELS.left}` : "Reps"}
           value={set.reps ?? 0}
           onChange={(v) => updateSet(clientId, { reps: v })}
           step={1}
         />
         <Stepper
-          label="Poids"
+          label={set.unilateral ? `Poids ${SIDE_LABELS.left}` : "Poids"}
           value={set.weight ?? 0}
           onChange={(v) => updateSet(clientId, { weight: v })}
           step={step}
           unit="kg"
         />
       </div>
+      {set.unilateral && (
+        <div className="mt-2 flex gap-2">
+          <Stepper
+            label={`Reps ${SIDE_LABELS.right}`}
+            value={set.repsRight ?? 0}
+            onChange={(v) => updateSet(clientId, { repsRight: v })}
+            step={1}
+          />
+          <Stepper
+            label={`Poids ${SIDE_LABELS.right}`}
+            value={set.weightRight ?? 0}
+            onChange={(v) => updateSet(clientId, { weightRight: v })}
+            step={step}
+            unit="kg"
+          />
+        </div>
+      )}
     </details>
   );
 }

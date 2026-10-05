@@ -84,3 +84,31 @@ describe("add_drop_sets migration", () => {
     expect(scratch.rows).toHaveLength(0);
   });
 });
+
+describe("add_unilateral_sets migration", () => {
+  let cleanup: (() => Promise<void>) | undefined;
+  afterEach(() => cleanup?.());
+
+  it("keeps existing sets bilateral with no right side", async () => {
+    const db = await createTestDb({ upTo: "20261005120000_add_unilateral_sets" });
+    cleanup = db.cleanup;
+    await db.client.executeMultiple(`
+      INSERT INTO "User" (id, email, passwordHash) VALUES ('u', 'u@t', 'x');
+      INSERT INTO "Exercise" VALUES ('e', 'n', 'c', 'b', 'barbell', 't', 'm', '[]', '', '[]', '', '', '');
+      INSERT INTO "Workout" (id, userId, name) VALUES ('w', 'u', 'Push');
+      INSERT INTO "WorkoutExercise" (id, workoutId, exerciseId, "order", plannedSets) VALUES ('we', 'w', 'e', 0, 3);
+      INSERT INTO "SetLog" (id, workoutExerciseId, setNumber, setType, dropIndex, reps, weight, clientId) VALUES
+        ('a', 'we', 1, 'normal', 0, 8, 60, 'ca'), ('b', 'we', 2, 'drop', 0, 8, 60, 'cb'), ('c', 'we', 2, 'drop', 1, 8, 48, 'cc');
+    `);
+    await applyMigration(db.client, "20261005120000_add_unilateral_sets");
+
+    const rows = await db.client.execute(
+      `SELECT id, unilateral, reps, weight, repsRight, weightRight FROM "SetLog" ORDER BY id`
+    );
+    expect(rows.rows.map((r) => ({ ...r }))).toEqual([
+      { id: "a", unilateral: 0, reps: 8, weight: 60, repsRight: null, weightRight: null },
+      { id: "b", unilateral: 0, reps: 8, weight: 60, repsRight: null, weightRight: null },
+      { id: "c", unilateral: 0, reps: 8, weight: 48, repsRight: null, weightRight: null },
+    ]);
+  });
+});

@@ -14,10 +14,13 @@ import { SetLogger } from "./SetLogger";
 import { SessionComplete } from "./SessionComplete";
 import type { WorkoutExerciseItem } from "@/components/workouts/WorkoutEditor";
 
+/** An exercise of the running session, with how it was last done elsewhere. */
+export type SessionExerciseItem = WorkoutExerciseItem & { lastUnilateral: boolean };
+
 export type ActiveSessionData = {
   id: string;
   name: string;
-  exercises: WorkoutExerciseItem[];
+  exercises: SessionExerciseItem[];
 };
 
 type ServerSetLog = {
@@ -26,8 +29,11 @@ type ServerSetLog = {
   setNumber: number;
   setType: SetType;
   dropIndex: number;
+  unilateral: boolean;
   reps: number | null;
   weight: number | null;
+  repsRight: number | null;
+  weightRight: number | null;
   rpe: number | null;
   note: string | null;
   createdAt: string;

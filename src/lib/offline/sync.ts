@@ -60,7 +60,19 @@ function chunkByExercise(rows: LocalSetLog[]): LocalSetLog[][] {
 
 /** The fields that travel to the server; a row edited mid-flight compares unequal. */
 function wireFields(l: LocalSetLog) {
-  return JSON.stringify([l.setNumber, l.setType, l.dropIndex, l.reps, l.weight, l.rpe, l.note, !!l.deleted]);
+  return JSON.stringify([
+    l.setNumber,
+    l.setType,
+    l.dropIndex,
+    l.unilateral,
+    l.reps,
+    l.weight,
+    l.repsRight,
+    l.weightRight,
+    l.rpe,
+    l.note,
+    !!l.deleted,
+  ]);
 }
 
 let flushing = false;
@@ -92,8 +104,11 @@ export async function flushQueue(): Promise<{ synced: number; failed: boolean }>
               setNumber: l.setNumber,
               setType: l.setType,
               dropIndex: l.dropIndex,
+              unilateral: l.unilateral,
               reps: l.reps,
               weight: l.weight,
+              repsRight: l.repsRight,
+              weightRight: l.weightRight,
               rpe: l.rpe,
               note: l.note,
               createdAt: l.createdAt,
@@ -164,15 +179,16 @@ async function applyPlan(
   void flushQueue();
 }
 
-/** Logs a whole set — every step of a drop set at once. */
+/** Logs a whole set — every step of a drop set, on both sides if unilateral, at once. */
 export function logSetGroup(entry: {
   workoutId: string;
   workoutExerciseId: string;
   setType: SetType;
+  unilateral: boolean;
   steps: StepValues[];
 }) {
   return applyPlan(entry.workoutId, entry.workoutExerciseId, (rows) =>
-    planNewSet(rows, entry.setType, entry.steps)
+    planNewSet(rows, entry.setType, entry.steps, entry.unilateral)
   );
 }
 
@@ -190,7 +206,7 @@ export function removeSet(workoutId: string, workoutExerciseId: string, setNumbe
 
 export async function updateSet(
   clientId: string,
-  patch: Partial<Pick<LocalSetLog, "reps" | "weight" | "rpe" | "note">>
+  patch: Partial<Pick<LocalSetLog, "reps" | "weight" | "repsRight" | "weightRight" | "rpe" | "note">>
 ) {
   await localDb.setLogs.update(clientId, { ...patch, syncedAt: null });
   void flushQueue();

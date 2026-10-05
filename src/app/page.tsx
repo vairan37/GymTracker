@@ -11,6 +11,7 @@ import {
   findRecentPr,
 } from "@/lib/stats";
 import { StartWorkoutButton } from "@/components/workouts/StartWorkoutButton";
+import { SIDE_LABELS } from "@/lib/sets";
 
 export const dynamic = "force-dynamic";
 
@@ -124,6 +125,7 @@ export default async function HomePage() {
               <div className="text-sm text-muted">{dateFormatter.format(recentPr.day)}</div>
             </div>
             <span className="font-heading text-lg font-extrabold text-accent">
+              {recentPr.side !== "both" && `${SIDE_LABELS[recentPr.side]} `}
               {recentPr.weight} {user.units}
             </span>
           </div>

@@ -98,8 +98,13 @@ model SetLog {
   // step, 1, 2… are the drop steps that follow it without rest.
   setType           String          @default("normal")
   dropIndex         Int             @default(0)
+  // Unilateral sets log each side: reps/weight hold the LEFT side and
+  // repsRight/weightRight the right side. Bilateral rows leave them null.
+  unilateral        Boolean         @default(false)
   reps              Int?
   weight            Float?
+  repsRight         Int?
+  weightRight       Float?
   rpe               Float?
   note              String?
   clientId          String          @unique

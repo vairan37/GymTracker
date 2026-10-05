@@ -3,7 +3,8 @@ import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
-import { effectiveWeight, summarizeSets } from "@/lib/stats";
+import { effectiveWeight, summarizeSets, type SetsSummary } from "@/lib/stats";
+import { SIDE_LABELS } from "@/lib/sets";
 import { ExerciseProgressChart } from "@/components/history/ExerciseProgressChart";
 
 export default async function ExerciseHistoryPage({
@@ -36,15 +37,15 @@ export default async function ExerciseHistoryPage({
     if (rows) rows.push(log);
     else byWorkout.set(log.workoutExercise.workout.id, [log]);
   }
-  const weightOf = (log: (typeof setLogs)[number]) =>
-    effectiveWeight({ weight: log.weight, equipment: exercise.equipment }, user?.bodyWeightKg ?? null) ?? 0;
+  const resolveWeight = (weight: number | null) =>
+    effectiveWeight({ weight, equipment: exercise.equipment }, user?.bodyWeightKg ?? null) ?? 0;
   const sessions = Array.from(byWorkout.values(), (rows) => {
     const workout = rows[0].workoutExercise.workout;
     return {
       workoutId: workout.id,
       workoutName: workout.name,
       date: workout.date ?? rows[0].createdAt,
-      ...summarizeSets(rows, weightOf),
+      ...summarizeSets(rows, resolveWeight),
     };
   });
 
@@ -73,10 +74,10 @@ export default async function ExerciseHistoryPage({
           <ExerciseProgressChart
             sessions={ordered.map((s) => ({
               date: s.date.toISOString(),
-              maxWeight: s.maxWeight,
               volume: s.volume,
-              oneRepMax: s.oneRepMax,
-              prByRange: s.prByRange,
+              bilateral: s.bilateral,
+              left: s.left,
+              right: s.right,
             }))}
           />
 
@@ -91,7 +92,7 @@ export default async function ExerciseHistoryPage({
                   <p className="text-sm text-muted">{s.workoutName}</p>
                 </div>
                 <div className="text-right text-sm">
-                  <p className="font-semibold">{s.maxWeight} kg max</p>
+                  <p className="font-semibold">{maxLabel(s)}</p>
                   <p className="text-muted">
                     {s.sets} série{s.sets > 1 ? "s" : ""} · {s.volume} kg volume
                   </p>
@@ -103,4 +104,14 @@ export default async function ExerciseHistoryPage({
       )}
     </div>
   );
+}
+
+/** "60 kg max", "G 12 / D 10 kg max", or both when a session mixed the two. */
+function maxLabel(s: SetsSummary): string {
+  const parts = [];
+  if (s.bilateral) parts.push(`${s.bilateral.maxWeight} kg`);
+  if (s.left || s.right) {
+    parts.push(`${SIDE_LABELS.left} ${s.left?.maxWeight ?? "–"} / ${SIDE_LABELS.right} ${s.right?.maxWeight ?? "–"} kg`);
+  }
+  return `${parts.join(" · ")} max`;
 }

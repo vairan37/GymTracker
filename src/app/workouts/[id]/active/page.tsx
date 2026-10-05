@@ -28,6 +28,21 @@ export default async function ActiveSessionPage({
 
   if (!workout) notFound();
 
+  // Unilateral is remembered per exercise without storing a preference: the
+  // composer starts the way this exercise was last done in another session.
+  const lastModes = await Promise.all(
+    workout.exercises.map((we) =>
+      prisma.setLog.findFirst({
+        where: {
+          dropIndex: 0,
+          workoutExercise: { exerciseId: we.exerciseId, workoutId: { not: workout.id }, workout: { userId } },
+        },
+        orderBy: { createdAt: "desc" },
+        select: { unilateral: true },
+      })
+    )
+  );
+
   const serverSetLogs = workout.exercises.flatMap((we) =>
     we.setLogs.map((s) => ({
       clientId: s.clientId,
@@ -35,8 +50,11 @@ export default async function ActiveSessionPage({
       setNumber: s.setNumber,
       setType: parseSetType(s.setType),
       dropIndex: s.dropIndex,
+      unilateral: s.unilateral,
       reps: s.reps,
       weight: s.weight,
+      repsRight: s.repsRight,
+      weightRight: s.weightRight,
       rpe: s.rpe,
       note: s.note,
       createdAt: s.createdAt.toISOString(),
@@ -50,9 +68,10 @@ export default async function ActiveSessionPage({
       workout={{
         id: workout.id,
         name: workout.name,
-        exercises: workout.exercises.map((we) => ({
+        exercises: workout.exercises.map((we, i) => ({
           id: we.id,
           order: we.order,
+          lastUnilateral: lastModes[i]?.unilateral ?? false,
           ...pickSetPlan(we),
           exercise: {
             id: we.exercise.id,

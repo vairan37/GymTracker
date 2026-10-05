@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatStepLoad,
   groupSets,
   nextDropWeight,
   nextSetNumber,
@@ -9,6 +10,8 @@ import {
   planRemoveStep,
   plannedSetTypeFor,
   resolveDropSteps,
+  resolveRightSide,
+  sidesOf,
   type EditPlan,
 } from "./sets";
 
@@ -82,15 +85,15 @@ describe("edit planners", () => {
 
   it("adding a step to a normal set makes it a drop set", () => {
     const rows = [row("m1", 1), row("m2", 2)];
-    const plan = planAddStep(rows, 2, { reps: 8, weight: 40, rpe: null });
+    const plan = planAddStep(rows, 2, { reps: 8, weight: 40, rpe: null, repsRight: null, weightRight: null });
     expect(shape(apply(rows, plan))).toEqual(["m1:1.0:normal", "m2:2.0:drop", "new-0:2.1:drop"]);
   });
 
   it("a new set always takes the number after the highest, even with gaps", () => {
     expect(nextSetNumber([row("a", 1), row("b", 3)])).toBe(4);
     const plan = planNewSet([row("a", 1), row("b", 3)], "drop", [
-      { reps: 8, weight: 60, rpe: 8 },
-      { reps: 8, weight: 48, rpe: null },
+      { reps: 8, weight: 60, rpe: 8, repsRight: null, weightRight: null },
+      { reps: 8, weight: 48, rpe: null, repsRight: null, weightRight: null },
     ]);
     expect(plan.create.map((c) => [c.setNumber, c.dropIndex, c.setType])).toEqual([
       [4, 0, "drop"],
@@ -99,8 +102,10 @@ describe("edit planners", () => {
   });
 
   it("a single-step set is stored as normal even if drop was asked", () => {
-    const plan = planNewSet([], "drop", [{ reps: 8, weight: 60, rpe: 8 }]);
-    expect(plan.create).toEqual([{ reps: 8, weight: 60, rpe: 8, setNumber: 1, dropIndex: 0, setType: "normal" }]);
+    const plan = planNewSet([], "drop", [{ reps: 8, weight: 60, rpe: 8, repsRight: null, weightRight: null }]);
+    expect(plan.create).toEqual([
+      { reps: 8, weight: 60, rpe: 8, repsRight: null, weightRight: null, setNumber: 1, dropIndex: 0, setType: "normal", unilateral: false },
+    ]);
   });
 });
 
@@ -144,5 +149,86 @@ describe("plannedSetTypeFor", () => {
 
   it("plans nothing special for a normal template", () => {
     expect(plannedSetTypeFor(3, { ...plan, plannedSetType: "normal" })).toBe("normal");
+  });
+});
+
+describe("unilateral sets", () => {
+  const step = (reps: number, weight: number, repsRight: number | null = null, weightRight: number | null = null) => ({
+    reps,
+    weight,
+    rpe: null,
+    repsRight,
+    weightRight,
+  });
+
+  it("a normal set is unchanged: bilateral, no right side, one 'both' side", () => {
+    const [row] = planNewSet([], "normal", [step(8, 60, 7, 55)]).create;
+    expect(row).toMatchObject({ unilateral: false, repsRight: null, weightRight: null });
+    expect(sidesOf(row)).toEqual([{ side: "both", reps: 8, weight: 60 }]);
+    expect(formatStepLoad(row)).toBe("60 kg × 8 reps");
+  });
+
+  it("a unilateral set keeps both sides on the same row", () => {
+    const [row] = planNewSet([], "normal", [step(10, 12, 9, 10)], true).create;
+    expect(row).toMatchObject({ unilateral: true, reps: 10, weight: 12, repsRight: 9, weightRight: 10 });
+    expect(sidesOf(row)).toEqual([
+      { side: "left", reps: 10, weight: 12 },
+      { side: "right", reps: 9, weight: 10 },
+    ]);
+    expect(formatStepLoad(row)).toBe("G 12 kg × 10 / D 10 kg × 9");
+  });
+
+  it("unilateral + drop: every step is unilateral with its own sides", () => {
+    const plan = planNewSet([], "drop", [step(10, 12, 10, 12), step(10, 9, 10, 9), step(12, 7, 11, 6)], true);
+    expect(plan.create.map((c) => [c.dropIndex, c.setType, c.unilateral, c.weight, c.weightRight])).toEqual([
+      [0, "drop", true, 12, 12],
+      [1, "drop", true, 9, 9],
+      [2, "drop", true, 7, 6],
+    ]);
+  });
+
+  it("a step added to a unilateral set is unilateral; to a bilateral one, it drops the right side", () => {
+    const uni = [{ ...row("m", 1, 0, "normal"), unilateral: true }];
+    expect(planAddStep(uni, 1, step(10, 9, 9, 8)).create[0]).toMatchObject({ unilateral: true, weightRight: 8 });
+    const bi = [row("m", 1)];
+    expect(planAddStep(bi, 1, step(10, 9, 9, 8)).create[0]).toMatchObject({ unilateral: false, weightRight: null, repsRight: null });
+  });
+
+  const pct20 = { amount: 20, unit: "percent" };
+  const untouched = { reps: null, weight: null };
+
+  it("the right side mirrors the left when nothing is edited, drop steps included", () => {
+    const left = [
+      { reps: 10, weight: 20 },
+      { reps: 10, weight: 16 },
+    ];
+    expect(resolveRightSide(left, [untouched, untouched], [untouched, untouched], pct20, 2)).toEqual(left);
+  });
+
+  it("a lighter right side keeps dropping from its own load", () => {
+    const left = [
+      { reps: 10, weight: 20 },
+      { reps: 10, weight: 16 },
+      { reps: 10, weight: 12 },
+    ];
+    const right = resolveRightSide(left, [untouched, untouched, untouched], [{ reps: 9, weight: 15 }, untouched, untouched], pct20, 1);
+    expect(right).toEqual([
+      { reps: 9, weight: 15 },
+      { reps: 9, weight: 12 },
+      { reps: 9, weight: 10 },
+    ]);
+  });
+
+  it("a left step set by hand is mirrored; a right override always wins", () => {
+    const left = [
+      { reps: 10, weight: 20 },
+      { reps: 12, weight: 14 },
+    ];
+    const byHand = [untouched, { reps: 12, weight: 14 }];
+    expect(resolveRightSide(left, byHand, [untouched, untouched], pct20, 2)).toEqual(left);
+    expect(resolveRightSide(left, byHand, [untouched, { reps: null, weight: 10 }], pct20, 2)).toEqual([
+      { reps: 10, weight: 20 },
+      { reps: 12, weight: 10 },
+    ]);
   });
 });

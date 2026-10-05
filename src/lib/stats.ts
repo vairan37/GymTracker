@@ -1,16 +1,23 @@
 import { prisma } from "@/lib/db";
-import { groupSets, isMainStep, type SetRowKey } from "@/lib/sets";
+import { groupSets, isMainStep, sidesOf, type SetRowKey, type Side, type SidedRow } from "@/lib/sets";
 
 /**
  * One logged row. A drop set spans several rows (one per step): volume adds
  * every step, while records, progression and 1RM read the main step only
  * (`isMainStep`) — the drop steps are lighter by design.
+ *
+ * A unilateral row carries two sides (see sidesOf). Volume adds both — the
+ * total load actually moved — while records never mix a side with a
+ * bilateral set: they are kept per side ("both", "left", "right").
  */
 export type UserSetLogRow = {
   workoutExerciseId: string;
   setNumber: number;
   setType: string;
   dropIndex: number;
+  unilateral: boolean;
+  repsRight: number | null;
+  weightRight: number | null;
   exerciseId: string;
   exerciseName: string;
   target: string;
@@ -43,6 +50,9 @@ export async function getUserSetLogs(userId: string): Promise<UserSetLogRow[]> {
     setNumber: l.setNumber,
     setType: l.setType,
     dropIndex: l.dropIndex,
+    unilateral: l.unilateral,
+    repsRight: l.repsRight,
+    weightRight: l.weightRight,
     exerciseId: l.workoutExercise.exercise.id,
     exerciseName: l.workoutExercise.exercise.name,
     target: l.workoutExercise.exercise.target,
@@ -74,11 +84,15 @@ export function effectiveWeight(
   return isBodyweightRow(row) ? userBodyWeightKg : null;
 }
 
+/** Σ weight × reps over the row's sides — both sides of a unilateral row. */
 export function volumeOf(
-  row: Pick<UserSetLogRow, "weight" | "reps" | "equipment">,
+  row: Pick<UserSetLogRow, "equipment"> & SidedRow,
   userBodyWeightKg: number | null = null
 ): number {
-  return (effectiveWeight(row, userBodyWeightKg) ?? 0) * (row.reps ?? 0);
+  return sidesOf(row).reduce(
+    (sum, side) => sum + (effectiveWeight({ weight: side.weight, equipment: row.equipment }, userBodyWeightKg) ?? 0) * (side.reps ?? 0),
+    0
+  );
 }
 
 export function isoDate(d: Date): string {
@@ -113,25 +127,27 @@ export function computeStreakWeeks(sessionDays: Date[], weeklyGoal: number, toda
   return streak;
 }
 
-/** The most recently achieved all-time PR (max weight ever, main steps only) across all exercises. */
+/**
+ * The most recently achieved all-time PR (max weight ever, main steps only)
+ * across all exercises. Each side of unilateral sets has its own record, so
+ * a one-arm set never beats or is beaten by a two-arm one.
+ */
 export function findRecentPr(
   allLogs: UserSetLogRow[],
   userBodyWeightKg: number | null = null
-): { exerciseName: string; weight: number; day: Date } | null {
-  const logs = allLogs.filter(isMainStep);
-  const maxByExercise = new Map<string, number>();
-  for (const l of logs) {
-    const w = effectiveWeight(l, userBodyWeightKg);
-    if (w == null) continue;
-    const cur = maxByExercise.get(l.exerciseId) ?? -Infinity;
-    if (w > cur) maxByExercise.set(l.exerciseId, w);
-  }
-  let best: { exerciseName: string; weight: number; day: Date } | null = null;
-  for (const l of logs) {
-    const w = effectiveWeight(l, userBodyWeightKg);
-    if (w == null) continue;
-    if (w === maxByExercise.get(l.exerciseId) && (!best || l.day > best.day)) {
-      best = { exerciseName: l.exerciseName, weight: w, day: l.day };
+): { exerciseName: string; weight: number; day: Date; side: Side } | null {
+  const entries = allLogs.filter(isMainStep).flatMap((l) =>
+    sidesOf(l).flatMap(({ side, weight }) => {
+      const w = effectiveWeight({ weight, equipment: l.equipment }, userBodyWeightKg);
+      return w == null ? [] : [{ key: `${l.exerciseId}:${side}`, exerciseName: l.exerciseName, weight: w, day: l.day, side }];
+    })
+  );
+  const maxByKey = new Map<string, number>();
+  for (const e of entries) maxByKey.set(e.key, Math.max(maxByKey.get(e.key) ?? -Infinity, e.weight));
+  let best: { exerciseName: string; weight: number; day: Date; side: Side } | null = null;
+  for (const e of entries) {
+    if (e.weight === maxByKey.get(e.key) && (!best || e.day > best.day)) {
+      best = { exerciseName: e.exerciseName, weight: e.weight, day: e.day, side: e.side };
     }
   }
   return best;
@@ -156,11 +172,8 @@ export function repRangeOf(reps: number): RepRangeKey | null {
   return REP_RANGES.find((r) => reps >= r.min && reps <= r.max)?.key ?? null;
 }
 
-export type SetsSummary = {
-  /** Distinct sets — a drop set counts once. */
-  sets: number;
-  /** Σ weight × reps over every step, drop steps included. */
-  volume: number;
+/** Records of one side ("both" for bilateral sets), from main steps only. */
+export type LiftStats = {
   /** Heaviest main step. */
   maxWeight: number;
   /** Best Epley estimate over main steps with reps, null if none had reps. */
@@ -169,24 +182,40 @@ export type SetsSummary = {
   prByRange: Partial<Record<RepRangeKey, number>>;
 };
 
+export type SetsSummary = {
+  /** Distinct sets — a drop set counts once. */
+  sets: number;
+  /** Σ weight × reps over every step and every side. */
+  volume: number;
+  /** Per side; null when no main step was logged that way. */
+  bilateral: LiftStats | null;
+  left: LiftStats | null;
+  right: LiftStats | null;
+};
+
 /**
  * Aggregates a batch of rows (typically one session of one exercise).
- * `weightOf` resolves each row's load (see effectiveWeight).
+ * `resolveWeight` turns a logged weight into the load to credit (see
+ * effectiveWeight).
  */
-export function summarizeSets<T extends SetRowKey & { reps: number | null }>(
+export function summarizeSets<T extends SetRowKey & SidedRow>(
   rows: readonly T[],
-  weightOf: (row: T) => number
+  resolveWeight: (weight: number | null) => number
 ): SetsSummary {
-  const summary: SetsSummary = { sets: groupSets(rows).length, volume: 0, maxWeight: 0, oneRepMax: null, prByRange: {} };
+  const summary: SetsSummary = { sets: groupSets(rows).length, volume: 0, bilateral: null, left: null, right: null };
+  const slot = { both: "bilateral", left: "left", right: "right" } as const;
   for (const row of rows) {
-    const weight = weightOf(row);
-    summary.volume += weight * (row.reps ?? 0);
-    if (!isMainStep(row)) continue;
-    summary.maxWeight = Math.max(summary.maxWeight, weight);
-    if (row.reps != null && row.reps > 0) {
-      summary.oneRepMax = Math.max(summary.oneRepMax ?? 0, epleyOneRepMax(weight, row.reps));
-      const range = repRangeOf(row.reps);
-      if (range) summary.prByRange[range] = Math.max(summary.prByRange[range] ?? 0, weight);
+    for (const { side, reps, weight: logged } of sidesOf(row)) {
+      const weight = resolveWeight(logged);
+      summary.volume += weight * (reps ?? 0);
+      if (!isMainStep(row)) continue;
+      const stats = (summary[slot[side]] ??= { maxWeight: 0, oneRepMax: null, prByRange: {} });
+      stats.maxWeight = Math.max(stats.maxWeight, weight);
+      if (reps != null && reps > 0) {
+        stats.oneRepMax = Math.max(stats.oneRepMax ?? 0, epleyOneRepMax(weight, reps));
+        const range = repRangeOf(reps);
+        if (range) stats.prByRange[range] = Math.max(stats.prByRange[range] ?? 0, weight);
+      }
     }
   }
   return summary;

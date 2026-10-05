@@ -12,8 +12,11 @@ export const syncedSetLogSchema = z.object({
   // service worker) syncing normal sets exactly as they used to.
   setType: setTypeSchema.default("normal"),
   dropIndex: z.number().int().min(0).default(0),
+  unilateral: z.boolean().default(false),
   reps: z.number().int().min(0).nullable(),
   weight: z.number().min(0).max(999).nullable(),
+  repsRight: z.number().int().min(0).nullable().default(null),
+  weightRight: z.number().min(0).max(999).nullable().default(null),
   rpe: z.number().min(0).max(10).nullable(),
   note: z.string().max(500).nullable(),
   createdAt: z.string().datetime(),
@@ -113,8 +116,12 @@ export async function applySetLogSync(
             setNumber: log.setNumber,
             setType: log.setType,
             dropIndex: log.dropIndex,
+            unilateral: log.unilateral,
             reps: log.reps,
             weight: log.weight,
+            // A bilateral row never keeps right-side values.
+            repsRight: log.unilateral ? log.repsRight : null,
+            weightRight: log.unilateral ? log.weightRight : null,
             rpe: log.rpe,
             note: log.note,
           };

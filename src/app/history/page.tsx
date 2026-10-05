@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
 import { getUserSetLogs, volumeOf, effectiveWeight, startOfWeek, isoDate } from "@/lib/stats";
-import { isMainStep } from "@/lib/sets";
+import { isMainStep, sidesOf, SIDE_LABELS } from "@/lib/sets";
 import { ProgressTabs } from "@/components/history/ProgressTabs";
 
 export const dynamic = "force-dynamic";
@@ -25,12 +25,19 @@ export default async function HistoryPage() {
     getUserSetLogs(userId),
   ]);
 
-  const lastByExercise = new Map<string, { weight: number | null; day: Date }>();
+  // The latest main step per exercise; a unilateral one reads "G x / D y".
+  const lastByExercise = new Map<string, { load: string; day: Date }>();
   for (const l of logs) {
     if (!isMainStep(l)) continue;
     const cur = lastByExercise.get(l.exerciseId);
     if (!cur || l.day >= cur.day) {
-      lastByExercise.set(l.exerciseId, { weight: effectiveWeight(l, user.bodyWeightKg), day: l.day });
+      const load = sidesOf(l)
+        .map(({ side, weight }) => {
+          const w = effectiveWeight({ weight, equipment: l.equipment }, user.bodyWeightKg) ?? "–";
+          return side === "both" ? String(w) : `${SIDE_LABELS[side]} ${w}`;
+        })
+        .join(" / ");
+      lastByExercise.set(l.exerciseId, { load, day: l.day });
     }
   }
   const historyExercises = exercises.map((ex) => {
@@ -40,7 +47,7 @@ export default async function HistoryPage() {
       name: ex.name,
       image: ex.image,
       target: ex.target,
-      lastLabel: last ? `${last.weight ?? "–"} ${user.units} max · ${dateFormatter.format(last.day)}` : "",
+      lastLabel: last ? `${last.load} ${user.units} max · ${dateFormatter.format(last.day)}` : "",
     };
   });
 

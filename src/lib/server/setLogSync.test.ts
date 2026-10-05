@@ -4,7 +4,17 @@ import { planRemoveSet, planRemoveStep, type EditPlan } from "@/lib/sets";
 import { applySetLogSync, syncPayloadSchema } from "./setLogSync";
 
 const at = "2026-10-01T10:00:00.000Z";
-type Wire = { clientId: string; setNumber: number; dropIndex?: number; setType?: "normal" | "drop"; weight?: number; reps?: number };
+type Wire = {
+  clientId: string;
+  setNumber: number;
+  dropIndex?: number;
+  setType?: "normal" | "drop";
+  weight?: number;
+  reps?: number;
+  unilateral?: boolean;
+  repsRight?: number | null;
+  weightRight?: number | null;
+};
 
 let db: Awaited<ReturnType<typeof createTestDb>>;
 let weId: string;
@@ -54,6 +64,35 @@ describe("applySetLogSync", () => {
     const res = await applySetLogSync(db.prisma, "user-1", legacy);
     expect(res.syncedClientIds).toEqual(["a"]);
     expect(await stored()).toEqual(["a:1.0:normal"]);
+  });
+
+  it("stores a unilateral drop set with both sides on every step", async () => {
+    await applySetLogSync(
+      db.prisma,
+      "user-1",
+      payload([
+        { clientId: "m", setNumber: 1, setType: "drop", unilateral: true, weight: 12, reps: 10, weightRight: 10, repsRight: 9 },
+        { clientId: "d", setNumber: 1, setType: "drop", dropIndex: 1, unilateral: true, weight: 9, reps: 10, weightRight: 7.5, repsRight: 9 },
+      ])
+    );
+    const rows = await db.prisma.setLog.findMany({ orderBy: { dropIndex: "asc" } });
+    expect(rows.map((r) => [r.dropIndex, r.unilateral, r.weight, r.reps, r.weightRight, r.repsRight])).toEqual([
+      [0, true, 12, 10, 10, 9],
+      [1, true, 9, 10, 7.5, 9],
+    ]);
+  });
+
+  it("never keeps a right side on a bilateral row, and old clients sync bilateral", async () => {
+    const legacy = syncPayloadSchema.parse({
+      setLogs: [{ clientId: "a", workoutExerciseId: weId, setNumber: 1, reps: 8, weight: 60, rpe: null, note: null, createdAt: at }],
+    });
+    await applySetLogSync(db.prisma, "user-1", legacy);
+    await applySetLogSync(db.prisma, "user-1", payload([{ clientId: "b", setNumber: 2, weightRight: 50, repsRight: 8 }]));
+    const rows = await db.prisma.setLog.findMany({ orderBy: { setNumber: "asc" } });
+    expect(rows.map((r) => [r.clientId, r.unilateral, r.repsRight, r.weightRight])).toEqual([
+      ["a", false, null, null],
+      ["b", false, null, null],
+    ]);
   });
 
   it("writes every step of a drop set", async () => {

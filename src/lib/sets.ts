@@ -143,17 +143,29 @@ export function nextSetNumber(rows: readonly { setNumber: number }[]): number {
 // step of a set moves together. Callers apply the plan in one transaction.
 // ---------------------------------------------------------------------------
 
-export type StepValues = { reps: number | null; weight: number | null; rpe: number | null };
+/** One step's values. Right-side fields are null on a bilateral set. */
+export type StepValues = {
+  reps: number | null;
+  weight: number | null;
+  rpe: number | null;
+  repsRight: number | null;
+  weightRight: number | null;
+};
 
 export type RowPatch = { clientId: string; patch: Partial<{ setNumber: number; dropIndex: number; setType: SetType }> };
 
 export type EditPlan = {
-  create: Array<StepValues & { setNumber: number; dropIndex: number; setType: SetType }>;
+  create: Array<StepValues & { setNumber: number; dropIndex: number; setType: SetType; unilateral: boolean }>;
   update: RowPatch[];
   remove: string[];
 };
 
-type PlannableRow = { clientId: string; setNumber: number; dropIndex: number; setType: string };
+type PlannableRow = { clientId: string; setNumber: number; dropIndex: number; setType: string; unilateral?: boolean };
+
+/** Bilateral steps carry no right side, whatever the caller passed. */
+function forSides(values: StepValues, unilateral: boolean): StepValues {
+  return unilateral ? values : { ...values, repsRight: null, weightRight: null };
+}
 
 /** Deletes a whole set and shifts the following sets down by one. */
 export function planRemoveSet(rows: readonly PlannableRow[], setNumber: number): EditPlan {
@@ -187,12 +199,24 @@ export function planRemoveStep(rows: readonly PlannableRow[], clientId: string):
   return plan;
 }
 
-/** Appends a drop step to a logged set, turning it into a drop set if needed. */
+/**
+ * Appends a drop step to a logged set, turning it into a drop set if needed.
+ * The step is unilateral when the set is.
+ */
 export function planAddStep(rows: readonly PlannableRow[], setNumber: number, values: StepValues): EditPlan {
   const steps = rows.filter((r) => r.setNumber === setNumber);
   if (steps.length === 0) return { create: [], update: [], remove: [] };
+  const unilateral = steps.some((s) => s.dropIndex === 0 && s.unilateral);
   const plan: EditPlan = {
-    create: [{ ...values, setNumber, dropIndex: Math.max(...steps.map((s) => s.dropIndex)) + 1, setType: "drop" }],
+    create: [
+      {
+        ...forSides(values, unilateral),
+        setNumber,
+        dropIndex: Math.max(...steps.map((s) => s.dropIndex)) + 1,
+        setType: "drop",
+        unilateral,
+      },
+    ],
     update: [],
     remove: [],
   };
@@ -202,16 +226,17 @@ export function planAddStep(rows: readonly PlannableRow[], setNumber: number, va
   return plan;
 }
 
-/** Rows for a brand-new set, all steps written together. */
+/** Rows for a brand-new set, all steps written together, every step on the same sides. */
 export function planNewSet(
   rows: readonly { setNumber: number }[],
   setType: SetType,
-  steps: readonly StepValues[]
+  steps: readonly StepValues[],
+  unilateral = false
 ): EditPlan {
   const setNumber = nextSetNumber(rows);
   const type: SetType = steps.length > 1 ? setType : setType === "drop" ? "normal" : setType;
   return {
-    create: steps.map((s, i) => ({ ...s, setNumber, dropIndex: i, setType: type })),
+    create: steps.map((s, i) => ({ ...forSides(s, unilateral), setNumber, dropIndex: i, setType: type, unilateral })),
     update: [],
     remove: [],
   };
@@ -250,4 +275,67 @@ export function resolveDropSteps(
     });
   }
   return resolved;
+}
+
+// ---------------------------------------------------------------------------
+// Sides. A unilateral row logs the left side in reps/weight and the right
+// side in repsRight/weightRight; a bilateral row has a single "both" side.
+// ---------------------------------------------------------------------------
+
+export type Side = "both" | "left" | "right";
+export const SIDE_LABELS: Record<Exclude<Side, "both">, string> = { left: "G", right: "D" };
+
+export type SidedRow = {
+  unilateral: boolean;
+  reps: number | null;
+  weight: number | null;
+  repsRight: number | null;
+  weightRight: number | null;
+};
+
+/** A row's sides with their own reps and weight — the one place this split is made. */
+export function sidesOf(row: SidedRow): Array<{ side: Side; reps: number | null; weight: number | null }> {
+  if (!row.unilateral) return [{ side: "both", reps: row.reps, weight: row.weight }];
+  return [
+    { side: "left", reps: row.reps, weight: row.weight },
+    { side: "right", reps: row.repsRight, weight: row.weightRight },
+  ];
+}
+
+/**
+ * Right-side values for the composer, so a symmetric exercise takes no
+ * extra taps. Each value the user left untouched (null override):
+ * - main step: mirrors the left side;
+ * - drop step: follows the right side's previous step (same reps, weight
+ *   dropped by the plan), so a lighter right side keeps dropping from its
+ *   own load — unless that left step was set by hand, which is mirrored.
+ * With nothing edited, the right side equals the left one.
+ */
+export function resolveRightSide(
+  left: readonly { reps: number; weight: number | null }[],
+  leftDrafts: readonly { reps: number | null; weight: number | null }[],
+  overrides: readonly { reps: number | null; weight: number | null }[],
+  drop: { amount: number; unit: string },
+  loadStep: number
+): { reps: number; weight: number | null }[] {
+  const right: { reps: number; weight: number | null }[] = [];
+  left.forEach((l, i) => {
+    const prev = right[i - 1];
+    const leftByHand = leftDrafts[i] ?? { reps: null, weight: null };
+    const followLeftReps = i === 0 || leftByHand.reps != null;
+    const followLeftWeight = i === 0 || leftByHand.weight != null || prev.weight == null;
+    right.push({
+      reps: overrides[i]?.reps ?? (followLeftReps ? l.reps : prev.reps),
+      weight:
+        overrides[i]?.weight ?? (followLeftWeight ? l.weight : nextDropWeight(prev.weight!, drop, loadStep)),
+    });
+  });
+  return right;
+}
+
+/** "60 kg × 8 reps", or "G 12 kg × 10 / D 12 kg × 9" for a unilateral step. */
+export function formatStepLoad(row: SidedRow): string {
+  const one = (weight: number | null, reps: number | null) => `${weight ?? "–"} kg × ${reps ?? "–"}`;
+  if (!row.unilateral) return `${one(row.weight, row.reps)} reps`;
+  return `${SIDE_LABELS.left} ${one(row.weight, row.reps)} / ${SIDE_LABELS.right} ${one(row.weightRight, row.repsRight)}`;
 }
