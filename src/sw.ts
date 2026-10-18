@@ -3,11 +3,13 @@ import {
   Serwist,
   CacheFirst,
   NetworkFirst,
+  NetworkOnly,
   StaleWhileRevalidate,
   ExpirationPlugin,
   type RuntimeCaching,
 } from "serwist";
 import type { PrecacheEntry, SerwistGlobalConfig } from "serwist";
+import { STATS_PAGES_CACHE, statsPageCacheKey } from "./lib/offline/cacheNames";
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
@@ -57,6 +59,32 @@ const workoutPageCaching: RuntimeCaching = {
   }),
 };
 
+// The stats snapshot is per user under one URL: it lives in IndexedDB only
+// (src/lib/offline/statsSnapshot.ts), never in Cache Storage — which the
+// default "apis" rule below would otherwise do.
+const statsDatasetCaching: RuntimeCaching = {
+  matcher: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/api/stats/"),
+  handler: new NetworkOnly(),
+};
+
+// Stats pages are client shells (the numbers come from IndexedDB), so a
+// cached copy is complete offline. One entry per path: the period query
+// string doesn't change the HTML.
+const statsPageCaching: RuntimeCaching = {
+  matcher: ({ request, url, sameOrigin }) =>
+    sameOrigin &&
+    (url.pathname === "/stats" || url.pathname.startsWith("/stats/")) &&
+    request.headers.get("RSC") !== "1",
+  handler: new NetworkFirst({
+    cacheName: STATS_PAGES_CACHE,
+    networkTimeoutSeconds: 3,
+    plugins: [
+      { cacheKeyWillBeUsed: async ({ request }) => statsPageCacheKey(request.url) },
+      new ExpirationPlugin({ maxEntries: 300, maxAgeSeconds: 60 * 60 * 24 * 60 }),
+    ],
+  }),
+};
+
 const serwist = new Serwist({
   precacheEntries: self.__SW_MANIFEST,
   skipWaiting: true,
@@ -67,6 +95,8 @@ const serwist = new Serwist({
     exerciseApiCaching,
     exercisePageCaching,
     workoutPageCaching,
+    statsDatasetCaching,
+    statsPageCaching,
     ...defaultCache,
   ],
   fallbacks: {

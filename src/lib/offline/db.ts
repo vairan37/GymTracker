@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from "dexie";
 import type { SetType } from "@/lib/sets";
+import type { StatsDataset } from "@/lib/stats";
 
 export type LocalSetLog = {
   clientId: string;
@@ -23,8 +24,23 @@ export type LocalSetLog = {
   deleted?: boolean;
 };
 
+/**
+ * The stats snapshot of the signed-in user (at most one row: storing a
+ * user's snapshot drops every other one). Keyed by user so a snapshot is
+ * only ever read for the account it was downloaded for.
+ */
+export type StatsSnapshotRow = {
+  userId: string;
+  /** StatsDataset version; a row of another version is ignored and replaced. */
+  version: number;
+  /** ISO time the device downloaded it. */
+  fetchedAt: string;
+  dataset: StatsDataset;
+};
+
 class GymTrackerDB extends Dexie {
   setLogs!: EntityTable<LocalSetLog, "clientId">;
+  statsSnapshots!: EntityTable<StatsSnapshotRow, "userId">;
 
   constructor() {
     super("gymtracker");
@@ -58,6 +74,10 @@ class GymTrackerDB extends Dexie {
             row.weightRight ??= null;
           })
       );
+    this.version(4).stores({
+      setLogs: "clientId, workoutId, workoutExerciseId, syncedAt",
+      statsSnapshots: "userId",
+    });
   }
 }
 

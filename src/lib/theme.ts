@@ -12,6 +12,36 @@ export type ThemeMode = "light" | "dark" | "system";
 export const DARK_NEUTRALS = { bg: "#141012", text: "#f5eeee", n100: "#2a2325", n200: "#34292c", n300: "#453a3d", n600: "#b3a5a2", divider: "#3a2f32" };
 export const LIGHT_NEUTRALS = { bg: "#fdfaf9", text: "#2b2024", n100: "#f7f3f2", n200: "#efe8e6", n300: "#e2d8d5", n600: "#8a7d79", divider: "#ece3e1" };
 
+/**
+ * Chart series colors (--chart-1…5), per accent preset and mode. Slot 1 is
+ * the accent's hue so single-series charts match the app; the other slots
+ * follow a fixed order. Each order was checked for color-blind separation
+ * against the app's light and dark backgrounds — reorder only after
+ * re-validating.
+ */
+const CHART_HUES = {
+  blue: { light: "#2a78d6", dark: "#3987e5" },
+  orange: { light: "#eb6834", dark: "#d95926" },
+  aqua: { light: "#1baf7a", dark: "#199e70" },
+  yellow: { light: "#eda100", dark: "#c98500" },
+  magenta: { light: "#e87ba4", dark: "#d55181" },
+  violet: { light: "#6250d6", dark: "#9085e9" },
+} as const;
+
+type ChartHue = keyof typeof CHART_HUES;
+
+const CHART_ORDERS: Record<SecondaryColor, ChartHue[]> = {
+  amber: ["orange", "blue", "aqua", "yellow", "magenta"],
+  steel: ["blue", "orange", "aqua", "yellow", "magenta"],
+  sage: ["aqua", "orange", "blue", "yellow", "magenta"],
+  rose: ["magenta", "blue", "orange", "aqua", "yellow"],
+  violet: ["violet", "orange", "blue", "aqua", "yellow"],
+};
+
+export function chartVars(secondaryColor: SecondaryColor, mode: "light" | "dark"): string {
+  return CHART_ORDERS[secondaryColor].map((hue, i) => `--chart-${i + 1}:${CHART_HUES[hue][mode]};`).join("");
+}
+
 export function isSecondaryColor(v: string): v is SecondaryColor {
   return v in COLOR_PRESETS;
 }
@@ -23,10 +53,11 @@ export function isSecondaryColor(v: string): v is SecondaryColor {
  * approach globals.css already uses for the unauthenticated default.
  */
 export function buildThemeCss(secondaryColor: string, theme: string): string {
-  const preset = isSecondaryColor(secondaryColor) ? COLOR_PRESETS[secondaryColor] : COLOR_PRESETS.amber;
+  const presetKey: SecondaryColor = isSecondaryColor(secondaryColor) ? secondaryColor : "amber";
+  const preset = COLOR_PRESETS[presetKey];
 
-  const lightVars = `--accent:${preset[500]};--accent-100:${preset[100]};--accent-200:${preset[200]};--accent-600:${preset[600]};--accent-700:${preset[700]};--background:${LIGHT_NEUTRALS.bg};--foreground:${LIGHT_NEUTRALS.text};--surface:${LIGHT_NEUTRALS.n100};--neutral-200:${LIGHT_NEUTRALS.n200};--neutral-300:${LIGHT_NEUTRALS.n300};--muted:${LIGHT_NEUTRALS.n600};--border:${LIGHT_NEUTRALS.divider};`;
-  const darkVars = `--accent:${preset[500]};--accent-100:${preset.d100};--accent-200:${preset.d200};--accent-600:${preset[600]};--accent-700:${preset.dtext};--background:${DARK_NEUTRALS.bg};--foreground:${DARK_NEUTRALS.text};--surface:${DARK_NEUTRALS.n100};--neutral-200:${DARK_NEUTRALS.n200};--neutral-300:${DARK_NEUTRALS.n300};--muted:${DARK_NEUTRALS.n600};--border:${DARK_NEUTRALS.divider};`;
+  const lightVars = `--accent:${preset[500]};--accent-100:${preset[100]};--accent-200:${preset[200]};--accent-600:${preset[600]};--accent-700:${preset[700]};--background:${LIGHT_NEUTRALS.bg};--foreground:${LIGHT_NEUTRALS.text};--surface:${LIGHT_NEUTRALS.n100};--neutral-200:${LIGHT_NEUTRALS.n200};--neutral-300:${LIGHT_NEUTRALS.n300};--muted:${LIGHT_NEUTRALS.n600};--border:${LIGHT_NEUTRALS.divider};${chartVars(presetKey, "light")}`;
+  const darkVars = `--accent:${preset[500]};--accent-100:${preset.d100};--accent-200:${preset.d200};--accent-600:${preset[600]};--accent-700:${preset.dtext};--background:${DARK_NEUTRALS.bg};--foreground:${DARK_NEUTRALS.text};--surface:${DARK_NEUTRALS.n100};--neutral-200:${DARK_NEUTRALS.n200};--neutral-300:${DARK_NEUTRALS.n300};--muted:${DARK_NEUTRALS.n600};--border:${DARK_NEUTRALS.divider};${chartVars(presetKey, "dark")}`;
 
   if (theme === "dark") return `:root{${darkVars}}`;
   if (theme === "light") return `:root{${lightVars}}`;

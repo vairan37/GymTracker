@@ -44,7 +44,12 @@ describe("mergeLocalSets", () => {
     expect(merged.sets.map((s) => s.workoutExerciseId)).toEqual(["w1:bench"]);
   });
 
-  it("ignores synced local rows and rows of unknown workout exercises", () => {
+  it("keeps a set synced after the snapshot was built, which the snapshot can't hold yet", () => {
+    const merged = mergeLocalSets(ds, [{ ...set({ we: "w1:bench", n: 2, w: 65, r: 6 }), syncedAt: "2026-10-19T00:05:00.000Z" }]);
+    expect(merged.sets).toHaveLength(3);
+  });
+
+  it("ignores rows synced before the snapshot and rows of unknown workout exercises", () => {
     const merged = mergeLocalSets(ds, [
       { ...set({ we: "w1:bench", n: 1, w: 999, r: 1 }), syncedAt: "2026-10-01T00:00:00.000Z" },
       pending(set({ we: "elsewhere", n: 1, w: 50, r: 5 })),

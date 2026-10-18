@@ -2,13 +2,19 @@ import type { UserSetLogRow } from "./core";
 import { muscleGroupOf, type MuscleSlug } from "./muscles";
 
 /**
+ * Bump whenever StatsDataset changes shape: a device holding a snapshot of
+ * another version drops it and downloads a fresh one.
+ */
+export const STATS_DATASET_VERSION = 1;
+
+/**
  * Everything the stats need about one user, as plain JSON: what
  * /api/stats/dataset returns and what the device keeps in IndexedDB, so the
  * stats are computed on the client — offline included. Dates are ISO
  * strings. Templates are left out: only real sessions count.
  */
 export type StatsDataset = {
-  version: 1;
+  version: typeof STATS_DATASET_VERSION;
   userId: string;
   /** ISO time the server built this snapshot. */
   generatedAt: string;
@@ -74,13 +80,22 @@ export function toStatRows(dataset: StatsDataset): StatRow[] {
 export type LocalStatsSet = StatsSet & { syncedAt: string | null; deleted?: boolean };
 
 /**
- * Lays the device's not-yet-synced edits over the server snapshot, so a set
- * logged offline shows up in the stats right away: pending rows replace or
- * add to the snapshot, tombstones remove. Synced local rows are left alone —
- * the snapshot is at least as fresh for them.
+ * Whether the device's copy of a set is newer than the snapshot's: still
+ * pending, deleted here, or synced after the snapshot was built (so the
+ * snapshot can't hold it yet).
+ */
+export function isNewerThanSnapshot(local: LocalStatsSet, generatedAt: string): boolean {
+  return local.deleted === true || local.syncedAt === null || local.syncedAt > generatedAt;
+}
+
+/**
+ * Lays the device's recent edits over the server snapshot, so a set logged
+ * offline shows up in the stats right away and stays there once synced,
+ * until the next snapshot includes it: newer rows replace or add to the
+ * snapshot, tombstones remove.
  */
 export function mergeLocalSets(dataset: StatsDataset, local: readonly LocalStatsSet[]): StatsDataset {
-  const pending = local.filter((l) => l.syncedAt === null || l.deleted);
+  const pending = local.filter((l) => isNewerThanSnapshot(l, dataset.generatedAt));
   if (pending.length === 0) return dataset;
   const byClientId = new Map(dataset.sets.map((s) => [s.clientId, s]));
   for (const l of pending) {
