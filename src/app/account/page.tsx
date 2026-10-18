@@ -4,7 +4,8 @@ import { Settings } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
 import { nameFromEmail } from "@/lib/user";
-import { getUserSetLogs, volumeOf, isoDate } from "@/lib/stats";
+import { volumeOf, isoDate } from "@/lib/stats";
+import { getUserSetLogs } from "@/lib/server/userSetLogs";
 import { ActivityGrid } from "@/components/account/ActivityGrid";
 
 export const dynamic = "force-dynamic";

@@ -3,13 +3,13 @@ import { prisma } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
 import { nameFromEmail } from "@/lib/user";
 import {
-  getUserSetLogs,
   volumeOf,
   isoDate,
   startOfWeek,
   computeStreakWeeks,
   findRecentPr,
 } from "@/lib/stats";
+import { getUserSetLogs } from "@/lib/server/userSetLogs";
 import { StartWorkoutButton } from "@/components/workouts/StartWorkoutButton";
 import { SIDE_LABELS } from "@/lib/sets";
 

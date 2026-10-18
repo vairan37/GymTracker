@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
-import { getUserSetLogs, volumeOf, effectiveWeight, startOfWeek, isoDate } from "@/lib/stats";
+import { volumeOf, effectiveWeight, startOfWeek, isoDate } from "@/lib/stats";
+import { getUserSetLogs } from "@/lib/server/userSetLogs";
 import { isMainStep, sidesOf, SIDE_LABELS } from "@/lib/sets";
 import { ProgressTabs } from "@/components/history/ProgressTabs";
 

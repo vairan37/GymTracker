@@ -1,0 +1,405 @@
+import { groupSets, isMainStep, sidesOf, type Side } from "@/lib/sets";
+import {
+  effectiveWeight,
+  isoDate,
+  startOfWeek,
+  summarizeSets,
+  volumeOf,
+  type LiftStats,
+  type RepRangeKey,
+  type SetsSummary,
+} from "./core";
+import type { StatRow } from "./dataset";
+import { MUSCLE_GROUPS, MUSCLE_ZONES, type MuscleSlug, type MuscleZone } from "./muscles";
+import { bucketIndexOf, inRange, weeksIn, type Bucket, type DateRange } from "./period";
+
+/**
+ * Pure aggregations over StatRow[] (see toStatRows). Callers filter rows by
+ * period first (filterRows) and pass the user's body weight, which stands in
+ * for the load of a bodyweight exercise logged without one (effectiveWeight).
+ *
+ * Counting rules, shared by every chart:
+ * - volume = Σ weight × reps over every drop step and every side — a
+ *   unilateral set adds left and right;
+ * - a set is one setNumber of one workout exercise: a drop set counts once,
+ *   a unilateral set counts once;
+ * - loads, records and 1RM read main steps only, and never compare one side
+ *   with a bilateral set;
+ * - a session is a workout with at least one logged set.
+ */
+
+export function filterRows<T extends { day: Date }>(rows: readonly T[], range: DateRange): T[] {
+  return rows.filter((r) => inRange(r.day, range));
+}
+
+export function firstDayOf(rows: readonly { day: Date }[]): Date | null {
+  return rows.reduce<Date | null>((min, r) => (min == null || r.day < min ? r.day : min), null);
+}
+
+export function totalVolume(rows: readonly StatRow[], bodyWeightKg: number | null): number {
+  return rows.reduce((sum, r) => sum + volumeOf(r, bodyWeightKg), 0);
+}
+
+export function countSets(rows: readonly StatRow[]): number {
+  return groupSets(rows).length;
+}
+
+// ---------------------------------------------------------------------------
+// Sessions
+// ---------------------------------------------------------------------------
+
+export type SessionSummary = {
+  workoutId: string;
+  name: string;
+  day: Date;
+  volume: number;
+  sets: number;
+  /** Muscle groups worked, most sets first. */
+  muscles: MuscleSlug[];
+};
+
+function groupBy<T>(rows: readonly T[], key: (row: T) => string): Map<string, T[]> {
+  const groups = new Map<string, T[]>();
+  for (const row of rows) {
+    const k = key(row);
+    const list = groups.get(k);
+    if (list) list.push(row);
+    else groups.set(k, [row]);
+  }
+  return groups;
+}
+
+/** One summary per session, newest first. */
+export function sessionSummaries(rows: readonly StatRow[], bodyWeightKg: number | null): SessionSummary[] {
+  return Array.from(groupBy(rows, (r) => r.workoutId).values(), (sessionRows) => {
+    const setsPerMuscle = new Map<MuscleSlug, number>();
+    for (const set of groupSets(sessionRows)) {
+      setsPerMuscle.set(set.main.muscle, (setsPerMuscle.get(set.main.muscle) ?? 0) + 1);
+    }
+    return {
+      workoutId: sessionRows[0].workoutId,
+      name: sessionRows[0].workoutName,
+      day: sessionRows[0].day,
+      volume: totalVolume(sessionRows, bodyWeightKg),
+      sets: groupSets(sessionRows).length,
+      muscles: Array.from(setsPerMuscle).sort((a, b) => b[1] - a[1]).map(([m]) => m),
+    };
+  }).sort((a, b) => b.day.getTime() - a.day.getTime());
+}
+
+export type BucketValue = { key: string; label: string; value: number };
+
+export function volumeByBucket(rows: readonly StatRow[], buckets: readonly Bucket[], bodyWeightKg: number | null): BucketValue[] {
+  const values = buckets.map((b) => ({ key: b.key, label: b.label, value: 0 }));
+  for (const r of rows) {
+    const i = bucketIndexOf(buckets, r.day);
+    if (i >= 0) values[i].value += volumeOf(r, bodyWeightKg);
+  }
+  return values;
+}
+
+export function sessionsByBucket(sessions: readonly { day: Date }[], buckets: readonly Bucket[]): BucketValue[] {
+  const values = buckets.map((b) => ({ key: b.key, label: b.label, value: 0 }));
+  for (const s of sessions) {
+    const i = bucketIndexOf(buckets, s.day);
+    if (i >= 0) values[i].value += 1;
+  }
+  return values;
+}
+
+export type GoalWeek = { key: string; label: string; sessions: number; goal: number; reached: boolean };
+
+/** Sessions per week against the weekly goal. `weeks` are week buckets (see timeBuckets). */
+export function weeklyGoalHistory(sessions: readonly { day: Date }[], weeklyGoal: number, weeks: readonly Bucket[]): GoalWeek[] {
+  return sessionsByBucket(sessions, weeks).map((w) => ({
+    key: w.key,
+    label: w.label,
+    sessions: w.value,
+    goal: weeklyGoal,
+    reached: w.value >= weeklyGoal,
+  }));
+}
+
+/** Sessions done this week (Monday to today) against the goal. */
+export function currentWeekProgress(sessions: readonly { day: Date }[], weeklyGoal: number, today: Date) {
+  const week = isoDate(startOfWeek(today));
+  const done = sessions.filter((s) => isoDate(startOfWeek(s.day)) === week && s.day <= today).length;
+  return { sessions: done, goal: weeklyGoal, ratio: weeklyGoal > 0 ? Math.min(1, done / weeklyGoal) : 0 };
+}
+
+/** Distinct sets per equipment, most used first. */
+export function equipmentSplit(rows: readonly StatRow[]): { equipment: string; sets: number }[] {
+  const counts = new Map<string, number>();
+  for (const set of groupSets(rows)) counts.set(set.main.equipment, (counts.get(set.main.equipment) ?? 0) + 1);
+  return Array.from(counts, ([equipment, sets]) => ({ equipment, sets })).sort((a, b) => b.sets - a.sets);
+}
+
+// ---------------------------------------------------------------------------
+// Muscles
+// ---------------------------------------------------------------------------
+
+/** Distinct sets per muscle group, every group present (0 when not worked), in MUSCLE_GROUPS order. */
+export function setsByMuscle(rows: readonly StatRow[]): { slug: MuscleSlug; label: string; sets: number }[] {
+  const counts = new Map<MuscleSlug, number>();
+  for (const set of groupSets(rows)) counts.set(set.main.muscle, (counts.get(set.main.muscle) ?? 0) + 1);
+  return MUSCLE_GROUPS.map((g) => ({ slug: g.slug, label: g.label, sets: counts.get(g.slug) ?? 0 }));
+}
+
+/** Same as setsByMuscle, folded into MUSCLE_ZONES. */
+export function setsByZone(rows: readonly StatRow[]): { key: MuscleZone; label: string; sets: number }[] {
+  const byMuscle = setsByMuscle(rows);
+  return MUSCLE_ZONES.map((z) => ({
+    key: z.key,
+    label: z.label,
+    sets: byMuscle.filter((m) => MUSCLE_GROUPS.find((g) => g.slug === m.slug)!.zone === z.key).reduce((s, m) => s + m.sets, 0),
+  }));
+}
+
+export type MuscleBucket = { key: string; label: string } & Record<MuscleSlug, number>;
+
+/** Volume per bucket and per muscle group (for a stacked area). */
+export function volumeByMuscleByBucket(rows: readonly StatRow[], buckets: readonly Bucket[], bodyWeightKg: number | null): MuscleBucket[] {
+  const zero = Object.fromEntries(MUSCLE_GROUPS.map((g) => [g.slug, 0])) as Record<MuscleSlug, number>;
+  const values: MuscleBucket[] = buckets.map((b) => ({ key: b.key, label: b.label, ...zero }));
+  for (const r of rows) {
+    const i = bucketIndexOf(buckets, r.day);
+    if (i >= 0) values[i][r.muscle] += volumeOf(r, bodyWeightKg);
+  }
+  return values;
+}
+
+/** Sessions per week that worked these rows' muscle, over the range. */
+export function sessionsPerWeek(rows: readonly StatRow[], range: DateRange, firstDay: Date | null): number {
+  return new Set(rows.map((r) => r.workoutId)).size / weeksIn(range, firstDay);
+}
+
+/** Each exercise's share of the rows (one muscle's rows, typically), most sets first. */
+export function exerciseContribution(
+  rows: readonly StatRow[],
+  bodyWeightKg: number | null
+): { exerciseId: string; name: string; sets: number; volume: number }[] {
+  return Array.from(groupBy(rows, (r) => r.exerciseId).values(), (exRows) => ({
+    exerciseId: exRows[0].exerciseId,
+    name: exRows[0].exerciseName,
+    sets: groupSets(exRows).length,
+    volume: totalVolume(exRows, bodyWeightKg),
+  })).sort((a, b) => b.sets - a.sets || b.volume - a.volume);
+}
+
+// ---------------------------------------------------------------------------
+// One exercise. These take the rows of a single exercise.
+// ---------------------------------------------------------------------------
+
+/**
+ * Which records the progression follows: bilateral sets when the exercise
+ * has any, otherwise the heavier side of unilateral sets. Never both, so a
+ * switch between modes can't fake a PR.
+ */
+export type ProgressionMode = "bilateral" | "unilateral";
+
+export function progressionModeOf(rows: readonly StatRow[]): ProgressionMode {
+  return rows.some((r) => isMainStep(r) && !r.unilateral) ? "bilateral" : "unilateral";
+}
+
+function modeStats(summary: SetsSummary, mode: ProgressionMode): LiftStats | null {
+  if (mode === "bilateral") return summary.bilateral;
+  const sides = [summary.left, summary.right].filter((s): s is LiftStats => s != null);
+  if (sides.length === 0) return null;
+  return sides.reduce((best, s) => (s.maxWeight > best.maxWeight ? s : best));
+}
+
+export type ExerciseSession = SetsSummary & {
+  workoutId: string;
+  name: string;
+  day: Date;
+  /** Heaviest main step in the progression mode; null if the session has none. */
+  load: number | null;
+  /** Most reps done at that load. */
+  loadReps: number | null;
+  /** Best Epley estimate in the progression mode. */
+  oneRepMax: number | null;
+  /** The load beats every earlier session's. The first session is a baseline, not a PR. */
+  isPr: boolean;
+};
+
+function weightResolver(rows: readonly StatRow[], bodyWeightKg: number | null) {
+  const equipment = rows[0]?.equipment ?? "";
+  return (weight: number | null) => effectiveWeight({ weight, equipment }, bodyWeightKg) ?? 0;
+}
+
+/** One entry per session of the exercise, oldest first. */
+export function exerciseSessions(rows: readonly StatRow[], bodyWeightKg: number | null): ExerciseSession[] {
+  const mode = progressionModeOf(rows);
+  const resolve = weightResolver(rows, bodyWeightKg);
+  let best: number | null = null;
+  return Array.from(groupBy(rows, (r) => r.workoutId).values(), (sessionRows) => {
+    const summary = summarizeSets(sessionRows, resolve);
+    const stats = modeStats(summary, mode);
+    const load = stats?.maxWeight ?? null;
+    let loadReps: number | null = null;
+    if (load != null) {
+      for (const r of sessionRows) {
+        if (!isMainStep(r) || r.unilateral !== (mode === "unilateral")) continue;
+        for (const side of sidesOf(r)) {
+          if (resolve(side.weight) === load && side.reps != null) loadReps = Math.max(loadReps ?? 0, side.reps);
+        }
+      }
+    }
+    return {
+      ...summary,
+      workoutId: sessionRows[0].workoutId,
+      name: sessionRows[0].workoutName,
+      day: sessionRows[0].day,
+      load,
+      loadReps,
+      oneRepMax: stats?.oneRepMax ?? null,
+      isPr: false,
+    };
+  })
+    .sort((a, b) => a.day.getTime() - b.day.getTime())
+    .map((s) => {
+      if (s.load == null) return s;
+      const isPr = best != null && s.load > best;
+      best = Math.max(best ?? -Infinity, s.load);
+      return { ...s, isPr };
+    });
+}
+
+export type ExerciseKeyStats = {
+  /** Heaviest load in the progression mode, and the first session it was reached. */
+  pr: { weight: number; day: Date; side: Side } | null;
+  oneRepMax: number | null;
+  sessions: number;
+};
+
+export function exerciseKeyStats(rows: readonly StatRow[], bodyWeightKg: number | null): ExerciseKeyStats {
+  const sessions = exerciseSessions(rows, bodyWeightKg);
+  const mode = progressionModeOf(rows);
+  let pr: ExerciseKeyStats["pr"] = null;
+  let oneRepMax: number | null = null;
+  for (const s of sessions) {
+    if (s.oneRepMax != null) oneRepMax = Math.max(oneRepMax ?? 0, s.oneRepMax);
+    if (s.load == null || (pr && s.load <= pr.weight)) continue;
+    const side: Side =
+      mode === "bilateral" ? "both" : s.left && s.left.maxWeight === s.load ? "left" : "right";
+    pr = { weight: s.load, day: s.day, side };
+  }
+  return { pr, oneRepMax, sessions: sessions.length };
+}
+
+/** Best weight per session in one rep range, per side; null where the session had no set in that range. */
+export function repRangeSeries(
+  sessions: readonly ExerciseSession[],
+  range: RepRangeKey
+): { day: Date; bilateral: number | null; left: number | null; right: number | null }[] {
+  const pick = (s: LiftStats | null) => s?.prByRange[range] ?? null;
+  return sessions.map((s) => ({ day: s.day, bilateral: pick(s.bilateral), left: pick(s.left), right: pick(s.right) }));
+}
+
+/** Max load per side, for the sessions that had unilateral sets. */
+export function sideComparison(sessions: readonly ExerciseSession[]): { day: Date; left: number | null; right: number | null }[] {
+  return sessions
+    .filter((s) => s.left || s.right)
+    .map((s) => ({ day: s.day, left: s.left?.maxWeight ?? null, right: s.right?.maxWeight ?? null }));
+}
+
+export function usesDropSets(rows: readonly StatRow[]): boolean {
+  return rows.some((r) => r.setType === "drop");
+}
+
+export function usesUnilateral(rows: readonly StatRow[]): boolean {
+  return rows.some((r) => r.unilateral);
+}
+
+export type DropSetSession = {
+  workoutId: string;
+  day: Date;
+  sets: {
+    setNumber: number;
+    steps: { dropIndex: number; weight: number; reps: number | null; weightRight: number | null; repsRight: number | null }[];
+  }[];
+};
+
+/** Every set of the latest session that has a drop set, steps in order. */
+export function latestDropSetSession(rows: readonly StatRow[], bodyWeightKg: number | null): DropSetSession | null {
+  const latest = [...rows].reverse().find((r) => r.setType === "drop");
+  if (!latest) return null;
+  const resolve = weightResolver(rows, bodyWeightKg);
+  const sessionRows = rows.filter((r) => r.workoutId === latest.workoutId);
+  return {
+    workoutId: latest.workoutId,
+    day: latest.day,
+    sets: groupSets(sessionRows).map((set) => ({
+      setNumber: set.setNumber,
+      steps: set.steps.map((s) => ({
+        dropIndex: s.dropIndex,
+        weight: resolve(s.weight),
+        reps: s.reps,
+        weightRight: s.unilateral ? resolve(s.weightRight) : null,
+        repsRight: s.unilateral ? s.repsRight : null,
+      })),
+    })),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Exercise list
+// ---------------------------------------------------------------------------
+
+export type ExerciseSummary = {
+  exerciseId: string;
+  name: string;
+  muscle: MuscleSlug;
+  equipment: string;
+  sessions: number;
+  lastDay: Date;
+  lastLoad: number | null;
+  /** Load per session, oldest first (sessions without a load skipped), for the sparkline. */
+  trend: number[];
+  /** Relative change from the first to the last load; null with fewer than two loads. */
+  progression: number | null;
+};
+
+export function exerciseSummaries(rows: readonly StatRow[], bodyWeightKg: number | null): ExerciseSummary[] {
+  return Array.from(groupBy(rows, (r) => r.exerciseId).values(), (exRows) => {
+    const sessions = exerciseSessions(exRows, bodyWeightKg);
+    const trend = sessions.flatMap((s) => (s.load == null ? [] : [s.load]));
+    const first = trend[0];
+    const last = trend[trend.length - 1];
+    return {
+      exerciseId: exRows[0].exerciseId,
+      name: exRows[0].exerciseName,
+      muscle: exRows[0].muscle,
+      equipment: exRows[0].equipment,
+      sessions: sessions.length,
+      lastDay: sessions[sessions.length - 1].day,
+      lastLoad: sessions[sessions.length - 1].load,
+      trend,
+      progression: trend.length >= 2 && first > 0 ? (last - first) / first : null,
+    };
+  });
+}
+
+export const EXERCISE_SORTS = [
+  { key: "recent", label: "Récent" },
+  { key: "frequent", label: "Plus pratiqué" },
+  { key: "progression", label: "Progression" },
+] as const;
+
+export type ExerciseSort = (typeof EXERCISE_SORTS)[number]["key"];
+
+export function sortExercises(list: readonly ExerciseSummary[], sort: ExerciseSort): ExerciseSummary[] {
+  const byRecent = (a: ExerciseSummary, b: ExerciseSummary) => b.lastDay.getTime() - a.lastDay.getTime();
+  const compare: Record<ExerciseSort, (a: ExerciseSummary, b: ExerciseSummary) => number> = {
+    recent: byRecent,
+    frequent: (a, b) => b.sessions - a.sessions || byRecent(a, b),
+    // Exercises without a progression yet go last.
+    progression: (a, b) => (b.progression ?? -Infinity) - (a.progression ?? -Infinity) || byRecent(a, b),
+  };
+  return [...list].sort(compare[sort]);
+}
+
+/** The exercise of the most recent set, or null. Rows are oldest first (see toStatRows). */
+export function lastWorkedExerciseId(rows: readonly StatRow[]): string | null {
+  return rows.length === 0 ? null : rows[rows.length - 1].exerciseId;
+}

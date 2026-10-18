@@ -1,7 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-
-vi.mock("@/lib/db", () => ({ prisma: {} }));
-const { summarizeSets, findRecentPr } = await import("./stats");
+import { describe, expect, it } from "vitest";
+import { summarizeSets, findRecentPr } from "./core";
 
 const r = (setNumber: number, dropIndex: number, weight: number, reps: number, setType = dropIndex > 0 ? "drop" : "normal") => ({
   workoutExerciseId: "we",
