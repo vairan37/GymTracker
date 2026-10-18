@@ -39,6 +39,18 @@ describe("mergeLocalSets", () => {
     ]);
   });
 
+  it("never counts a set twice when the snapshot and the device both hold it", () => {
+    // Same clientId on both sides: pending edit, then synced after the snapshot.
+    for (const syncedAt of [null, "2026-10-19T00:05:00.000Z"]) {
+      const merged = mergeLocalSets(ds, [{ ...set({ we: "w1:bench", n: 1, w: 62.5, r: 8 }), syncedAt }]);
+      const bench = merged.sets.filter((s) => s.clientId === "w1:bench-1-0");
+      expect(bench).toHaveLength(1);
+      expect(bench[0].weight).toBe(62.5);
+      expect(merged.sets).toHaveLength(ds.sets.length);
+      expect(toStatRows(merged).filter((r) => r.exerciseId === "bench")).toHaveLength(1);
+    }
+  });
+
   it("removes a tombstoned set", () => {
     const merged = mergeLocalSets(ds, [{ ...set({ we: "w2:curl", n: 1, w: 12, r: 10 }), syncedAt: "x", deleted: true }]);
     expect(merged.sets.map((s) => s.workoutExerciseId)).toEqual(["w1:bench"]);

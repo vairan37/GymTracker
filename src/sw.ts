@@ -9,7 +9,7 @@ import {
   type RuntimeCaching,
 } from "serwist";
 import type { PrecacheEntry, SerwistGlobalConfig } from "serwist";
-import { STATS_PAGES_CACHE, statsPageCacheKey } from "./lib/offline/cacheNames";
+import { EXERCISES_API_CACHE, MEDIA_CACHE, STATS_PAGES_CACHE, statsPageCacheKey } from "./lib/offline/cacheNames";
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
@@ -25,7 +25,7 @@ declare const self: ServiceWorkerGlobalScope;
 const mediaCaching: RuntimeCaching = {
   matcher: /\/media\/(images|videos)\/.+$/,
   handler: new CacheFirst({
-    cacheName: "gymtracker-media",
+    cacheName: MEDIA_CACHE,
     plugins: [
       new ExpirationPlugin({
         maxEntries: 400,
@@ -37,13 +37,15 @@ const mediaCaching: RuntimeCaching = {
 
 // The exercise library is read-heavy and rarely changes: serve from cache
 // instantly, refresh in the background.
+// The one /api cache: the exercise catalog (list and detail) is the same
+// for every account and holds no user data.
 const exerciseApiCaching: RuntimeCaching = {
-  matcher: /\/api\/exercises(\?.*)?$/,
-  handler: new StaleWhileRevalidate({ cacheName: "gymtracker-exercises-api" }),
+  matcher: ({ url, sameOrigin }) => sameOrigin && /^\/api\/exercises(\/[^/]+)?$/.test(url.pathname),
+  handler: new StaleWhileRevalidate({ cacheName: EXERCISES_API_CACHE }),
 };
 
 const exercisePageCaching: RuntimeCaching = {
-  matcher: /\/exercises(\/.*)?$/,
+  matcher: ({ url, sameOrigin }) => sameOrigin && /^\/exercises(\/.*)?$/.test(url.pathname),
   handler: new StaleWhileRevalidate({ cacheName: "gymtracker-exercises-pages" }),
 };
 
@@ -59,11 +61,11 @@ const workoutPageCaching: RuntimeCaching = {
   }),
 };
 
-// The stats snapshot is per user under one URL: it lives in IndexedDB only
-// (src/lib/offline/statsSnapshot.ts), never in Cache Storage — which the
-// default "apis" rule below would otherwise do.
-const statsDatasetCaching: RuntimeCaching = {
-  matcher: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/api/stats/"),
+// Every other /api route answers for the signed-in user under a URL shared
+// by all accounts: never cached (the default "apis" rule below would).
+// What must work offline lives in IndexedDB (sets, stats snapshot).
+const userApiNetworkOnly: RuntimeCaching = {
+  matcher: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/api/"),
   handler: new NetworkOnly(),
 };
 
@@ -94,8 +96,8 @@ const serwist = new Serwist({
     mediaCaching,
     exerciseApiCaching,
     exercisePageCaching,
+    userApiNetworkOnly,
     workoutPageCaching,
-    statsDatasetCaching,
     statsPageCaching,
     ...defaultCache,
   ],
