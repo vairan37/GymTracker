@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react";
 import { ArrowLeft, Trophy } from "lucide-react";
-import clsx from "clsx";
 import {
   REP_RANGES,
   exerciseKeyStats,
@@ -13,11 +12,13 @@ import {
   muscleGroupOf,
   muscleLabel,
   progressionModeOf,
+  progressionSeries,
   repRangeSeries,
   sideComparison,
   usesDropSets,
   usesUnilateral,
   type ExerciseSession,
+  type ProgressionMetric,
   type RepRangeKey,
 } from "@/lib/stats";
 import { SIDE_LABELS } from "@/lib/sets";
@@ -25,6 +26,7 @@ import { useStatsView } from "../StatsDataProvider";
 import { StatsLink } from "../StatsLink";
 import { StatCard } from "../StatCard";
 import { KeyFigure } from "../KeyFigure";
+import { ToggleGroup } from "../ToggleGroup";
 import { EmptyState } from "../EmptyState";
 import { StatsLineChart } from "../charts/StatsLineChart";
 import { StatsBarChart } from "../charts/StatsBarChart";
@@ -129,39 +131,52 @@ function recordDetail(record: { day: Date; side: "both" | "left" | "right" }): s
   return `${formatShortDate(record.day)}${side}`;
 }
 
+const PROGRESSION_METRICS = [
+  { key: "load", label: "Charge max" },
+  { key: "oneRepMax", label: "1RM estimé" },
+] as const satisfies readonly { key: ProgressionMetric; label: string }[];
+
 function LoadProgression({ sessions, unit, unilateral }: { sessions: ExerciseSession[]; unit: string; unilateral: boolean }) {
-  const loaded = sessions.filter((s) => s.load != null);
-  const prs = loaded.filter((s) => s.isPr).length;
-  const data = loaded.map((s) => ({
-    label: formatShortDate(s.day),
-    date: formatShortDate(s.day),
-    load: s.load,
-    reps: s.loadReps,
-    sets: s.sets,
-    isPr: s.isPr,
+  const [metric, setMetric] = useState<ProgressionMetric>("load");
+  const isLoad = metric === "load";
+  const points = progressionSeries(sessions, metric);
+  // The estimate is shown as the key figure is: to the nearest 0.5.
+  const shown = (v: number) => (isLoad ? v : Math.round(v * 2) / 2);
+  const prs = points.filter((p) => p.isPr).length;
+  const data = points.map((p) => ({
+    label: formatShortDate(p.day),
+    date: formatShortDate(p.day),
+    value: shown(p.value),
+    reps: p.reps,
+    sets: p.sets,
+    isPr: p.isPr,
   }));
-  const first = loaded[0]?.load ?? null;
-  const last = loaded[loaded.length - 1]?.load ?? null;
+  const name = isLoad ? "Charge max" : "1RM estimé";
+  const first = data[0]?.value ?? null;
+  const last = data[data.length - 1]?.value ?? null;
   return (
     <>
+      <ToggleGroup label="Mesure de la progression" options={PROGRESSION_METRICS} value={metric} onChange={setMetric} />
       <StatsLineChart
-        title={`Charge max par séance${unilateral ? ", meilleur côté" : ""} (${unit})`}
+        title={`${isLoad ? "Charge max" : "1RM estimé (Epley)"} par séance${unilateral ? ", meilleur côté" : ""} (${unit})`}
         summary={
-          loaded.length === 0
+          data.length === 0
             ? "Aucune charge sur la période."
-            : `Charge max de ${formatLoad(first, unit)} à ${formatLoad(last, unit)} sur ${loaded.length} séances, ${prs} record${prs > 1 ? "s" : ""} battu${prs > 1 ? "s" : ""}.`
+            : `${name} de ${formatLoad(first, unit)} à ${formatLoad(last, unit)} sur ${data.length} séances` +
+              (isLoad ? `, ${prs} record${prs > 1 ? "s" : ""} battu${prs > 1 ? "s" : ""}.` : ".")
         }
         data={data}
         xKey="label"
-        series={[{ key: "load", label: "Charge max" }]}
-        markKey="isPr"
+        series={[{ key: "value", label: name }]}
+        // PRs are records of load: marked on that curve only.
+        markKey={isLoad ? "isPr" : undefined}
         format={(v) => formatLoad(v, unit)}
         emptyMessage={PERIOD_EMPTY}
         tooltip={(d) => (
           <div className="grid gap-0.5">
             <p className="font-medium text-foreground">{String(d.date)}</p>
             <p>
-              Charge <span className="font-mono font-medium tabular-nums text-foreground">{formatLoad(d.load as number, unit)}</span>
+              {name} <span className="font-mono font-medium tabular-nums text-foreground">{formatLoad(d.value as number, unit)}</span>
               {d.isPr === true && (
                 <span className="ml-1 inline-flex items-center gap-0.5 font-semibold text-foreground">
                   <Trophy aria-hidden className="h-3 w-3" /> PR
@@ -169,18 +184,23 @@ function LoadProgression({ sessions, unit, unilateral }: { sessions: ExerciseSes
               )}
             </p>
             <p>
-              Reps <span className="font-mono tabular-nums text-foreground">{d.reps == null ? "–" : String(d.reps)}</span> · Séries{" "}
-              <span className="font-mono tabular-nums text-foreground">{String(d.sets)}</span>
+              {isLoad && (
+                <>
+                  Reps <span className="font-mono tabular-nums text-foreground">{d.reps == null ? "–" : String(d.reps)}</span> ·{" "}
+                </>
+              )}
+              Séries <span className="font-mono tabular-nums text-foreground">{String(d.sets)}</span>
             </p>
           </div>
         )}
       />
-      {prs > 0 && (
+      {isLoad && prs > 0 && (
         <p className="mt-2 flex items-center gap-1.5 text-xs text-muted">
           <span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: chartColor(1) }} />
           Point = nouveau record
         </p>
       )}
+      {!isLoad && <p className="mt-2 text-xs text-muted">Epley : charge × (1 + reps / 30), meilleure série de la séance.</p>}
     </>
   );
 }
@@ -209,22 +229,7 @@ function RepRangeRecords({ sessions, unit, unilateral }: { sessions: ExerciseSes
 
   return (
     <>
-      <div role="group" aria-label="Tranche de reps" className="mb-3 flex gap-1">
-        {REP_RANGES.map((r) => (
-          <button
-            key={r.key}
-            type="button"
-            aria-pressed={r.key === range}
-            onClick={() => setRange(r.key)}
-            className={clsx(
-              "flex-1 rounded-sm border py-1 text-xs font-semibold",
-              r.key === range ? "border-accent bg-accent-100 text-accent-700" : "border-border text-muted"
-            )}
-          >
-            {r.label}
-          </button>
-        ))}
-      </div>
+      <ToggleGroup label="Tranche de reps" options={REP_RANGES} value={range} onChange={setRange} />
       <StatsLineChart
         title={`Meilleure charge à ${label} (${unit})`}
         summary={

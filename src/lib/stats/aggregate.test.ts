@@ -11,6 +11,7 @@ import {
   lastWorkedExerciseId,
   latestDropSetSession,
   progressionModeOf,
+  progressionSeries,
   repRangeSeries,
   sessionSummaries,
   sessionsByBucket,
@@ -275,6 +276,38 @@ describe("one exercise", () => {
       [12, false],
       [14, true],
     ]);
+  });
+
+  it("builds the progression as max load (PRs marked) or Epley 1RM", () => {
+    const sessions = exerciseSessions(of("bench"), bw);
+    expect(progressionSeries(sessions, "load").map((p) => [p.value, p.isPr, p.reps])).toEqual([
+      [70, false, 5],
+      [72.5, true, 3],
+      [70, false, 6],
+    ]);
+    // 1RM: best main step per session — w1 max(60×8, 70×5); w2 the drop
+    // step (45×10 = 60) is ignored; w3 70×6. No PR marks on this metric.
+    const orm = progressionSeries(sessions, "oneRepMax");
+    expect(orm.map((p) => p.value)).toEqual([
+      expect.closeTo(Math.max(60 * (1 + 8 / 30), 70 * (1 + 5 / 30))),
+      expect.closeTo(Math.max(72.5 * 1.1, 60 * (1 + 8 / 30))),
+      expect.closeTo(70 * 1.2),
+    ]);
+    expect(orm.every((p) => !p.isPr && p.reps === null)).toBe(true);
+  });
+
+  it("follows the same bilateral / unilateral rule for the 1RM", () => {
+    // curl has bilateral sets: only the bilateral session gives a 1RM.
+    expect(progressionSeries(exerciseSessions(of("curl"), bw), "oneRepMax").map((p) => p.value)).toEqual([
+      expect.closeTo(30 * (1 + 8 / 30)),
+    ]);
+    // Unilateral only: the better side's 1RM, even when it isn't the heavier side.
+    const uni = toStatRows(
+      dataset({ a: { day: day(1), exercises: ["curl"] } }, [set({ we: "a:curl", n: 1, w: 12, r: 12, right: [12.5, 5] })])
+    );
+    const [point] = progressionSeries(exerciseSessions(uni, bw), "oneRepMax");
+    expect(point.value).toBeCloseTo(12 * (1 + 12 / 30)); // left 16.8 beats right 12.5 × 1.17 = 14.6
+    expect(progressionSeries(exerciseSessions(uni, bw), "load")[0].value).toBe(12.5); // the load still follows the heavier side
   });
 
   it("gives PR, Epley 1RM and session count", () => {

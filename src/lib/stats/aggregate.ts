@@ -307,6 +307,13 @@ function modeStats(summary: SetsSummary, mode: ProgressionMode): LiftStats | nul
   return sides.reduce((best, s) => (s.maxWeight > best.maxWeight ? s : best));
 }
 
+/** Best Epley estimate in the mode: bilateral sets, or the better side's. */
+function modeOneRepMax(summary: SetsSummary, mode: ProgressionMode): number | null {
+  const sides = mode === "bilateral" ? [summary.bilateral] : [summary.left, summary.right];
+  const values = sides.flatMap((s) => (s?.oneRepMax == null ? [] : [s.oneRepMax]));
+  return values.length === 0 ? null : Math.max(...values);
+}
+
 export type ExerciseSession = SetsSummary & {
   workoutId: string;
   name: string;
@@ -351,7 +358,7 @@ export function exerciseSessions(rows: readonly UserSetLogRow[], bodyWeightKg: n
       day: sessionRows[0].day,
       load,
       loadReps,
-      oneRepMax: stats?.oneRepMax ?? null,
+      oneRepMax: modeOneRepMax(summary, mode),
       isPr: false,
     };
   })
@@ -368,6 +375,32 @@ export function exerciseSessions(rows: readonly UserSetLogRow[], bodyWeightKg: n
 function sideOfLoad(s: ExerciseSession, mode: ProgressionMode): Side {
   if (mode === "bilateral") return "both";
   return s.left && s.left.maxWeight === s.load ? "left" : "right";
+}
+
+export type ProgressionMetric = "load" | "oneRepMax";
+
+export type ProgressionPoint = {
+  day: Date;
+  value: number;
+  /** A new all-time record load; only marked on the load metric. */
+  isPr: boolean;
+  /** Reps at the session's max load (load metric only). */
+  reps: number | null;
+  sets: number;
+};
+
+/**
+ * One point per session for the progression chart: the max load, or the
+ * Epley estimated 1RM (weight × (1 + reps / 30), best main step), with the
+ * same bilateral / unilateral rule (bilateral sets if the exercise has any,
+ * else the better side). Sessions without a value in that mode are skipped.
+ */
+export function progressionSeries(sessions: readonly ExerciseSession[], metric: ProgressionMetric): ProgressionPoint[] {
+  return sessions.flatMap((s) => {
+    const value = metric === "load" ? s.load : s.oneRepMax;
+    if (value == null) return [];
+    return [{ day: s.day, value, isPr: metric === "load" && s.isPr, reps: metric === "load" ? s.loadReps : null, sets: s.sets }];
+  });
 }
 
 export type ExerciseKeyStats = {
