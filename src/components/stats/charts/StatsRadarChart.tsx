@@ -4,7 +4,7 @@ import { PolarAngleAxis, PolarGrid, Radar, RadarChart } from "recharts";
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { formatNumber } from "../format";
 import { ChartFrame, hasNoData } from "./ChartFrame";
-import { seriesConfig, tooltipRow, type Series } from "./series";
+import { seriesConfig, tooltipRow, type Series, TOUCH_FOLLOWS_FINGER } from "./series";
 
 type Props = {
   title: string;
@@ -37,7 +37,7 @@ export function StatsRadarChart({
   return (
     <ChartFrame title={title} summary={summary} isEmpty={isEmpty} emptyMessage={emptyMessage} mini={mini}>
       <ChartContainer config={config} className="mx-auto aspect-square" style={{ height }}>
-        <RadarChart accessibilityLayer={!mini} data={data} outerRadius={mini ? "80%" : "70%"}>
+        <RadarChart accessibilityLayer={!mini} throttledEvents={TOUCH_FOLLOWS_FINGER} data={data} outerRadius={mini ? "80%" : "70%"}>
           <PolarGrid />
           <PolarAngleAxis dataKey={angleKey} tick={mini ? false : { fontSize: 11 }} />
           {!mini && <ChartTooltip cursor={false} content={<ChartTooltipContent formatter={tooltipRow(config, format)} />} />}
