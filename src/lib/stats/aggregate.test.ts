@@ -3,7 +3,6 @@ import {
   countSets,
   currentWeekProgress,
   equipmentGroupSplit,
-  equipmentSplit,
   exerciseContribution,
   exerciseKeyStats,
   exerciseSessions,
@@ -27,7 +26,6 @@ import {
   latestSession,
   setsByZoneComparison,
   volumeByBucket,
-  volumeByMuscleByBucket,
   volumeByStackByBucket,
   weeklyGoalHistory,
 } from "./aggregate";
@@ -159,13 +157,6 @@ describe("sessions", () => {
     expect(currentWeekProgress([{ day: new Date("2026-10-19T00:30:00+02:00") }], 3, today).sessions).toBe(1);
   });
 
-  it("splits sets by equipment", () => {
-    expect(equipmentSplit(rows)).toEqual([
-      { equipment: "barbell", sets: 5 },
-      { equipment: "dumbbell", sets: 3 },
-      { equipment: "body weight", sets: 1 },
-    ]);
-  });
 });
 
 describe("muscles", () => {
@@ -176,14 +167,6 @@ describe("muscles", () => {
     expect(byMuscle.find((m) => m.slug === "dos")?.sets).toBe(1);
     expect(byMuscle.find((m) => m.slug === "mollets")?.sets).toBe(0);
     expect(setsByZone(rows).find((z) => z.key === "bras")?.sets).toBe(3);
-  });
-
-  it("stacks volume per muscle and bucket", () => {
-    const weeks = timeBuckets(periodRange("7j", today), "week", null);
-    const stacked = volumeByMuscleByBucket(rows, weeks, bw);
-    expect(stacked[0].pectoraux).toBe(70 * 6);
-    expect(stacked[0].biceps).toBe(14 * 8 + 12 * 8);
-    expect(stacked[1].biceps).toBe(30 * 8);
   });
 
   it("measures frequency and each exercise's contribution", () => {

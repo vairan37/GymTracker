@@ -87,6 +87,17 @@ const statsPageCaching: RuntimeCaching = {
   }),
 };
 
+// The old "Progrès" pages (now /stats, see next.config.ts redirects) may
+// still sit in a device's page caches: send them to /stats even offline
+// rather than serve the stale page.
+const oldProgressRedirect: RuntimeCaching = {
+  matcher: ({ url, sameOrigin }) => sameOrigin && /^\/history(\/[^/]+)?\/?$/.test(url.pathname),
+  handler: async ({ url }) => {
+    const id = /^\/history\/([^/]+)/.exec(url.pathname)?.[1];
+    return Response.redirect(new URL(id ? `/stats/exercices/${id}` : "/stats", url.origin).href, 308);
+  },
+};
+
 const serwist = new Serwist({
   precacheEntries: self.__SW_MANIFEST,
   skipWaiting: true,
@@ -94,6 +105,7 @@ const serwist = new Serwist({
   navigationPreload: true,
   runtimeCaching: [
     mediaCaching,
+    oldProgressRedirect,
     exerciseApiCaching,
     exercisePageCaching,
     userApiNetworkOnly,

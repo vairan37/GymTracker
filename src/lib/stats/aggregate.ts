@@ -159,13 +159,6 @@ export function equipmentGroupSplit(rows: readonly StatRow[]): { key: EquipmentG
   return EQUIPMENT_GROUPS.map((g) => ({ key: g.key, label: g.label, sets: counts.get(g.key) ?? 0 }));
 }
 
-/** Distinct sets per equipment, most used first. */
-export function equipmentSplit(rows: readonly StatRow[]): { equipment: string; sets: number }[] {
-  const counts = new Map<string, number>();
-  for (const set of groupSets(rows)) counts.set(set.main.equipment, (counts.get(set.main.equipment) ?? 0) + 1);
-  return Array.from(counts, ([equipment, sets]) => ({ equipment, sets })).sort((a, b) => b.sets - a.sets);
-}
-
 // ---------------------------------------------------------------------------
 // Muscles
 // ---------------------------------------------------------------------------
@@ -185,19 +178,6 @@ export function setsByZone(rows: readonly StatRow[]): { key: MuscleZone; label: 
     label: z.label,
     sets: byMuscle.filter((m) => MUSCLE_GROUPS.find((g) => g.slug === m.slug)!.zone === z.key).reduce((s, m) => s + m.sets, 0),
   }));
-}
-
-export type MuscleBucket = { key: string; label: string } & Record<MuscleSlug, number>;
-
-/** Volume per bucket and per muscle group (for a stacked area). */
-export function volumeByMuscleByBucket(rows: readonly StatRow[], buckets: readonly Bucket[], bodyWeightKg: number | null): MuscleBucket[] {
-  const zero = Object.fromEntries(MUSCLE_GROUPS.map((g) => [g.slug, 0])) as Record<MuscleSlug, number>;
-  const values: MuscleBucket[] = buckets.map((b) => ({ key: b.key, label: b.label, ...zero }));
-  for (const r of rows) {
-    const i = bucketIndexOf(buckets, r.day);
-    if (i >= 0) values[i][r.muscle] += volumeOf(r, bodyWeightKg);
-  }
-  return values;
 }
 
 /** Sessions per week that worked these rows' muscle, over the range. */
