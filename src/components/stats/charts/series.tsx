@@ -15,6 +15,13 @@ export function chartColor(slot: number): string {
   return `var(--chart-${((slot - 1) % 5) + 1})`;
 }
 
+/**
+ * Recharts throttles touchmove to the next animation frame by default: the
+ * hover point then trails the finger by one step. Touch moves are handled
+ * right away; mouse, pointer, scroll and wheel stay throttled.
+ */
+export const TOUCH_FOLLOWS_FINGER = ["mousemove", "pointermove", "scroll", "wheel"] as const;
+
 /** Folded "Autres" and previous-period marks: neutral, so they never read as a series of their own. */
 export const NEUTRAL_SERIES_COLOR = "var(--muted)";
 

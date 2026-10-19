@@ -4,7 +4,7 @@ import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, XAxis, YAxis } from 
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { formatNumber } from "../format";
 import { ChartFrame, hasNoData } from "./ChartFrame";
-import { seriesConfig, tooltipRow, type Series } from "./series";
+import { seriesConfig, tooltipRow, type Series, TOUCH_FOLLOWS_FINGER } from "./series";
 
 type Props = {
   title: string;
@@ -63,6 +63,7 @@ export function StatsBarChart({
       <ChartContainer config={config} className="aspect-auto w-full" style={{ height: h }}>
         <BarChart
           accessibilityLayer={!mini}
+          throttledEvents={TOUCH_FOLLOWS_FINGER}
           data={data}
           layout={horizontal ? "vertical" : "horizontal"}
           barGap={2}
