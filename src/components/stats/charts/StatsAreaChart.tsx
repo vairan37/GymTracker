@@ -62,6 +62,8 @@ export function StatsAreaChart({
               fill={`var(--color-${s.key})`}
               fillOpacity={stacked ? 0.5 : 0.15}
               isAnimationActive={false}
+              // A hover point only where a tooltip gives the detail.
+              activeDot={mini ? false : undefined}
             />
           ))}
         </AreaChart>

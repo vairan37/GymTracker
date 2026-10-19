@@ -26,7 +26,8 @@ export function Sparkline({
       <ChartContainer config={config} className="aspect-auto h-full w-full" initialDimension={{ width, height }}>
         <LineChart accessibilityLayer={false} data={data} margin={{ top: 3, right: 3, bottom: 3, left: 3 }}>
           <YAxis hide domain={["dataMin", "dataMax"]} />
-          <Line dataKey="value" type="monotone" stroke="var(--color-value)" strokeWidth={2} dot={false} isAnimationActive={false} />
+          {/* Shape only: no tooltip, so no hover point either. */}
+          <Line dataKey="value" type="monotone" stroke="var(--color-value)" strokeWidth={2} dot={false} activeDot={false} isAnimationActive={false} />
         </LineChart>
       </ChartContainer>
     </div>

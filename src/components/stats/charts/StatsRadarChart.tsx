@@ -52,6 +52,8 @@ export function StatsRadarChart({
               fill={`var(--color-${s.key})`}
               fillOpacity={i === 0 ? 0.35 : 0}
               isAnimationActive={false}
+              // A hover point only where a tooltip gives the detail.
+              activeDot={mini ? false : undefined}
             />
           ))}
         </RadarChart>
