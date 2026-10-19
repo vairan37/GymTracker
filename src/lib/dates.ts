@@ -1,0 +1,73 @@
+import {
+  STATS_TIME_ZONE,
+  addDays,
+  civilDate,
+  civilKey,
+  dayKeyOf,
+  startOfDayInstant,
+  startOfWeekCivil,
+  type CivilDate,
+} from "@/lib/stats/calendar";
+
+/**
+ * Dates as the user lives them: on a Paris wall clock, wherever the code
+ * runs. The server is in UTC (Vercel) and the browser in the device's zone,
+ * so anything rendered on both — or computed on the server — goes through
+ * here, which also keeps server and browser renders identical (no
+ * hydration mismatch around midnight).
+ */
+export const APP_TIME_ZONE = STATS_TIME_ZONE;
+
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+/** `Intl.DateTimeFormat("fr-FR", options)` in Europe/Paris, cached. */
+export function parisDateFormat(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = JSON.stringify(options);
+  let f = formatters.get(key);
+  if (!f) {
+    f = new Intl.DateTimeFormat("fr-FR", { ...options, timeZone: APP_TIME_ZONE });
+    formatters.set(key, f);
+  }
+  return f;
+}
+
+export function formatParisDate(date: Date, options: Intl.DateTimeFormatOptions): string {
+  return parisDateFormat(options).format(date);
+}
+
+/** Today in Paris as "YYYY-MM-DD" — the value of a date input. */
+export function parisTodayIso(now: Date = new Date()): string {
+  return dayKeyOf(now);
+}
+
+/** The Paris calendar day as an instant to format (its midnight in Paris). */
+export function civilDayInstant(c: CivilDate): Date {
+  return startOfDayInstant(c);
+}
+
+export type WeekStripDay = { key: string; num: number; isToday: boolean; has: boolean };
+
+/** Monday to Sunday of the current Paris week, flagging today and the days with a session. */
+export function weekStrip(sessionDays: readonly Date[], now: Date): WeekStripDay[] {
+  const today = civilDate(now);
+  const todayKey = civilKey(today);
+  const monday = startOfWeekCivil(today);
+  const withSession = new Set(sessionDays.map((d) => dayKeyOf(d)));
+  return Array.from({ length: 7 }, (_, i) => {
+    const day = addDays(monday, i);
+    const key = civilKey(day);
+    return { key, num: day.d, isToday: key === todayKey, has: withSession.has(key) };
+  });
+}
+
+/**
+ * The activity grid's columns: `weeks` full Paris weeks (Monday first),
+ * the last one holding today.
+ */
+export function activityGridWeeks(now: Date, weeks: number): CivilDate[][] {
+  const lastMonday = startOfWeekCivil(civilDate(now));
+  const first = addDays(lastMonday, -(weeks - 1) * 7);
+  return Array.from({ length: weeks }, (_, w) => Array.from({ length: 7 }, (_, d) => addDays(first, w * 7 + d)));
+}
+
+export { addDays, civilDate, civilKey, dayKeyOf, type CivilDate };

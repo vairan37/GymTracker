@@ -1,12 +1,12 @@
 // Display formatting shared by the stats pages (French, hard-coded for now).
 // Dates are shown on a Paris wall clock, like the stats count them.
-import { STATS_TIME_ZONE } from "@/lib/stats/calendar";
+import { parisDateFormat } from "@/lib/dates";
 
 const number1 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 const integer = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
-const shortDate = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: STATS_TIME_ZONE });
-const longDate = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short", timeZone: STATS_TIME_ZONE });
-const dateTime = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: STATS_TIME_ZONE });
+const shortDate = parisDateFormat({ day: "numeric", month: "short" });
+const longDate = parisDateFormat({ weekday: "short", day: "numeric", month: "short" });
+const dateTime = parisDateFormat({ day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const relative = new Intl.RelativeTimeFormat("fr-FR", { numeric: "auto" });
 
 export function formatLoad(kg: number | null, unit = "kg"): string {

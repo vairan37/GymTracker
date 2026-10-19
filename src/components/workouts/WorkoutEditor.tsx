@@ -21,6 +21,7 @@ import { ExercisePicker } from "./ExercisePicker";
 import { SortableExerciseItem } from "./SortableExerciseItem";
 import type { ExerciseSummary } from "@/lib/types";
 import { pickSetPlan, type SetPlan } from "@/lib/sets";
+import { formatParisDate } from "@/lib/dates";
 
 export type WorkoutExerciseItem = SetPlan & {
   id: string;
@@ -205,11 +206,8 @@ export function WorkoutEditor({ workout }: { workout: WorkoutEditorData }) {
             <p className="text-sm text-muted">Template</p>
           ) : workout.date ? (
             <p className="text-sm text-muted">
-              {new Intl.DateTimeFormat("fr-FR", {
-                day: "numeric",
-                month: "long",
-                year: "numeric",
-              }).format(new Date(workout.date))}
+              {/* Paris on both the server and the browser render: no hydration mismatch. */}
+              {formatParisDate(new Date(workout.date), { day: "numeric", month: "long", year: "numeric" })}
             </p>
           ) : null}
         </div>

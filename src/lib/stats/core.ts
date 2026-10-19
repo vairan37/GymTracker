@@ -60,18 +60,6 @@ export function volumeOf(
   );
 }
 
-export function isoDate(d: Date): string {
-  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-}
-
-export function startOfWeek(d: Date): Date {
-  const dow = (d.getDay() + 6) % 7; // Monday = 0
-  const monday = new Date(d);
-  monday.setHours(0, 0, 0, 0);
-  monday.setDate(d.getDate() - dow);
-  return monday;
-}
-
 /**
  * Consecutive weeks (starting this week, going backward) where the session
  * count meets `weeklyGoal`. Breaks as soon as one week falls short — no

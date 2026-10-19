@@ -4,7 +4,8 @@ import { Settings } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
 import { nameFromEmail } from "@/lib/user";
-import { volumeOf, isoDate } from "@/lib/stats";
+import { volumeOf } from "@/lib/stats";
+import { activityGridWeeks, addDays, civilDate, civilDayInstant, civilKey, dayKeyOf, formatParisDate } from "@/lib/dates";
 import { getUserSetLogs } from "@/lib/server/userSetLogs";
 import { ActivityGrid } from "@/components/account/ActivityGrid";
 
@@ -12,7 +13,6 @@ export const dynamic = "force-dynamic";
 
 const WEEKDAY_SHORT = ["L", "M", "M", "J", "V", "S", "D"];
 const MONTH_SHORT = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
-const dateLongFormatter = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric" });
 
 export default async function AccountPage() {
   const userId = await requireUserId();
@@ -30,36 +30,27 @@ export default async function AccountPage() {
   ]);
 
   const { name, initials } = nameFromEmail(user.email);
-  const memberSince = new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" }).format(user.createdAt);
+  const memberSince = formatParisDate(user.createdAt, { month: "long", year: "numeric" });
 
-  // Contribution heatmap: 52 weeks of daily logged volume.
+  // Contribution heatmap: 52 Paris weeks (Monday first) of daily logged volume.
   const dayVolume = new Map<string, number>();
   const daySets = new Map<string, number>();
   for (const l of logs) {
-    const key = isoDate(l.day);
+    const key = dayKeyOf(l.day);
     dayVolume.set(key, (dayVolume.get(key) ?? 0) + volumeOf(l, user.bodyWeightKg));
     daySets.set(key, (daySets.get(key) ?? 0) + 1);
   }
   const today = new Date();
-  const dow = (today.getDay() + 6) % 7;
-  const monday = new Date(today);
-  monday.setDate(today.getDate() - dow);
-  const rangeWeeks = 51;
-  const gridStart = new Date(monday);
-  gridStart.setDate(monday.getDate() - rangeWeeks * 7);
-  const totalWeeks = rangeWeeks + 1;
-  const monthAgo = new Date(today);
-  monthAgo.setDate(monthAgo.getDate() - 30);
-  const monthAgoIso = isoDate(monthAgo);
+  const gridWeeks = activityGridWeeks(today, 52);
+  // Busiest day of the last 30 Paris days sets the color scale.
+  const monthAgoIso = civilKey(addDays(civilDate(today), -30));
   const monthMax = Math.max(1, ...[...dayVolume.entries()].filter(([d]) => d >= monthAgoIso).map(([, v]) => v));
 
   const contribDays: { key: string; title: string; bg: string }[] = [];
   let contribCount = 0;
-  for (let w = 0; w < totalWeeks; w++) {
-    for (let d = 0; d < 7; d++) {
-      const day = new Date(gridStart);
-      day.setDate(gridStart.getDate() + w * 7 + d);
-      const iso = isoDate(day);
+  for (const [w, week] of gridWeeks.entries()) {
+    for (const [d, day] of week.entries()) {
+      const iso = civilKey(day);
       const vol = dayVolume.get(iso) ?? 0;
       const sets = daySets.get(iso) ?? 0;
       if (sets > 0) contribCount++;
@@ -72,17 +63,16 @@ export default async function AccountPage() {
       contribDays.push({
         key: iso + "-" + w + "-" + d,
         title:
-          dateLongFormatter.format(day) +
+          formatParisDate(civilDayInstant(day), { day: "numeric", month: "long", year: "numeric" }) +
           (vol ? ` · ${Math.round(vol)} ${user.units} de volume` : sets ? ` · ${sets} série${sets > 1 ? "s" : ""}` : ""),
         bg,
       });
     }
   }
-  const weekLabels = Array.from({ length: totalWeeks }, (_, w) => {
-    const wd = new Date(gridStart);
-    wd.setDate(gridStart.getDate() + w * 7);
-    return { key: w, label: wd.getDate() <= 7 || w === 0 ? MONTH_SHORT[wd.getMonth()] : "" };
-  });
+  const weekLabels = gridWeeks.map(([monday], w) => ({
+    key: w,
+    label: monday.d <= 7 || w === 0 ? MONTH_SHORT[monday.m - 1] : "",
+  }));
 
   const workoutCounts = new Map<string, number>();
   for (const s of sessions) workoutCounts.set(s.name, (workoutCounts.get(s.name) ?? 0) + 1);
