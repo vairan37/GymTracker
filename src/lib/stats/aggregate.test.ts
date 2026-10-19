@@ -121,7 +121,8 @@ describe("sessions", () => {
     expect(equipmentGroupSplit(rows)).toEqual([
       { key: "barre", label: "Barre", sets: 5 },
       { key: "halteres", label: "Haltères", sets: 3 },
-      { key: "machine", label: "Machine / poulie", sets: 0 },
+      { key: "machine", label: "Machine", sets: 0 },
+      { key: "poulie", label: "Poulie", sets: 0 },
       { key: "poids-du-corps", label: "Poids du corps", sets: 1 },
       { key: "autres", label: "Autres", sets: 0 },
     ]);

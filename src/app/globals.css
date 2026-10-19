@@ -21,6 +21,12 @@
   --chart-3: #1baf7a;
   --chart-4: #eda100;
   --chart-5: #e87ba4;
+  /* Donut order of the chart colors, amber preset (see RING_ORDERS in src/lib/theme.ts). */
+  --ring-1: var(--chart-1);
+  --ring-2: var(--chart-2);
+  --ring-3: var(--chart-5);
+  --ring-4: var(--chart-4);
+  --ring-5: var(--chart-3);
 
   --radius-sm: 6px;
   --radius-md: 10px;
