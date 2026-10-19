@@ -40,3 +40,23 @@ export function tooltipRow(config: ChartConfig, format: (value: number) => strin
     );
   };
 }
+
+/**
+ * Round y-axis ticks around the data (65 → 67.5 kg gives 65, 66, 67, 68),
+ * so the axis never reads "66,3".
+ */
+export function niceTicks(values: readonly number[], count = 4): number[] {
+  if (values.length === 0) return [0, 1];
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = max - min || Math.abs(max) || 1;
+  const raw = span / count;
+  const magnitude = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * magnitude).find((s) => s >= raw) ?? 10 * magnitude;
+  let lo = Math.floor(min / step) * step;
+  let hi = Math.ceil(max / step) * step;
+  if (lo === hi) [lo, hi] = [Math.max(0, lo - step), hi + step];
+  const ticks: number[] = [];
+  for (let t = Math.max(0, lo); t <= hi + step / 1000; t += step) ticks.push(Math.round(t * 1000) / 1000);
+  return ticks;
+}

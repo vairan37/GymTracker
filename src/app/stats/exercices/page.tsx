@@ -1,5 +1,5 @@
-import { ComingSoon } from "@/components/stats/ComingSoon";
+import { ExercisesList } from "@/components/stats/exercises/ExercisesList";
 
-export default function Page() {
-  return <ComingSoon step={3} />;
+export default function StatsExercisesPage() {
+  return <ExercisesList />;
 }

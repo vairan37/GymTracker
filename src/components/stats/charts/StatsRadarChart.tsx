@@ -51,7 +51,7 @@ export function StatsRadarChart({
               strokeDasharray={i > 0 ? "4 3" : undefined}
               fill={`var(--color-${s.key})`}
               fillOpacity={i === 0 ? 0.35 : 0}
-              isAnimationActive={!mini}
+              isAnimationActive={false}
             />
           ))}
         </RadarChart>

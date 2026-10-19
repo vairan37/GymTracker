@@ -13,7 +13,7 @@ import { useStatsView } from "./StatsDataProvider";
 import { StatCard } from "./StatCard";
 import { SyncStatus } from "./SyncStatus";
 import { StatsAreaChart } from "./charts/StatsAreaChart";
-import { formatVolume } from "./format";
+import { formatVolume, volumeAxis } from "./format";
 
 /**
  * Temporary overview to try the data layer, the period and the chart
@@ -44,7 +44,8 @@ export function StatsOverviewPreview() {
       </div>
       <StatCard title="Volume">
         <StatsAreaChart
-          title="Volume par période"
+          title={`Volume par période (${volumeAxis(Math.max(0, ...weekly.map((w) => w.value)), dataset.user.units).unit})`}
+          axisFormat={volumeAxis(Math.max(0, ...weekly.map((w) => w.value)), dataset.user.units).format}
           summary={`Volume total de ${formatVolume(volume, dataset.user.units)} sur ${weekly.length} intervalles.`}
           data={weekly}
           xKey="label"

@@ -35,7 +35,7 @@ export function StatsRadialChart({
       <ChartContainer config={config} className="mx-auto aspect-square" style={{ height: size }}>
         <RadialBarChart data={data} startAngle={90} endAngle={-270} innerRadius="78%" outerRadius="100%" barSize={mini ? 8 : 12}>
           <PolarAngleAxis type="number" domain={[0, Math.max(1, target)]} tick={false} axisLine={false} />
-          <RadialBar dataKey="value" background cornerRadius={8} isAnimationActive={!mini}>
+          <RadialBar dataKey="value" background cornerRadius={8} isAnimationActive={false}>
             <Label
               content={({ viewBox }) => {
                 if (!viewBox || !("cx" in viewBox) || viewBox.cx == null || viewBox.cy == null) return null;

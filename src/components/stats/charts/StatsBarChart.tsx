@@ -20,7 +20,10 @@ type Props = {
   barColor?: (datum: Record<string, unknown>) => string;
   mini?: boolean;
   height?: number;
+  /** Tooltip values, with their unit. */
   format?: (value: number) => string;
+  /** Axis ticks, without unit (the title carries it). */
+  axisFormat?: (value: number) => string;
   emptyMessage?: string;
   isEmpty?: boolean;
 };
@@ -37,6 +40,7 @@ export function StatsBarChart({
   mini = false,
   height,
   format = formatNumber,
+  axisFormat = formatNumber,
   emptyMessage,
   isEmpty = hasNoData(data, series.map((s) => s.key)),
 }: Props) {
@@ -74,7 +78,7 @@ export function StatsBarChart({
           ) : (
             <>
               <XAxis dataKey={xKey} hide={mini} tickLine={false} axisLine={false} tickMargin={8} minTickGap={8} />
-              <YAxis hide={mini} tickLine={false} axisLine={false} width={44} tickFormatter={(v: number) => format(v)} />
+              <YAxis hide={mini} tickLine={false} axisLine={false} width={36} tickFormatter={(v: number) => axisFormat(v)} />
             </>
           )}
           {!mini && (
@@ -89,7 +93,7 @@ export function StatsBarChart({
               fill={`var(--color-${s.key})`}
               radius={radius(!stacked || i === series.length - 1)}
               maxBarSize={horizontal ? 20 : 32}
-              isAnimationActive={!mini}
+              isAnimationActive={false}
             >
               {barColor && series.length === 1 && data.map((d, j) => <Cell key={j} fill={barColor(d)} />)}
             </Bar>

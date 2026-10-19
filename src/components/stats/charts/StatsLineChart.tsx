@@ -4,7 +4,7 @@ import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { formatNumber } from "../format";
 import { ChartFrame, hasNoData } from "./ChartFrame";
-import { seriesConfig, tooltipRow, type Series } from "./series";
+import { niceTicks, seriesConfig, tooltipRow, type Series } from "./series";
 
 type Props = {
   title: string;
@@ -18,7 +18,10 @@ type Props = {
   tooltip?: (datum: Record<string, unknown>) => React.ReactNode;
   mini?: boolean;
   height?: number;
+  /** Tooltip values, with their unit. */
   format?: (value: number) => string;
+  /** Axis ticks, without unit (the title carries it). */
+  axisFormat?: (value: number) => string;
   emptyMessage?: string;
   isEmpty?: boolean;
 };
@@ -36,10 +39,12 @@ export function StatsLineChart({
   mini = false,
   height = mini ? 72 : 200,
   format = formatNumber,
+  axisFormat = formatNumber,
   emptyMessage,
   isEmpty = hasNoData(data, series.map((s) => s.key)),
 }: Props) {
   const config = seriesConfig(series);
+  const ticks = niceTicks(data.flatMap((d) => series.map((s) => d[s.key]).filter((v): v is number => typeof v === "number")));
   return (
     <ChartFrame title={title} summary={summary} isEmpty={isEmpty} emptyMessage={emptyMessage} mini={mini}>
       <ChartContainer config={config} className="aspect-auto w-full" style={{ height }}>
@@ -50,9 +55,10 @@ export function StatsLineChart({
             hide={mini}
             tickLine={false}
             axisLine={false}
-            width={44}
-            domain={["auto", "auto"]}
-            tickFormatter={(v: number) => format(v)}
+            width={36}
+            domain={[ticks[0], ticks[ticks.length - 1]]}
+            ticks={ticks}
+            tickFormatter={(v: number) => axisFormat(v)}
           />
           {!mini && (
             <ChartTooltip
@@ -80,7 +86,7 @@ export function StatsLineChart({
               stroke={`var(--color-${s.key})`}
               strokeWidth={2}
               connectNulls
-              isAnimationActive={!mini}
+              isAnimationActive={false}
               activeDot={mini ? false : { r: 5, strokeWidth: 2, stroke: "var(--background)" }}
               dot={
                 markKey && !mini

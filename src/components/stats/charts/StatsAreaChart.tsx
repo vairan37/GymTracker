@@ -17,7 +17,10 @@ type Props = {
   /** Dashboard size: shape only, no axes, grid or tooltip. */
   mini?: boolean;
   height?: number;
+  /** Tooltip values, with their unit. */
   format?: (value: number) => string;
+  /** Axis ticks, without unit (the title carries it). */
+  axisFormat?: (value: number) => string;
   emptyMessage?: string;
   isEmpty?: boolean;
 };
@@ -32,6 +35,7 @@ export function StatsAreaChart({
   mini = false,
   height = mini ? 72 : 200,
   format = formatNumber,
+  axisFormat = formatNumber,
   emptyMessage,
   isEmpty = hasNoData(data, series.map((s) => s.key)),
 }: Props) {
@@ -42,7 +46,7 @@ export function StatsAreaChart({
         <AreaChart data={data} margin={mini ? { top: 4, right: 0, bottom: 0, left: 0 } : { top: 8, right: 8, bottom: 0, left: 0 }}>
           {!mini && <CartesianGrid vertical={false} />}
           <XAxis dataKey={xKey} hide={mini} tickLine={false} axisLine={false} tickMargin={8} minTickGap={16} />
-          <YAxis hide={mini} tickLine={false} axisLine={false} width={44} tickFormatter={(v: number) => format(v)} />
+          <YAxis hide={mini} tickLine={false} axisLine={false} width={36} tickFormatter={(v: number) => axisFormat(v)} />
           {!mini && (
             <ChartTooltip cursor content={<ChartTooltipContent formatter={tooltipRow(config, format)} />} />
           )}
@@ -57,7 +61,7 @@ export function StatsAreaChart({
               strokeWidth={2}
               fill={`var(--color-${s.key})`}
               fillOpacity={stacked ? 0.5 : 0.15}
-              isAnimationActive={!mini}
+              isAnimationActive={false}
             />
           ))}
         </AreaChart>

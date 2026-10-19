@@ -38,3 +38,16 @@ export function formatRelative(d: Date, now: Date): string {
   if (Math.abs(hours) < 24) return relative.format(hours, "hour");
   return relative.format(Math.round(hours / 24), "day");
 }
+
+const percent = new Intl.NumberFormat("fr-FR", { style: "percent", maximumFractionDigits: 0, signDisplay: "exceptZero" });
+
+/** 0.125 → "+13 %". */
+export function formatPercent(ratio: number): string {
+  return percent.format(ratio);
+}
+
+/** Axis scale for tonnage: tonnes once the largest value reaches one. */
+export function volumeAxis(max: number, unit = "kg"): { unit: string; format: (kg: number) => string } {
+  if (unit === "kg" && max >= 1000) return { unit: "t", format: (kg) => number1.format(kg / 1000) };
+  return { unit, format: (kg) => integer.format(kg) };
+}
