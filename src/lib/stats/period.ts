@@ -58,6 +58,9 @@ export function inRange(day: Date, range: DateRange): boolean {
 
 export type BucketUnit = "day" | "week" | "month";
 
+/** "par jour" / "par semaine" / "par mois", for chart titles. */
+export const BUCKET_UNIT_LABELS: Record<BucketUnit, string> = { day: "par jour", week: "par semaine", month: "par mois" };
+
 export type Bucket = { key: string; start: Date; end: Date; label: string };
 
 const dayLabel = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" });

@@ -7,7 +7,12 @@ import { downloadStatsSnapshot, dropOtherStatsSnapshots, snapshotDownload } from
 import { resolveStatsStatus, type FetchState, type StatsStatus } from "@/lib/offline/statsState";
 import { useOnlineStatus } from "@/lib/offline/useOnlineStatus";
 import {
+  bucketUnitFor,
   filterRows,
+  firstDayOf,
+  timeBuckets,
+  type Bucket,
+  type BucketUnit,
   mergeLocalSets,
   periodRange,
   previousRange,
@@ -129,6 +134,11 @@ export type StatsView = {
   range: DateRange;
   /** The same-length range before; null for "tout". */
   previous: DateRange | null;
+  /** Chart buckets covering the period (an open "tout" starts at the first session). */
+  buckets: Bucket[];
+  bucketUnit: BucketUnit;
+  /** First session day, all time. */
+  firstDay: Date | null;
   today: Date;
 };
 
@@ -139,6 +149,8 @@ export function useStatsView(): StatsView {
   return useMemo(() => {
     if (!dataset) throw new Error("useStatsView needs a ready snapshot (render it under <StatsGate>)");
     const range = periodRange(period, today);
+    const firstDay = firstDayOf(allRows);
+    const bucketUnit = bucketUnitFor(range, firstDay);
     return {
       dataset,
       allRows,
@@ -146,6 +158,9 @@ export function useStatsView(): StatsView {
       period,
       range,
       previous: previousRange(period, today),
+      buckets: timeBuckets(range, bucketUnit, firstDay),
+      bucketUnit,
+      firstDay,
       today,
     };
   }, [dataset, allRows, period, today]);

@@ -15,6 +15,7 @@ export function ChartFrame({
   isEmpty,
   emptyMessage,
   mini = false,
+  interactive = false,
   className,
   children,
 }: {
@@ -24,6 +25,8 @@ export function ChartFrame({
   emptyMessage?: string;
   /** Dashboard size: no visible title (the card has one), compact empty state. */
   mini?: boolean;
+  /** Children hold links or controls: keep them reachable, give the summary as text. */
+  interactive?: boolean;
   className?: string;
   children: React.ReactNode;
 }) {
@@ -35,6 +38,11 @@ export function ChartFrame({
       </figcaption>
       {isEmpty ? (
         <EmptyState compact={mini} message={emptyMessage} />
+      ) : interactive ? (
+        <div>
+          <p className="sr-only">{summary}</p>
+          {children}
+        </div>
       ) : (
         <div role="img" aria-label={summary}>
           {children}

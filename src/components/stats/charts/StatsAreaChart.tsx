@@ -50,7 +50,7 @@ export function StatsAreaChart({
           {!mini && (
             <ChartTooltip cursor content={<ChartTooltipContent formatter={tooltipRow(config, format)} />} />
           )}
-          {!mini && series.length > 1 && <ChartLegend content={<ChartLegendContent />} />}
+          {!mini && series.length > 1 && <ChartLegend itemSorter={null} content={<ChartLegendContent className="flex-wrap gap-x-3 gap-y-1" />} />}
           {series.map((s) => (
             <Area
               key={s.key}

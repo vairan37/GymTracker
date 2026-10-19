@@ -6,6 +6,7 @@ export const EXERCISES: Record<string, StatsExercise> = {
   bench: { id: "bench", name: "Développé couché", target: "pectorals", bodyPart: "chest", equipment: "barbell", image: "" },
   curl: { id: "curl", name: "Curl haltère", target: "biceps", bodyPart: "upper arms", equipment: "dumbbell", image: "" },
   pullup: { id: "pullup", name: "Traction", target: "lats", bodyPart: "back", equipment: "body weight", image: "" },
+  row: { id: "row", name: "Rowing barre", target: "upper back", bodyPart: "back", equipment: "barbell", image: "" },
 };
 
 type SetSpec = {

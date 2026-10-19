@@ -24,6 +24,8 @@ type Props = {
   format?: (value: number) => string;
   /** Axis ticks, without unit (the title carries it). */
   axisFormat?: (value: number) => string;
+  /** Counts: whole-number ticks only. */
+  integer?: boolean;
   emptyMessage?: string;
   isEmpty?: boolean;
 };
@@ -41,6 +43,7 @@ export function StatsBarChart({
   height,
   format = formatNumber,
   axisFormat = formatNumber,
+  integer = false,
   emptyMessage,
   isEmpty = hasNoData(data, series.map((s) => s.key)),
 }: Props) {
@@ -78,13 +81,13 @@ export function StatsBarChart({
           ) : (
             <>
               <XAxis dataKey={xKey} hide={mini} tickLine={false} axisLine={false} tickMargin={8} minTickGap={8} />
-              <YAxis hide={mini} tickLine={false} axisLine={false} width={36} tickFormatter={(v: number) => axisFormat(v)} />
+              <YAxis hide={mini} tickLine={false} axisLine={false} width={36} allowDecimals={!integer} domain={integer ? [0, (max: number) => Math.max(1, max)] : undefined} tickFormatter={(v: number) => axisFormat(v)} />
             </>
           )}
           {!mini && (
             <ChartTooltip cursor content={<ChartTooltipContent formatter={tooltipRow(config, format)} />} />
           )}
-          {!mini && series.length > 1 && <ChartLegend content={<ChartLegendContent />} />}
+          {!mini && series.length > 1 && <ChartLegend itemSorter={null} content={<ChartLegendContent className="flex-wrap gap-x-3 gap-y-1" />} />}
           {series.map((s, i) => (
             <Bar
               key={s.key}

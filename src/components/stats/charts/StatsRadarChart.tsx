@@ -41,7 +41,7 @@ export function StatsRadarChart({
           <PolarGrid />
           <PolarAngleAxis dataKey={angleKey} tick={mini ? false : { fontSize: 11 }} />
           {!mini && <ChartTooltip cursor={false} content={<ChartTooltipContent formatter={tooltipRow(config, format)} />} />}
-          {!mini && series.length > 1 && <ChartLegend content={<ChartLegendContent />} />}
+          {!mini && series.length > 1 && <ChartLegend itemSorter={null} content={<ChartLegendContent className="flex-wrap gap-x-3 gap-y-1" />} />}
           {series.map((s, i) => (
             <Radar
               key={s.key}

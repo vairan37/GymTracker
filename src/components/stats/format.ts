@@ -51,3 +51,25 @@ export function volumeAxis(max: number, unit = "kg"): { unit: string; format: (k
   if (unit === "kg" && max >= 1000) return { unit: "t", format: (kg) => number1.format(kg / 1000) };
   return { unit, format: (kg) => integer.format(kg) };
 }
+
+type StepLoad = { reps: number | null; weight: number | null; unilateral: boolean; repsRight: number | null; weightRight: number | null };
+
+/**
+ * A session's sets of one exercise as "séries × reps @ charge":
+ * "3 × 8 @ 60 kg, 6 @ 65 kg". A drop set reads "8 @ 60 kg → 10 @ 45 kg",
+ * a unilateral one "G 10 @ 12 kg / D 9 @ 10 kg"; no weight on a bodyweight
+ * exercise reads "PDC" (poids du corps).
+ */
+export function describeSets(sets: readonly { steps: readonly StepLoad[] }[], unit = "kg", bodyweight = false): string {
+  const one = (reps: number | null, weight: number | null) =>
+    `${reps ?? "–"} @ ${weight == null ? (bodyweight ? "PDC" : "–") : formatLoad(weight, unit)}`;
+  const step = (s: StepLoad) => (s.unilateral ? `G ${one(s.reps, s.weight)} / D ${one(s.repsRight, s.weightRight)}` : one(s.reps, s.weight));
+  const texts = sets.map((set) => set.steps.map(step).join(" → "));
+  const runs: { text: string; count: number }[] = [];
+  for (const text of texts) {
+    const last = runs[runs.length - 1];
+    if (last?.text === text) last.count++;
+    else runs.push({ text, count: 1 });
+  }
+  return runs.map((r) => (r.count > 1 ? `${r.count} × ${r.text}` : r.text)).join(", ");
+}

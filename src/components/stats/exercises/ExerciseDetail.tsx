@@ -24,6 +24,7 @@ import { SIDE_LABELS } from "@/lib/sets";
 import { useStatsView } from "../StatsDataProvider";
 import { StatsLink } from "../StatsLink";
 import { StatCard } from "../StatCard";
+import { KeyFigure } from "../KeyFigure";
 import { EmptyState } from "../EmptyState";
 import { StatsLineChart } from "../charts/StatsLineChart";
 import { StatsBarChart } from "../charts/StatsBarChart";
@@ -126,16 +127,6 @@ export function ExerciseDetail({ exerciseId }: { exerciseId: string }) {
 function recordDetail(record: { day: Date; side: "both" | "left" | "right" }): string {
   const side = record.side === "both" ? "" : ` · côté ${SIDE_LABELS[record.side]}`;
   return `${formatShortDate(record.day)}${side}`;
-}
-
-function KeyFigure({ label, value, detail }: { label: string; value: string; detail?: string }) {
-  return (
-    <div className="rounded-lg border border-border p-3">
-      <p className="text-[11px] text-muted">{label}</p>
-      <p className="mt-1 font-heading text-lg font-extrabold leading-tight">{value}</p>
-      {detail && <p className="mt-0.5 text-[10px] text-muted">{detail}</p>}
-    </div>
-  );
 }
 
 function LoadProgression({ sessions, unit, unilateral }: { sessions: ExerciseSession[]; unit: string; unilateral: boolean }) {

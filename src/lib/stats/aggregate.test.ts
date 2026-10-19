@@ -22,12 +22,15 @@ import {
   totalVolume,
   usesDropSets,
   usesUnilateral,
+  latestSession,
+  setsByZoneComparison,
   volumeByBucket,
   volumeByMuscleByBucket,
+  volumeByStackByBucket,
   weeklyGoalHistory,
 } from "./aggregate";
 import { toStatRows } from "./dataset";
-import { periodRange, timeBuckets } from "./period";
+import { periodRange, previousRange, timeBuckets } from "./period";
 import { dataset, set } from "@/test/statsFixtures";
 
 // Local-time days, so week boundaries don't depend on the machine's zone.
@@ -142,8 +145,79 @@ describe("muscles", () => {
     // 3 sessions over a 30-day window.
     expect(sessionsPerWeek(chest, periodRange("30j", today), null)).toBeCloseTo(3 / (30 / 7), 1);
     expect(exerciseContribution(rows.filter((r) => r.muscle === "biceps"), bw)).toEqual([
-      { exerciseId: "curl", name: "Curl haltère", sets: 3, volume: 12 * 10 + 10 * 10 + 14 * 8 + 12 * 8 + 30 * 8 },
+      { exerciseId: "curl", name: "Curl haltère", sets: 3, share: 1, volume: 12 * 10 + 10 * 10 + 14 * 8 + 12 * 8 + 30 * 8 },
     ]);
+  });
+});
+
+describe("muscle pages", () => {
+  it("compares sets per radar zone with the previous period, cardio left out", () => {
+    // 7j = 13 → 19 Oct (w4: curl ×1); the 7 days before = 6 → 12 Oct (w2, w3).
+    const cmp = setsByZoneComparison(rows, periodRange("7j", today), previousRange("7j", today));
+    expect(cmp.map((z) => z.key)).toEqual(["pecs", "dos", "epaules", "bras", "abdos", "jambes"]);
+    expect(cmp.find((z) => z.key === "bras")).toEqual({ key: "bras", label: "Bras", current: 1, previous: 1 });
+    expect(cmp.find((z) => z.key === "pecs")).toMatchObject({ current: 0, previous: 3 });
+    expect(cmp.find((z) => z.key === "dos")).toMatchObject({ current: 0, previous: 1 });
+  });
+
+  it("has no previous values for tout", () => {
+    const cmp = setsByZoneComparison(rows, periodRange("tout", today), previousRange("tout", today));
+    expect(cmp.every((z) => z.previous === null)).toBe(true);
+    expect(cmp.find((z) => z.key === "pecs")?.current).toBe(5);
+  });
+
+  it("gives each exercise's share of a muscle's sets", () => {
+    const back = toStatRows(
+      dataset(
+        { w1: { day: day(5), exercises: ["pullup", "row"] } },
+        [
+          set({ we: "w1:pullup", n: 1, w: null, r: 8 }),
+          set({ we: "w1:row", n: 1, w: 60, r: 10 }),
+          set({ we: "w1:row", n: 2, w: 60, r: 10 }),
+          // A drop set still counts once.
+          set({ we: "w1:row", n: 3, w: 60, r: 10, type: "drop" }),
+          set({ we: "w1:row", n: 3, w: 45, r: 10, drop: 1 }),
+        ]
+      )
+    ).filter((r) => r.muscle === "dos");
+    const shares = exerciseContribution(back, bw);
+    expect(shares.map((s) => [s.exerciseId, s.sets, s.share])).toEqual([
+      ["row", 3, 0.75],
+      ["pullup", 1, 0.25],
+    ]);
+    expect(shares.reduce((sum, s) => sum + s.share, 0)).toBe(1);
+    expect(exerciseContribution([], bw)).toEqual([]);
+  });
+
+  it("counts sessions per week for a muscle", () => {
+    const chest = rows.filter((r) => r.muscle === "pectoraux");
+    // 3 sessions (w1, w2, w3) — two sets in one session count once.
+    expect(sessionsPerWeek(chest, periodRange("30j", today), null)).toBeCloseTo((3 * 7) / 30, 5);
+    // "tout" spans from the first session to today: 5 → 19 Oct.
+    const tout = periodRange("tout", today);
+    expect(sessionsPerWeek(chest, tout, new Date(day(5)))).toBeCloseTo(3 / ((tout.end.getTime() - new Date(day(5)).getTime()) / (7 * 86_400_000)), 5);
+    expect(sessionsPerWeek([], periodRange("7j", today), null)).toBe(0);
+  });
+
+  it("stacks volume in five fixed zones plus Autres", () => {
+    const weeks = timeBuckets(periodRange("30j", today), "week", null);
+    const stacked = volumeByStackByBucket(rows, weeks, bw);
+    expect(Object.keys(stacked[0]).slice(2)).toEqual(["pecs", "dos", "epaules", "bras", "jambes", "autres"]);
+    const week5 = stacked.find((w) => w.key === "2026-10-05")!;
+    expect(week5.pecs).toBe(60 * 8 + 70 * 5 + 72.5 * 3 + 60 * 8 + 45 * 10);
+    expect(week5.dos).toBe(80 * 8);
+    expect(week5.bras).toBe(12 * 10 + 10 * 10);
+    expect(week5.autres).toBe(0);
+  });
+
+  it("lays out the latest session of a muscle, per exercise", () => {
+    const chest = rows.filter((r) => r.muscle === "pectoraux");
+    const last = latestSession(chest)!;
+    expect(last).toMatchObject({ workoutId: "w3", day: new Date(day(12)) });
+    expect(last.exercises.map((e) => [e.exerciseId, e.sets.length])).toEqual([["bench", 1]]);
+    const w2 = latestSession(chest.filter((r) => r.workoutId !== "w3"))!;
+    expect(w2.exercises[0].sets.map((s) => s.steps.length)).toEqual([1, 2]);
+    expect(latestSession([])).toBeNull();
   });
 });
 

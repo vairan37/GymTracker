@@ -1,4 +1,4 @@
-import { groupSets, isMainStep, sidesOf, type Side } from "@/lib/sets";
+import { groupSets, isMainStep, sidesOf, type SetGroup, type Side } from "@/lib/sets";
 import {
   effectiveWeight,
   isoDate,
@@ -173,17 +173,100 @@ export function sessionsPerWeek(rows: readonly StatRow[], range: DateRange, firs
   return new Set(rows.map((r) => r.workoutId)).size / weeksIn(range, firstDay);
 }
 
-/** Each exercise's share of the rows (one muscle's rows, typically), most sets first. */
+/** Each exercise's share of the rows (one muscle's rows, typically), most sets first. `share` is of the rows' sets (0–1). */
 export function exerciseContribution(
   rows: readonly StatRow[],
   bodyWeightKg: number | null
-): { exerciseId: string; name: string; sets: number; volume: number }[] {
-  return Array.from(groupBy(rows, (r) => r.exerciseId).values(), (exRows) => ({
-    exerciseId: exRows[0].exerciseId,
-    name: exRows[0].exerciseName,
-    sets: groupSets(exRows).length,
-    volume: totalVolume(exRows, bodyWeightKg),
-  })).sort((a, b) => b.sets - a.sets || b.volume - a.volume);
+): { exerciseId: string; name: string; sets: number; share: number; volume: number }[] {
+  const total = groupSets(rows).length;
+  return Array.from(groupBy(rows, (r) => r.exerciseId).values(), (exRows) => {
+    const sets = groupSets(exRows).length;
+    return {
+      exerciseId: exRows[0].exerciseId,
+      name: exRows[0].exerciseName,
+      sets,
+      share: total > 0 ? sets / total : 0,
+      volume: totalVolume(exRows, bodyWeightKg),
+    };
+  }).sort((a, b) => b.sets - a.sets || b.volume - a.volume);
+}
+
+/** Radar axes: every zone but cardio (no load, not a muscle to balance). */
+export const RADAR_ZONES = MUSCLE_ZONES.filter((z) => z.key !== "cardio");
+
+export type ZoneComparison = { key: MuscleZone; label: string; current: number; previous: number | null };
+
+/**
+ * Sets per radar zone in the current range and in the one before it
+ * (`previous` null for "tout": no comparison, previous stays null).
+ */
+export function setsByZoneComparison(allRows: readonly StatRow[], range: DateRange, previous: DateRange | null): ZoneComparison[] {
+  const current = setsByZone(filterRows(allRows, range));
+  const before = previous ? setsByZone(filterRows(allRows, previous)) : null;
+  return RADAR_ZONES.map((z) => ({
+    key: z.key,
+    label: z.label,
+    current: current.find((c) => c.key === z.key)!.sets,
+    previous: before ? before.find((c) => c.key === z.key)!.sets : null,
+  }));
+}
+
+/**
+ * The stacked volume chart's series: five zones with their own color, and
+ * abs + cardio folded into "Autres" (mostly unloaded, so little volume).
+ * Fixed, so a series keeps its color whatever the period.
+ */
+export const VOLUME_STACK = [
+  { key: "pecs", label: "Pecs", zones: ["pecs"] },
+  { key: "dos", label: "Dos", zones: ["dos"] },
+  { key: "epaules", label: "Épaules", zones: ["epaules"] },
+  { key: "bras", label: "Bras", zones: ["bras"] },
+  { key: "jambes", label: "Jambes", zones: ["jambes"] },
+  { key: "autres", label: "Autres", zones: ["abdos", "cardio"] },
+] as const satisfies readonly { key: string; label: string; zones: readonly MuscleZone[] }[];
+
+export type VolumeStackKey = (typeof VOLUME_STACK)[number]["key"];
+
+const ZONE_OF = new Map<MuscleSlug, MuscleZone>(MUSCLE_GROUPS.map((g) => [g.slug, g.zone]));
+const STACK_OF = new Map<MuscleZone, VolumeStackKey>(VOLUME_STACK.flatMap((s) => s.zones.map((z) => [z, s.key] as const)));
+
+/** Volume per bucket and per VOLUME_STACK series. */
+export function volumeByStackByBucket(
+  rows: readonly StatRow[],
+  buckets: readonly Bucket[],
+  bodyWeightKg: number | null
+): ({ key: string; label: string } & Record<VolumeStackKey, number>)[] {
+  const zero = Object.fromEntries(VOLUME_STACK.map((s) => [s.key, 0])) as Record<VolumeStackKey, number>;
+  const values = buckets.map((b) => ({ key: b.key, label: b.label, ...zero }));
+  for (const r of rows) {
+    const i = bucketIndexOf(buckets, r.day);
+    if (i >= 0) values[i][STACK_OF.get(ZONE_OF.get(r.muscle)!)!] += volumeOf(r, bodyWeightKg);
+  }
+  return values;
+}
+
+export type MuscleSession = {
+  workoutId: string;
+  name: string;
+  day: Date;
+  exercises: { exerciseId: string; name: string; sets: SetGroup<StatRow>[] }[];
+};
+
+/** The latest session among the rows (one muscle's, typically), its sets grouped per exercise in logged order. */
+export function latestSession(rows: readonly StatRow[]): MuscleSession | null {
+  if (rows.length === 0) return null;
+  const last = rows[rows.length - 1];
+  const sessionRows = rows.filter((r) => r.workoutId === last.workoutId);
+  return {
+    workoutId: last.workoutId,
+    name: last.workoutName,
+    day: last.day,
+    exercises: Array.from(groupBy(sessionRows, (r) => r.exerciseId).values(), (exRows) => ({
+      exerciseId: exRows[0].exerciseId,
+      name: exRows[0].exerciseName,
+      sets: groupSets(exRows),
+    })),
+  };
 }
 
 // ---------------------------------------------------------------------------
