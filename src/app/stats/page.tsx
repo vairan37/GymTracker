@@ -1,5 +1,5 @@
-import { StatsOverviewPreview } from "@/components/stats/StatsOverviewPreview";
+import { StatsDashboard } from "@/components/stats/dashboard/StatsDashboard";
 
 export default function StatsPage() {
-  return <StatsOverviewPreview />;
+  return <StatsDashboard />;
 }

@@ -37,7 +37,7 @@ export function StatsRadarChart({
   return (
     <ChartFrame title={title} summary={summary} isEmpty={isEmpty} emptyMessage={emptyMessage} mini={mini}>
       <ChartContainer config={config} className="mx-auto aspect-square" style={{ height }}>
-        <RadarChart data={data} outerRadius={mini ? "80%" : "70%"}>
+        <RadarChart accessibilityLayer={!mini} data={data} outerRadius={mini ? "80%" : "70%"}>
           <PolarGrid />
           <PolarAngleAxis dataKey={angleKey} tick={mini ? false : { fontSize: 11 }} />
           {!mini && <ChartTooltip cursor={false} content={<ChartTooltipContent formatter={tooltipRow(config, format)} />} />}

@@ -62,6 +62,7 @@ export function StatsBarChart({
     <ChartFrame title={title} summary={summary} isEmpty={isEmpty} emptyMessage={emptyMessage} mini={mini}>
       <ChartContainer config={config} className="aspect-auto w-full" style={{ height: h }}>
         <BarChart
+          accessibilityLayer={!mini}
           data={data}
           layout={horizontal ? "vertical" : "horizontal"}
           barGap={2}

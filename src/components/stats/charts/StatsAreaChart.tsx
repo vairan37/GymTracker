@@ -43,7 +43,7 @@ export function StatsAreaChart({
   return (
     <ChartFrame title={title} summary={summary} isEmpty={isEmpty} emptyMessage={emptyMessage} mini={mini}>
       <ChartContainer config={config} className="aspect-auto w-full" style={{ height }}>
-        <AreaChart data={data} margin={mini ? { top: 4, right: 0, bottom: 0, left: 0 } : { top: 8, right: 8, bottom: 0, left: 0 }}>
+        <AreaChart accessibilityLayer={!mini} data={data} margin={mini ? { top: 4, right: 0, bottom: 0, left: 0 } : { top: 8, right: 8, bottom: 0, left: 0 }}>
           {!mini && <CartesianGrid vertical={false} />}
           <XAxis dataKey={xKey} hide={mini} tickLine={false} axisLine={false} tickMargin={8} minTickGap={16} />
           <YAxis hide={mini} tickLine={false} axisLine={false} width={36} tickFormatter={(v: number) => axisFormat(v)} />

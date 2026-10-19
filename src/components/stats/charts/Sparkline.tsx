@@ -24,7 +24,7 @@ export function Sparkline({
   return (
     <div role="img" aria-label={label} style={{ width, height }} className="shrink-0">
       <ChartContainer config={config} className="aspect-auto h-full w-full" initialDimension={{ width, height }}>
-        <LineChart data={data} margin={{ top: 3, right: 3, bottom: 3, left: 3 }}>
+        <LineChart accessibilityLayer={false} data={data} margin={{ top: 3, right: 3, bottom: 3, left: 3 }}>
           <YAxis hide domain={["dataMin", "dataMax"]} />
           <Line dataKey="value" type="monotone" stroke="var(--color-value)" strokeWidth={2} dot={false} isAnimationActive={false} />
         </LineChart>

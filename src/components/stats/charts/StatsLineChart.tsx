@@ -48,7 +48,7 @@ export function StatsLineChart({
   return (
     <ChartFrame title={title} summary={summary} isEmpty={isEmpty} emptyMessage={emptyMessage} mini={mini}>
       <ChartContainer config={config} className="aspect-auto w-full" style={{ height }}>
-        <LineChart data={data} margin={mini ? { top: 4, right: 4, bottom: 4, left: 4 } : { top: 12, right: 12, bottom: 0, left: 0 }}>
+        <LineChart accessibilityLayer={!mini} data={data} margin={mini ? { top: 4, right: 4, bottom: 4, left: 4 } : { top: 12, right: 12, bottom: 0, left: 0 }}>
           {!mini && <CartesianGrid vertical={false} />}
           <XAxis dataKey={xKey} hide={mini} tickLine={false} axisLine={false} tickMargin={8} minTickGap={16} />
           <YAxis

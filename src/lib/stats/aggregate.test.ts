@@ -23,6 +23,7 @@ import {
   totalVolume,
   usesDropSets,
   usesUnilateral,
+  latestPrInRange,
   latestSession,
   setsByZoneComparison,
   volumeByBucket,
@@ -336,6 +337,34 @@ describe("one exercise", () => {
       ],
     });
     expect(latestDropSetSession(of("curl"), bw)).toBeNull();
+  });
+});
+
+describe("dashboard", () => {
+  it("finds the latest PR of the period, judged against all history", () => {
+    // Bench PR on 7 Oct (72.5 > 70); curl's bilateral 30 kg on 19 Oct is its
+    // first bilateral session: a baseline, not a PR.
+    expect(latestPrInRange(rows, periodRange("30j", today), bw)).toEqual({
+      exerciseId: "bench",
+      name: "Développé couché",
+      weight: 72.5,
+      reps: 3,
+      day: new Date(day(7)),
+      side: "both",
+    });
+    // 7 days: no PR in 13 → 19 Oct, even though rows exist.
+    expect(latestPrInRange(rows, periodRange("7j", today), bw)).toBeNull();
+    expect(latestPrInRange([], periodRange("tout", today), bw)).toBeNull();
+  });
+
+  it("reports the side of a unilateral PR", () => {
+    const uni = rows.filter((r) => r.exerciseId === "curl" && r.unilateral);
+    expect(latestPrInRange(uni, periodRange("30j", today), bw)).toMatchObject({ weight: 14, side: "left", day: new Date(day(12)) });
+  });
+
+  it("picks the last exercise worked, all time, whatever the period", () => {
+    expect(lastWorkedExerciseId(rows)).toBe("curl");
+    expect(lastWorkedExerciseId(rows.filter((r) => r.exerciseId !== "curl"))).toBe("bench");
   });
 });
 

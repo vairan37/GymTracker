@@ -23,7 +23,10 @@ export function ChartFrame({
   summary: string;
   isEmpty: boolean;
   emptyMessage?: string;
-  /** Dashboard size: no visible title (the card has one), compact empty state. */
+  /**
+   * Dashboard size: no visible title (the card has one), compact empty
+   * state, and the chart is never focusable (the card is the link).
+   */
   mini?: boolean;
   /** Children hold links or controls: keep them reachable, give the summary as text. */
   interactive?: boolean;

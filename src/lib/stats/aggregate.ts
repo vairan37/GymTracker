@@ -380,6 +380,12 @@ export function exerciseSessions(rows: readonly StatRow[], bodyWeightKg: number 
     });
 }
 
+/** Which side a session's load was lifted on: "both" in bilateral mode, else the heavier side. */
+function sideOfLoad(s: ExerciseSession, mode: ProgressionMode): Side {
+  if (mode === "bilateral") return "both";
+  return s.left && s.left.maxWeight === s.load ? "left" : "right";
+}
+
 export type ExerciseKeyStats = {
   /** Heaviest load in the progression mode, and the first session it was reached. */
   pr: { weight: number; day: Date; side: Side } | null;
@@ -395,11 +401,39 @@ export function exerciseKeyStats(rows: readonly StatRow[], bodyWeightKg: number 
   for (const s of sessions) {
     if (s.oneRepMax != null) oneRepMax = Math.max(oneRepMax ?? 0, s.oneRepMax);
     if (s.load == null || (pr && s.load <= pr.weight)) continue;
-    const side: Side =
-      mode === "bilateral" ? "both" : s.left && s.left.maxWeight === s.load ? "left" : "right";
-    pr = { weight: s.load, day: s.day, side };
+    pr = { weight: s.load, day: s.day, side: sideOfLoad(s, mode) };
   }
   return { pr, oneRepMax, sessions: sessions.length };
+}
+
+export type PeriodPr = {
+  exerciseId: string;
+  name: string;
+  weight: number;
+  reps: number | null;
+  day: Date;
+  side: Side;
+};
+
+/**
+ * The latest PR set within `range`, across exercises. A PR is judged
+ * against the whole history, as on the exercise page (a session beating
+ * every earlier one; an exercise's first session is a baseline, not a PR),
+ * so `allRows` must not be cut to the period. Same day: the heavier wins.
+ */
+export function latestPrInRange(allRows: readonly StatRow[], range: DateRange, bodyWeightKg: number | null): PeriodPr | null {
+  let latest: PeriodPr | null = null;
+  for (const exRows of groupBy(allRows, (r) => r.exerciseId).values()) {
+    const mode = progressionModeOf(exRows);
+    for (const s of exerciseSessions(exRows, bodyWeightKg)) {
+      if (!s.isPr || s.load == null || !inRange(s.day, range)) continue;
+      const newer = !latest || s.day > latest.day || (s.day.getTime() === latest.day.getTime() && s.load > latest.weight);
+      if (newer) {
+        latest = { exerciseId: exRows[0].exerciseId, name: exRows[0].exerciseName, weight: s.load, reps: s.loadReps, day: s.day, side: sideOfLoad(s, mode) };
+      }
+    }
+  }
+  return latest;
 }
 
 /** Best weight per session in one rep range, per side; null where the session had no set in that range. */
