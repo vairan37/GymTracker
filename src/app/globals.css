@@ -116,6 +116,25 @@ input[type="search"]::-webkit-search-cancel-button {
 ::view-transition {
   pointer-events: none;
 }
+/* Only the page content (app/template.tsx) animates. The rest of the
+   screen — the root snapshot — and the bottom nav, fixed on screen, swap
+   in place: no fade on every navigation. The nav gets its own layer so
+   its blurred background is captured with it. */
+::view-transition-old(root),
+::view-transition-new(root),
+::view-transition-group(root),
+::view-transition-group(bottom-nav),
+::view-transition-new(bottom-nav) {
+  animation: none;
+}
+::view-transition-old(bottom-nav) {
+  display: none;
+}
+/* Keep the nav above the page content's layers, which would otherwise be
+   drawn over it while they fade in. */
+::view-transition-group(bottom-nav) {
+  z-index: 1;
+}
 ::view-transition-old(.page-exit) {
   animation: 120ms ease-in both page-fade-out;
 }
