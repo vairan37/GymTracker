@@ -123,17 +123,20 @@ export function SessionsOverview() {
         </ul>
       </StatCard>
 
-      <StatCard title="Séances">
-        <StatsBarChart
-          title={`Séances ${unitLabel}`}
-          summary={`${data.sessions.length} séance${data.sessions.length > 1 ? "s" : ""} sur la période.`}
-          data={data.perBucket}
-          xKey="label"
-          series={[{ key: "value", label: "Séances" }]}
-          format={(v) => `${v} séance${v > 1 ? "s" : ""}`}
-          integer
-        />
-      </StatCard>
+      {/* Per week it would repeat the goal history above: only for days and months. */}
+      {bucketUnit !== "week" && (
+        <StatCard title="Séances">
+          <StatsBarChart
+            title={`Séances ${unitLabel}`}
+            summary={`${data.sessions.length} séance${data.sessions.length > 1 ? "s" : ""} sur la période.`}
+            data={data.perBucket}
+            xKey="label"
+            series={[{ key: "value", label: "Séances" }]}
+            format={(v) => `${v} séance${v > 1 ? "s" : ""}`}
+            integer
+          />
+        </StatCard>
+      )}
 
       <StatCard title="Volume">
         <StatsAreaChart
