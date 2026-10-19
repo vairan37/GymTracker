@@ -12,15 +12,17 @@ describe("EQUIPMENT_GROUPS", () => {
     expect(missing).toEqual([]);
   });
 
-  it("has 4 categories plus Autres, Autres last", () => {
-    expect(EQUIPMENT_GROUPS).toHaveLength(5);
+  it("has 5 categories plus Autres (one per chart color), Autres last", () => {
+    expect(EQUIPMENT_GROUPS.map((g) => g.key)).toEqual(["barre", "halteres", "machine", "poulie", "poids-du-corps", "autres"]);
     expect(EQUIPMENT_GROUPS[EQUIPMENT_GROUPS.length - 1].key).toBe("autres");
   });
 
   it("folds equipment into its category, unknown values into Autres", () => {
     expect(equipmentGroupOf("dumbbell")).toBe("halteres");
     expect(equipmentGroupOf("EZ Barbell")).toBe("barre");
-    expect(equipmentGroupOf("cable")).toBe("machine");
+    expect(equipmentGroupOf("cable")).toBe("poulie");
+    expect(equipmentGroupOf("leverage machine")).toBe("machine");
+    expect(equipmentGroupOf("smith machine")).toBe("machine");
     expect(equipmentGroupOf("body weight")).toBe("poids-du-corps");
     expect(equipmentGroupOf("band")).toBe("autres");
     expect(equipmentGroupOf("hoverboard")).toBe("autres");

@@ -14,14 +14,25 @@ export type DonutSlice = {
   color?: string;
 };
 
-/** More slices than this fold into "Autres" — hues are never generated past the palette. */
-const MAX_SLICES = 4;
+/**
+ * Colored slices beyond this fold into "Autres" — one per --chart-N slot,
+ * hues are never generated past the palette.
+ */
+const MAX_SLICES = 5;
 
-export function foldSlices(slices: readonly DonutSlice[]): DonutSlice[] {
-  const sorted = [...slices].filter((s) => s.value > 0).sort((a, b) => b.value - a.value);
-  if (sorted.length <= MAX_SLICES + 1) return sorted;
-  const rest = sorted.slice(MAX_SLICES).reduce((sum, s) => sum + s.value, 0);
-  return [...sorted.slice(0, MAX_SLICES), { key: "autres", label: "Autres", value: rest }];
+/**
+ * Non-empty slices, largest first — or in the given order with
+ * `keepOrder` (fixed categories, so neighbors and colors don't move between
+ * periods); the overflow joins "Autres" (the existing one, if any), last.
+ */
+export function foldSlices(slices: readonly DonutSlice[], keepOrder = false): DonutSlice[] {
+  const nonEmpty = slices.filter((s) => s.value > 0);
+  const others = nonEmpty.find((s) => s.key === "autres");
+  const rest0 = nonEmpty.filter((s) => s.key !== "autres");
+  const sorted = keepOrder ? rest0 : rest0.sort((a, b) => b.value - a.value);
+  const kept = sorted.slice(0, MAX_SLICES);
+  const rest = sorted.slice(MAX_SLICES).reduce((sum, s) => sum + s.value, 0) + (others?.value ?? 0);
+  return rest > 0 ? [...kept, { ...(others ?? { key: "autres", label: "Autres" }), value: rest }] : kept;
 }
 
 /** Share of a whole, with a direct-labeled list under it (values never read by color alone). */
@@ -30,6 +41,7 @@ export function StatsDonutChart({
   summary,
   slices,
   centerLabel,
+  keepOrder = false,
   format = formatNumber,
   emptyMessage,
 }: {
@@ -38,10 +50,12 @@ export function StatsDonutChart({
   slices: DonutSlice[];
   /** Under the total, in the hole. */
   centerLabel?: string;
+  /** Fixed categories: draw them in the given order instead of by size. */
+  keepOrder?: boolean;
   format?: (value: number) => string;
   emptyMessage?: string;
 }) {
-  const folded = foldSlices(slices);
+  const folded = foldSlices(slices, keepOrder);
   const total = folded.reduce((s, x) => s + x.value, 0);
   // Without a fixed color, slots follow the slice's rank, "Autres" neutral.
   const color = (s: DonutSlice, i: number) => s.color ?? (s.key === "autres" ? NEUTRAL_SERIES_COLOR : chartColor(i + 1));

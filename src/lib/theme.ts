@@ -42,6 +42,24 @@ export function chartVars(secondaryColor: SecondaryColor, mode: "light" | "dark"
   return CHART_ORDERS[secondaryColor].map((hue, i) => `--chart-${i + 1}:${CHART_HUES[hue][mode]};`).join("");
 }
 
+/**
+ * The same five colors ordered for a closed ring (donut): each slot sits
+ * between two others, the last next to the first, so the order differs
+ * from the chart slots'. Each order was checked so every neighbor pair,
+ * the wrap-around included, stays distinct in both modes.
+ */
+const RING_ORDERS: Record<SecondaryColor, number[]> = {
+  amber: [1, 2, 5, 4, 3],
+  steel: [1, 2, 3, 4, 5],
+  sage: [1, 2, 3, 5, 4],
+  rose: [1, 2, 3, 4, 5],
+  violet: [1, 2, 3, 4, 5],
+};
+
+export function ringVars(secondaryColor: SecondaryColor): string {
+  return RING_ORDERS[secondaryColor].map((slot, i) => `--ring-${i + 1}:var(--chart-${slot});`).join("");
+}
+
 export function isSecondaryColor(v: string): v is SecondaryColor {
   return v in COLOR_PRESETS;
 }
@@ -56,8 +74,8 @@ export function buildThemeCss(secondaryColor: string, theme: string): string {
   const presetKey: SecondaryColor = isSecondaryColor(secondaryColor) ? secondaryColor : "amber";
   const preset = COLOR_PRESETS[presetKey];
 
-  const lightVars = `--accent:${preset[500]};--accent-100:${preset[100]};--accent-200:${preset[200]};--accent-600:${preset[600]};--accent-700:${preset[700]};--background:${LIGHT_NEUTRALS.bg};--foreground:${LIGHT_NEUTRALS.text};--surface:${LIGHT_NEUTRALS.n100};--neutral-200:${LIGHT_NEUTRALS.n200};--neutral-300:${LIGHT_NEUTRALS.n300};--muted:${LIGHT_NEUTRALS.n600};--border:${LIGHT_NEUTRALS.divider};${chartVars(presetKey, "light")}`;
-  const darkVars = `--accent:${preset[500]};--accent-100:${preset.d100};--accent-200:${preset.d200};--accent-600:${preset[600]};--accent-700:${preset.dtext};--background:${DARK_NEUTRALS.bg};--foreground:${DARK_NEUTRALS.text};--surface:${DARK_NEUTRALS.n100};--neutral-200:${DARK_NEUTRALS.n200};--neutral-300:${DARK_NEUTRALS.n300};--muted:${DARK_NEUTRALS.n600};--border:${DARK_NEUTRALS.divider};${chartVars(presetKey, "dark")}`;
+  const lightVars = `--accent:${preset[500]};--accent-100:${preset[100]};--accent-200:${preset[200]};--accent-600:${preset[600]};--accent-700:${preset[700]};--background:${LIGHT_NEUTRALS.bg};--foreground:${LIGHT_NEUTRALS.text};--surface:${LIGHT_NEUTRALS.n100};--neutral-200:${LIGHT_NEUTRALS.n200};--neutral-300:${LIGHT_NEUTRALS.n300};--muted:${LIGHT_NEUTRALS.n600};--border:${LIGHT_NEUTRALS.divider};${chartVars(presetKey, "light")}${ringVars(presetKey)}`;
+  const darkVars = `--accent:${preset[500]};--accent-100:${preset.d100};--accent-200:${preset.d200};--accent-600:${preset[600]};--accent-700:${preset.dtext};--background:${DARK_NEUTRALS.bg};--foreground:${DARK_NEUTRALS.text};--surface:${DARK_NEUTRALS.n100};--neutral-200:${DARK_NEUTRALS.n200};--neutral-300:${DARK_NEUTRALS.n300};--muted:${DARK_NEUTRALS.n600};--border:${DARK_NEUTRALS.divider};${chartVars(presetKey, "dark")}${ringVars(presetKey)}`;
 
   if (theme === "dark") return `:root{${darkVars}}`;
   if (theme === "light") return `:root{${lightVars}}`;

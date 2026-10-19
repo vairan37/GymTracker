@@ -27,9 +27,13 @@ import { formatDayDate, formatVolume, volumeAxis } from "../format";
 /** Goal history bar colors: reached, missed, week still running. */
 const GOAL_COLORS = { reached: chartColor(1), missed: NEUTRAL_SERIES_COLOR, inProgress: "var(--neutral-300)" };
 
-/** Equipment categories keep their color whatever the period; "Autres" is neutral. */
+/**
+ * Equipment categories keep their color and their place whatever the
+ * period: drawn in EQUIPMENT_GROUPS order with the ring colors (--ring-N,
+ * ordered so neighbors on the donut stay distinct); "Autres" is neutral.
+ */
 const EQUIPMENT_COLORS = Object.fromEntries(
-  EQUIPMENT_GROUPS.map((g, i) => [g.key, g.key === "autres" ? NEUTRAL_SERIES_COLOR : chartColor(i + 1)])
+  EQUIPMENT_GROUPS.map((g, i) => [g.key, g.key === "autres" ? NEUTRAL_SERIES_COLOR : `var(--ring-${i + 1})`])
 );
 
 export function SessionsOverview() {
@@ -159,6 +163,7 @@ export function SessionsOverview() {
             .join(", ")}.`}
           slices={data.equipment.map((e) => ({ key: e.key, label: e.label, value: e.sets, color: EQUIPMENT_COLORS[e.key] }))}
           centerLabel="séries"
+          keepOrder
           format={(v) => String(v)}
         />
       </StatCard>

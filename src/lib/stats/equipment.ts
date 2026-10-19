@@ -9,9 +9,8 @@ export const EQUIPMENT_GROUPS = [
   { key: "halteres", label: "Haltères", equipments: ["dumbbell", "kettlebell"] },
   {
     key: "machine",
-    label: "Machine / poulie",
+    label: "Machine",
     equipments: [
-      "cable",
       "leverage machine",
       "smith machine",
       "sled machine",
@@ -23,6 +22,7 @@ export const EQUIPMENT_GROUPS = [
       "upper body ergometer",
     ],
   },
+  { key: "poulie", label: "Poulie", equipments: ["cable"] },
   // "weighted" is a bodyweight move with added load (weighted pull-up, dip).
   { key: "poids-du-corps", label: "Poids du corps", equipments: ["body weight", "weighted"] },
   {
