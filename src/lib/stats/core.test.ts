@@ -98,13 +98,47 @@ describe("computeStreakWeeks — Paris weeks on a UTC server", () => {
   it("keeps a Sunday 23:00 session in its own week", () => {
     const sessions = [paris("2026-10-13T19:00:00"), paris("2026-10-18T23:00:00")];
     expect(computeStreakWeeks(sessions, 2, paris("2026-10-18T23:30:00"))).toBe(1);
-    // On Monday the new week has nothing yet: no partial credit, the streak is 0.
-    expect(computeStreakWeeks(sessions, 2, paris("2026-10-19T00:30:00"))).toBe(0);
+    // On Monday the new week has nothing yet: it hasn't failed, the streak keeps last week.
+    expect(computeStreakWeeks(sessions, 2, paris("2026-10-19T00:30:00"))).toBe(1);
   });
 
   it("walks back across the October DST change", () => {
     // Weeks of 19 Oct (UTC+2 then +1 from Sunday 25) and 26 Oct (UTC+1).
     const sessions = [new Date("2026-10-25T22:30:00Z") /* Sun 25, 23:30 Paris */, new Date("2026-10-25T23:30:00Z") /* Mon 26, 00:30 Paris */];
     expect(computeStreakWeeks(sessions, 1, new Date("2026-10-26T12:00:00Z"))).toBe(2);
+  });
+});
+
+describe("computeStreakWeeks — the week in progress", () => {
+  const paris = (iso: string) => new Date(`${iso}+02:00`);
+  // Goal 2 per week; weeks of 28 Sep, 5 Oct and 12 Oct are met.
+  const met = ["2026-09-29", "2026-10-01", "2026-10-06", "2026-10-08", "2026-10-13", "2026-10-15"].map((d) => paris(`${d}T18:00:00`));
+  const wednesday = paris("2026-10-21T12:00:00"); // week of 19 Oct, in progress
+
+  it("does not reset the streak while the current week isn't reached yet", () => {
+    expect(computeStreakWeeks(met, 2, wednesday)).toBe(3);
+    expect(computeStreakWeeks([...met, paris("2026-10-20T18:00:00")], 2, wednesday)).toBe(3);
+  });
+
+  it("counts the current week as soon as it is reached", () => {
+    const thisWeek = [paris("2026-10-19T18:00:00"), paris("2026-10-20T18:00:00")];
+    expect(computeStreakWeeks([...met, ...thisWeek], 2, wednesday)).toBe(4);
+  });
+
+  it("resets once a finished week has failed", () => {
+    // The week of 19 Oct ends with one session: on Monday 26 it has failed.
+    const oneLastWeek = [...met, paris("2026-10-20T18:00:00")];
+    expect(computeStreakWeeks(oneLastWeek, 2, paris("2026-10-25T23:30:00"))).toBe(3); // Sunday night: still in progress
+    expect(computeStreakWeeks(oneLastWeek, 2, new Date("2026-10-25T23:30:00Z"))).toBe(0); // Monday 26, 00:30 in Paris
+  });
+
+  it("counts only the weeks after the last failed one", () => {
+    // Week of 5 Oct missed (one session): only 12 Oct counts behind the current week.
+    const gap = met.filter((d) => d.getTime() !== paris("2026-10-08T18:00:00").getTime());
+    expect(computeStreakWeeks(gap, 2, wednesday)).toBe(1);
+  });
+
+  it("is 0 with no session at all", () => {
+    expect(computeStreakWeeks([], 2, wednesday)).toBe(0);
   });
 });

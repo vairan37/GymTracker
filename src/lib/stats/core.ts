@@ -1,5 +1,5 @@
 import { groupSets, isMainStep, sidesOf, type SetRowKey, type SidedRow } from "@/lib/sets";
-import { addDays, civilDate, civilKey, startOfWeekCivil, weekKeyOf } from "./calendar";
+import { addDays, civilDate, civilKey, startOfWeekCivil, weekKeyOf, type CivilDate } from "./calendar";
 
 /**
  * One logged row. A drop set spans several rows (one per step): volume adds
@@ -61,11 +61,12 @@ export function volumeOf(
 }
 
 /**
- * Consecutive weeks (starting this week, going backward) where the session
- * count meets `weeklyGoal`. Breaks as soon as one week falls short — no
- * partial credit for a week still in progress. Weeks run Monday to Sunday
- * on a Paris wall clock (calendar.ts), not in the server's zone: a session
- * at 00:30 on a Monday belongs to that Monday's week even on a UTC server.
+ * Consecutive weeks where the session count meets `weeklyGoal`, going back
+ * from the current week. The current week counts once reached, and while it
+ * isn't it doesn't break the streak: it hasn't failed yet. The streak only
+ * resets on a finished week that fell short. Weeks run Monday to Sunday on
+ * a Paris wall clock (calendar.ts), not in the server's zone: a session at
+ * 00:30 on a Monday belongs to that Monday's week even on a UTC server.
  */
 export function computeStreakWeeks(sessionDays: Date[], weeklyGoal: number, today: Date): number {
   const weekCounts = new Map<string, number>();
@@ -73,9 +74,11 @@ export function computeStreakWeeks(sessionDays: Date[], weeklyGoal: number, toda
     const key = weekKeyOf(day);
     weekCounts.set(key, (weekCounts.get(key) ?? 0) + 1);
   }
-  let streak = 0;
-  let cursor = startOfWeekCivil(civilDate(today));
-  while ((weekCounts.get(civilKey(cursor)) ?? 0) >= weeklyGoal) {
+  const met = (week: CivilDate) => (weekCounts.get(civilKey(week)) ?? 0) >= weeklyGoal;
+  const thisWeek = startOfWeekCivil(civilDate(today));
+  let streak = met(thisWeek) ? 1 : 0;
+  let cursor = addDays(thisWeek, -7);
+  while (met(cursor)) {
     streak++;
     cursor = addDays(cursor, -7);
   }
