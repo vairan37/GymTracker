@@ -5,8 +5,8 @@ import { nameFromEmail } from "@/lib/user";
 import {
   volumeOf,
   computeStreakWeeks,
-  findRecentPr,
   inRange,
+  latestPrInRange,
   periodRange,
 } from "@/lib/stats";
 import { formatParisDate, weekStrip } from "@/lib/dates";
@@ -52,7 +52,8 @@ export default async function HomePage() {
   const last30d = periodRange("30j", today);
   const sessionsLast30d = sessionDays.filter((d) => inRange(d, last30d)).length;
   const totalVolume = logs.reduce((acc, l) => acc + volumeOf(l, user.bodyWeightKg), 0);
-  const recentPr = findRecentPr(logs, user.bodyWeightKg);
+  // Same "dernier PR" as the stats: an exercise's first session is a baseline, not a PR.
+  const recentPr = latestPrInRange(logs, periodRange("tout", today), user.bodyWeightKg);
   const nextTemplate = templates[0];
 
   return (
@@ -113,7 +114,7 @@ export default async function HomePage() {
           </h2>
           <div className="flex items-center justify-between rounded-lg bg-accent-100 p-4">
             <div>
-              <span className="font-heading text-base font-bold">{recentPr.exerciseName}</span>
+              <span className="font-heading text-base font-bold">{recentPr.name}</span>
               <div className="text-sm text-muted">{formatParisDate(recentPr.day, { day: "numeric", month: "short" })}</div>
             </div>
             <span className="font-heading text-lg font-extrabold text-accent">

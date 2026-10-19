@@ -30,6 +30,7 @@ import {
   weeklyGoalHistory,
 } from "./aggregate";
 import { toStatRows } from "./dataset";
+import type { UserSetLogRow } from "./core";
 import { periodRange, previousRange, timeBuckets } from "./period";
 import { dataset, set } from "@/test/statsFixtures";
 
@@ -338,6 +339,28 @@ describe("dashboard", () => {
     // 7 days: no PR in 13 → 19 Oct, even though rows exist.
     expect(latestPrInRange(rows, periodRange("7j", today), bw)).toBeNull();
     expect(latestPrInRange([], periodRange("tout", today), bw)).toBeNull();
+  });
+
+  it("never takes a heavier drop step for a PR", () => {
+    const ds2 = toStatRows(
+      dataset(
+        { a: { day: day(1), exercises: ["curl"] }, b: { day: day(8), exercises: ["curl"] } },
+        [
+          set({ we: "a:curl", n: 1, w: 20, r: 8 }),
+          set({ we: "b:curl", n: 1, w: 22, r: 8, type: "drop" }),
+          // Heavier than the main step: a logging quirk, never a record.
+          set({ we: "b:curl", n: 1, w: 25, r: 8, drop: 1 }),
+        ]
+      )
+    );
+    expect(latestPrInRange(ds2, periodRange("tout", today), bw)?.weight).toBe(22);
+  });
+
+  it("works on the server's set rows too (home page)", () => {
+    // UserSetLogRow: no muscle or clientId.
+    const statsOnly = ["muscle", "clientId", "bodyPart"];
+    const serverRows = rows.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => !statsOnly.includes(k))) as UserSetLogRow);
+    expect(latestPrInRange(serverRows, periodRange("tout", today), bw)).toEqual(latestPrInRange(rows, periodRange("tout", today), bw));
   });
 
   it("reports the side of a unilateral PR", () => {

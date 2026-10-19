@@ -6,6 +6,7 @@ import {
   type LiftStats,
   type RepRangeKey,
   type SetsSummary,
+  type UserSetLogRow,
 } from "./core";
 import type { StatRow } from "./dataset";
 import { weekKeyOf } from "./calendar";
@@ -286,13 +287,16 @@ export function latestSession(rows: readonly StatRow[]): MuscleSession | null {
 // ---------------------------------------------------------------------------
 
 /**
+ * The per-exercise functions below read only what the server's set rows
+ * (UserSetLogRow) also carry, so the home page can use them too.
+ *
  * Which records the progression follows: bilateral sets when the exercise
  * has any, otherwise the heavier side of unilateral sets. Never both, so a
  * switch between modes can't fake a PR.
  */
 export type ProgressionMode = "bilateral" | "unilateral";
 
-export function progressionModeOf(rows: readonly StatRow[]): ProgressionMode {
+export function progressionModeOf(rows: readonly UserSetLogRow[]): ProgressionMode {
   return rows.some((r) => isMainStep(r) && !r.unilateral) ? "bilateral" : "unilateral";
 }
 
@@ -317,13 +321,13 @@ export type ExerciseSession = SetsSummary & {
   isPr: boolean;
 };
 
-function weightResolver(rows: readonly StatRow[], bodyWeightKg: number | null) {
+function weightResolver(rows: readonly UserSetLogRow[], bodyWeightKg: number | null) {
   const equipment = rows[0]?.equipment ?? "";
   return (weight: number | null) => effectiveWeight({ weight, equipment }, bodyWeightKg) ?? 0;
 }
 
 /** One entry per session of the exercise, oldest first. */
-export function exerciseSessions(rows: readonly StatRow[], bodyWeightKg: number | null): ExerciseSession[] {
+export function exerciseSessions(rows: readonly UserSetLogRow[], bodyWeightKg: number | null): ExerciseSession[] {
   const mode = progressionModeOf(rows);
   const resolve = weightResolver(rows, bodyWeightKg);
   let best: number | null = null;
@@ -396,12 +400,13 @@ export type PeriodPr = {
 };
 
 /**
- * The latest PR set within `range`, across exercises. A PR is judged
+ * The latest PR set within `range`, across exercises — the one "dernier
+ * PR" of the app (stats dashboard and home page). A PR is judged
  * against the whole history, as on the exercise page (a session beating
  * every earlier one; an exercise's first session is a baseline, not a PR),
  * so `allRows` must not be cut to the period. Same day: the heavier wins.
  */
-export function latestPrInRange(allRows: readonly StatRow[], range: DateRange, bodyWeightKg: number | null): PeriodPr | null {
+export function latestPrInRange(allRows: readonly UserSetLogRow[], range: DateRange, bodyWeightKg: number | null): PeriodPr | null {
   let latest: PeriodPr | null = null;
   for (const exRows of groupBy(allRows, (r) => r.exerciseId).values()) {
     const mode = progressionModeOf(exRows);

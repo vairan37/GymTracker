@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { summarizeSets, findRecentPr, computeStreakWeeks } from "./core";
+import { summarizeSets, computeStreakWeeks } from "./core";
 
 const r = (setNumber: number, dropIndex: number, weight: number, reps: number, setType = dropIndex > 0 ? "drop" : "normal") => ({
   workoutExerciseId: "we",
@@ -82,32 +82,6 @@ describe("summarizeSets — unilateral", () => {
     expect(s.bilateral?.maxWeight).toBe(22);
     expect(s.left?.maxWeight).toBe(12);
     expect(s.right?.maxWeight).toBe(12);
-  });
-});
-
-describe("findRecentPr", () => {
-  it("ignores drop steps", () => {
-    const day = new Date("2026-10-01");
-    const base = { exerciseId: "e", exerciseName: "Curl", target: "", equipment: "dumbbell", createdAt: day, workoutId: "w", workoutName: "", day };
-    const pr = findRecentPr([
-      { ...base, ...r(1, 0, 20, 8, "drop") },
-      // A heavier value on a drop step must never count as a record.
-      { ...base, ...r(1, 1, 25, 8) },
-    ]);
-    expect(pr?.weight).toBe(20);
-  });
-
-  it("keeps unilateral records apart from bilateral ones", () => {
-    const old = new Date("2026-09-01");
-    const recent = new Date("2026-10-01");
-    const base = { exerciseId: "e", exerciseName: "Curl", target: "", equipment: "dumbbell", workoutId: "w", workoutName: "" };
-    const pr = findRecentPr([
-      { ...base, ...r(1, 0, 30, 8), createdAt: old, day: old },
-      // 14 kg per arm is far below the 30 kg bilateral record, yet it is the
-      // first — so a record — on the left side.
-      { ...base, ...u(1, 0, [14, 8], [12, 8]), createdAt: recent, day: recent },
-    ]);
-    expect(pr).toMatchObject({ weight: 14, side: "left" });
   });
 });
 

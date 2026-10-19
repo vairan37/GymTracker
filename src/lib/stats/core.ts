@@ -1,4 +1,4 @@
-import { groupSets, isMainStep, sidesOf, type SetRowKey, type Side, type SidedRow } from "@/lib/sets";
+import { groupSets, isMainStep, sidesOf, type SetRowKey, type SidedRow } from "@/lib/sets";
 import { addDays, civilDate, civilKey, startOfWeekCivil, weekKeyOf } from "./calendar";
 
 /**
@@ -80,32 +80,6 @@ export function computeStreakWeeks(sessionDays: Date[], weeklyGoal: number, toda
     cursor = addDays(cursor, -7);
   }
   return streak;
-}
-
-/**
- * The most recently achieved all-time PR (max weight ever, main steps only)
- * across all exercises. Each side of unilateral sets has its own record, so
- * a one-arm set never beats or is beaten by a two-arm one.
- */
-export function findRecentPr(
-  allLogs: UserSetLogRow[],
-  userBodyWeightKg: number | null = null
-): { exerciseName: string; weight: number; day: Date; side: Side } | null {
-  const entries = allLogs.filter(isMainStep).flatMap((l) =>
-    sidesOf(l).flatMap(({ side, weight }) => {
-      const w = effectiveWeight({ weight, equipment: l.equipment }, userBodyWeightKg);
-      return w == null ? [] : [{ key: `${l.exerciseId}:${side}`, exerciseName: l.exerciseName, weight: w, day: l.day, side }];
-    })
-  );
-  const maxByKey = new Map<string, number>();
-  for (const e of entries) maxByKey.set(e.key, Math.max(maxByKey.get(e.key) ?? -Infinity, e.weight));
-  let best: { exerciseName: string; weight: number; day: Date; side: Side } | null = null;
-  for (const e of entries) {
-    if (e.weight === maxByKey.get(e.key) && (!best || e.day > best.day)) {
-      best = { exerciseName: e.exerciseName, weight: e.weight, day: e.day, side: e.side };
-    }
-  }
-  return best;
 }
 
 /** Estimated one-rep max (Epley): weight × (1 + reps / 30). */
