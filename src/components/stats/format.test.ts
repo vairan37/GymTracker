@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeSets } from "./format";
+import { describeSets, formatDayDate } from "./format";
 
 const step = (reps: number | null, weight: number | null, right?: [number, number]) => ({
   reps,
@@ -24,5 +24,12 @@ describe("describeSets", () => {
   it("says PDC for an unloaded bodyweight set", () => {
     expect(describeSets([{ steps: [step(8, null)] }, { steps: [step(8, null)] }], "kg", true)).toBe("2 × 8 @ PDC");
     expect(describeSets([{ steps: [step(8, null)] }])).toBe("8 @ –");
+  });
+});
+
+describe("formatDayDate", () => {
+  it("shows the Paris date, first letter only capitalized", () => {
+    // Sunday 23:00 in Paris is 21:00 UTC: still Sunday.
+    expect(formatDayDate(new Date("2026-10-18T21:00:00Z"))).toBe("Dim. 18 oct.");
   });
 });

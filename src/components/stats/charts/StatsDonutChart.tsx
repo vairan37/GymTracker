@@ -6,7 +6,13 @@ import { formatNumber } from "../format";
 import { ChartFrame } from "./ChartFrame";
 import { NEUTRAL_SERIES_COLOR, chartColor, tooltipRow } from "./series";
 
-export type DonutSlice = { key: string; label: string; value: number };
+export type DonutSlice = {
+  key: string;
+  label: string;
+  value: number;
+  /** A fixed color for this category (theme variable), so it keeps it whatever the period. */
+  color?: string;
+};
 
 /** More slices than this fold into "Autres" — hues are never generated past the palette. */
 const MAX_SLICES = 4;
@@ -37,9 +43,8 @@ export function StatsDonutChart({
 }) {
   const folded = foldSlices(slices);
   const total = folded.reduce((s, x) => s + x.value, 0);
-  // Slots follow the slice's rank here: the slices are categories of one
-  // chart, recomputed per period, with "Autres" always neutral.
-  const color = (s: DonutSlice, i: number) => (s.key === "autres" ? NEUTRAL_SERIES_COLOR : chartColor(i + 1));
+  // Without a fixed color, slots follow the slice's rank, "Autres" neutral.
+  const color = (s: DonutSlice, i: number) => s.color ?? (s.key === "autres" ? NEUTRAL_SERIES_COLOR : chartColor(i + 1));
   const config: ChartConfig = Object.fromEntries(folded.map((s, i) => [s.key, { label: s.label, color: color(s, i) }]));
 
   return (
@@ -47,7 +52,7 @@ export function StatsDonutChart({
       <ChartContainer config={config} className="mx-auto aspect-square" style={{ height: 180 }}>
         <PieChart>
           <ChartTooltip cursor={false} content={<ChartTooltipContent nameKey="key" hideLabel formatter={tooltipRow(config, format)} />} />
-          <Pie data={folded} dataKey="value" nameKey="key" innerRadius="62%" outerRadius="100%" paddingAngle={2} strokeWidth={0}>
+          <Pie data={folded} dataKey="value" nameKey="key" isAnimationActive={false} innerRadius="62%" outerRadius="100%" paddingAngle={2} strokeWidth={0}>
             {folded.map((s) => (
               <Cell key={s.key} fill={`var(--color-${s.key})`} />
             ))}

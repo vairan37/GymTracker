@@ -1,4 +1,14 @@
-import { isoDate, startOfWeek } from "./core";
+import {
+  STATS_TIME_ZONE,
+  addDays,
+  addMonths,
+  civilDate,
+  civilKey,
+  startOfDayInstant,
+  startOfMonthCivil,
+  startOfWeekCivil,
+  type CivilDate,
+} from "./calendar";
 
 /** The period selector's choices, as they appear in `?periode=`. */
 export const PERIODS = [
@@ -17,39 +27,30 @@ export function parsePeriod(value: string | string[] | null | undefined): Period
   return PERIODS.some((p) => p.key === v) ? (v as PeriodKey) : DEFAULT_PERIOD;
 }
 
-/** Inclusive day range; `start` is null for "tout" (no lower bound). */
+/**
+ * Inclusive range of instants, bounded on Paris midnights (see calendar.ts);
+ * `start` is null for "tout" (no lower bound).
+ */
 export type DateRange = { start: Date | null; end: Date };
 
-function startOfDay(d: Date): Date {
-  const day = new Date(d);
-  day.setHours(0, 0, 0, 0);
-  return day;
+/** The instant just before the next day starts: the inclusive end of `c`. */
+function endOfDayInstant(c: CivilDate): Date {
+  return new Date(startOfDayInstant(addDays(c, 1)).getTime() - 1);
 }
 
-function endOfDay(d: Date): Date {
-  const day = new Date(d);
-  day.setHours(23, 59, 59, 999);
-  return day;
-}
-
-function addDays(d: Date, days: number): Date {
-  const next = new Date(d);
-  next.setDate(d.getDate() + days);
-  return next;
-}
-
-/** The last `days` calendar days, today included. */
+/** The last `days` calendar days (Paris), today included. */
 export function periodRange(period: PeriodKey, today: Date): DateRange {
   const days = PERIODS.find((p) => p.key === period)!.days;
-  return { start: days == null ? null : startOfDay(addDays(today, 1 - days)), end: endOfDay(today) };
+  const day = civilDate(today);
+  return { start: days == null ? null : startOfDayInstant(addDays(day, 1 - days)), end: endOfDayInstant(day) };
 }
 
 /** The range of the same length right before `period`; null for "tout". */
 export function previousRange(period: PeriodKey, today: Date): DateRange | null {
   const days = PERIODS.find((p) => p.key === period)!.days;
   if (days == null) return null;
-  const end = addDays(today, -days);
-  return { start: startOfDay(addDays(end, 1 - days)), end: endOfDay(end) };
+  const last = addDays(civilDate(today), -days);
+  return { start: startOfDayInstant(addDays(last, 1 - days)), end: endOfDayInstant(last) };
 }
 
 export function inRange(day: Date, range: DateRange): boolean {
@@ -63,8 +64,8 @@ export const BUCKET_UNIT_LABELS: Record<BucketUnit, string> = { day: "par jour",
 
 export type Bucket = { key: string; start: Date; end: Date; label: string };
 
-const dayLabel = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" });
-const monthLabel = new Intl.DateTimeFormat("fr-FR", { month: "short", year: "2-digit" });
+const dayLabel = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: STATS_TIME_ZONE });
+const monthLabel = new Intl.DateTimeFormat("fr-FR", { month: "short", year: "2-digit", timeZone: STATS_TIME_ZONE });
 
 /**
  * Chart granularity for a range: days for a week, weeks up to ~6 months,
@@ -79,23 +80,29 @@ export function bucketUnitFor(range: DateRange, firstDay: Date | null): BucketUn
   return "month";
 }
 
-/** Contiguous buckets covering the range, oldest first. Empty buckets are kept so charts show gaps. */
+/**
+ * Contiguous buckets covering the range, oldest first: Paris days, weeks
+ * starting on Monday, or months. Keys are the first day ("2026-10-19").
+ * Empty buckets are kept so charts show gaps.
+ */
 export function timeBuckets(range: DateRange, unit: BucketUnit, firstDay: Date | null): Bucket[] {
   const from = range.start ?? firstDay;
   if (!from || from > range.end) return [];
+  const first = civilDate(from);
+  let cursor = unit === "day" ? first : unit === "week" ? startOfWeekCivil(first) : startOfMonthCivil(first);
   const buckets: Bucket[] = [];
-  let cursor =
-    unit === "day" ? startOfDay(from) : unit === "week" ? startOfWeek(from) : new Date(from.getFullYear(), from.getMonth(), 1);
-  while (cursor <= range.end) {
-    const next =
-      unit === "day" ? addDays(cursor, 1) : unit === "week" ? addDays(cursor, 7) : new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1);
+  let start = startOfDayInstant(cursor);
+  while (start <= range.end) {
+    const next = unit === "day" ? addDays(cursor, 1) : unit === "week" ? addDays(cursor, 7) : addMonths(cursor, 1);
+    const nextStart = startOfDayInstant(next);
     buckets.push({
-      key: isoDate(cursor),
-      start: cursor,
-      end: new Date(next.getTime() - 1),
-      label: unit === "month" ? monthLabel.format(cursor) : dayLabel.format(cursor),
+      key: civilKey(cursor),
+      start,
+      end: new Date(nextStart.getTime() - 1),
+      label: unit === "month" ? monthLabel.format(start) : dayLabel.format(start),
     });
     cursor = next;
+    start = nextStart;
   }
   return buckets;
 }

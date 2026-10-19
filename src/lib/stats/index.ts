@@ -2,6 +2,8 @@
 // The server-side reader of set logs lives in @/lib/server/userSetLogs.
 export * from "./core";
 export * from "./muscles";
+export * from "./calendar";
+export * from "./equipment";
 export * from "./period";
 export * from "./dataset";
 export * from "./aggregate";

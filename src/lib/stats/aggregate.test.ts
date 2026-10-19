@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   countSets,
   currentWeekProgress,
+  equipmentGroupSplit,
   equipmentSplit,
   exerciseContribution,
   exerciseKeyStats,
@@ -33,9 +34,10 @@ import { toStatRows } from "./dataset";
 import { periodRange, previousRange, timeBuckets } from "./period";
 import { dataset, set } from "@/test/statsFixtures";
 
-// Local-time days, so week boundaries don't depend on the machine's zone.
-const day = (d: number, m = 10) => `2026-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}T18:00:00`;
-const today = new Date(2026, 9, 19, 20, 0); // Monday 19 Oct is the start of its week
+// Paris wall-clock times (UTC+2 in October before the 25th): the stats
+// count days and weeks in Europe/Paris, whatever the machine's zone.
+const day = (d: number, m = 10) => `2026-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}T18:00:00+02:00`;
+const today = new Date("2026-10-19T20:00:00+02:00"); // Monday 19 Oct is the start of its week
 
 /**
  * w1 (Mon 5 Oct):  bench 60×8, 70×5 ; curl unilateral G12×10 / D10×10
@@ -107,10 +109,53 @@ describe("sessions", () => {
   it("tracks the weekly goal", () => {
     const sessions = sessionSummaries(rows, bw);
     const weeks = timeBuckets(periodRange("30j", today), "week", null);
-    const history = weeklyGoalHistory(sessions, 2, weeks);
+    const history = weeklyGoalHistory(sessions, 2, weeks, today);
     expect(history.map((w) => w.reached)).toEqual([false, false, false, true, false, false]);
+    expect(history.map((w) => w.inProgress)).toEqual([false, false, false, false, false, true]);
     expect(currentWeekProgress(sessions, 3, today)).toEqual({ sessions: 1, goal: 3, ratio: 1 / 3 });
     expect(currentWeekProgress(sessions, 0, today).ratio).toBe(0);
+  });
+
+  it("splits sets by equipment category, every category present in a fixed order", () => {
+    expect(equipmentGroupSplit(rows)).toEqual([
+      { key: "barre", label: "Barre", sets: 5 },
+      { key: "halteres", label: "Haltères", sets: 3 },
+      { key: "machine", label: "Machine / poulie", sets: 0 },
+      { key: "poids-du-corps", label: "Poids du corps", sets: 1 },
+      { key: "autres", label: "Autres", sets: 0 },
+    ]);
+  });
+
+  it("groups sets into sessions by workout, not by calendar day", () => {
+    const ds2 = dataset(
+      {
+        // Two workouts the same day are two sessions.
+        a: { day: day(14), exercises: ["bench"] },
+        b: { day: day(14), exercises: ["curl"] },
+      },
+      [
+        set({ we: "a:bench", n: 1, w: 60, r: 8 }, "2026-10-14T18:00:00+02:00"),
+        // Logged after midnight, still session a (its day is the workout's).
+        set({ we: "a:bench", n: 2, w: 60, r: 8 }, "2026-10-15T00:20:00+02:00"),
+        set({ we: "b:curl", n: 1, w: 12, r: 10 }),
+      ]
+    );
+    const sessions = sessionSummaries(toStatRows(ds2), bw);
+    expect(sessions.map((s) => [s.workoutId, s.sets])).toEqual([
+      ["a", 2],
+      ["b", 1],
+    ]);
+    expect(sessions.every((s) => s.day.getTime() === new Date(day(14)).getTime())).toBe(true);
+  });
+
+  it("counts the goal per Paris week, a Sunday 23:00 session in its own week", () => {
+    const sunday = [{ day: new Date("2026-10-18T23:00:00+02:00") }, { day: new Date("2026-10-13T19:00:00+02:00") }];
+    const weeks = timeBuckets(periodRange("30j", today), "week", null);
+    const history = weeklyGoalHistory(sunday, 2, weeks, today);
+    expect(history.find((w) => w.key === "2026-10-12")).toMatchObject({ sessions: 2, reached: true, inProgress: false });
+    expect(history.find((w) => w.key === "2026-10-19")).toMatchObject({ sessions: 0, reached: false, inProgress: true });
+    // Monday 00:30 counts in the new week.
+    expect(currentWeekProgress([{ day: new Date("2026-10-19T00:30:00+02:00") }], 3, today).sessions).toBe(1);
   });
 
   it("splits sets by equipment", () => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, XAxis, YAxis } from "recharts";
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { formatNumber } from "../format";
 import { ChartFrame, hasNoData } from "./ChartFrame";
@@ -26,6 +26,8 @@ type Props = {
   axisFormat?: (value: number) => string;
   /** Counts: whole-number ticks only. */
   integer?: boolean;
+  /** A dashed target line (vertical bars only), e.g. the weekly goal. */
+  reference?: { value: number; label: string };
   emptyMessage?: string;
   isEmpty?: boolean;
 };
@@ -44,6 +46,7 @@ export function StatsBarChart({
   format = formatNumber,
   axisFormat = formatNumber,
   integer = false,
+  reference,
   emptyMessage,
   isEmpty = hasNoData(data, series.map((s) => s.key)),
 }: Props) {
@@ -81,8 +84,17 @@ export function StatsBarChart({
           ) : (
             <>
               <XAxis dataKey={xKey} hide={mini} tickLine={false} axisLine={false} tickMargin={8} minTickGap={8} />
-              <YAxis hide={mini} tickLine={false} axisLine={false} width={36} allowDecimals={!integer} domain={integer ? [0, (max: number) => Math.max(1, max)] : undefined} tickFormatter={(v: number) => axisFormat(v)} />
+              <YAxis hide={mini} tickLine={false} axisLine={false} width={36} allowDecimals={!integer} domain={integer ? [0, (max: number) => Math.max(1, max, reference?.value ?? 0)] : undefined} tickFormatter={(v: number) => axisFormat(v)} />
             </>
+          )}
+          {reference && !horizontal && !mini && (
+            <ReferenceLine
+              y={reference.value}
+              stroke="var(--foreground)"
+              strokeOpacity={0.5}
+              strokeDasharray="4 4"
+              label={{ value: reference.label, position: "insideTopRight", fontSize: 11, fill: "var(--muted)" }}
+            />
           )}
           {!mini && (
             <ChartTooltip cursor content={<ChartTooltipContent formatter={tooltipRow(config, format)} />} />

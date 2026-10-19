@@ -1,9 +1,12 @@
 // Display formatting shared by the stats pages (French, hard-coded for now).
+// Dates are shown on a Paris wall clock, like the stats count them.
+import { STATS_TIME_ZONE } from "@/lib/stats/calendar";
 
 const number1 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 const integer = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
-const shortDate = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" });
-const dateTime = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const shortDate = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: STATS_TIME_ZONE });
+const longDate = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short", timeZone: STATS_TIME_ZONE });
+const dateTime = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: STATS_TIME_ZONE });
 const relative = new Intl.RelativeTimeFormat("fr-FR", { numeric: "auto" });
 
 export function formatLoad(kg: number | null, unit = "kg"): string {
@@ -22,6 +25,12 @@ export function formatNumber(n: number): string {
 
 export function formatShortDate(d: Date): string {
   return shortDate.format(d);
+}
+
+/** "Lun. 19 oct." — only the first letter capitalized. */
+export function formatDayDate(d: Date): string {
+  const text = longDate.format(d);
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 export function formatDateTime(d: Date): string {

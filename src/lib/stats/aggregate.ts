@@ -1,8 +1,6 @@
 import { groupSets, isMainStep, sidesOf, type SetGroup, type Side } from "@/lib/sets";
 import {
   effectiveWeight,
-  isoDate,
-  startOfWeek,
   summarizeSets,
   volumeOf,
   type LiftStats,
@@ -10,6 +8,8 @@ import {
   type SetsSummary,
 } from "./core";
 import type { StatRow } from "./dataset";
+import { weekKeyOf } from "./calendar";
+import { EQUIPMENT_GROUPS, equipmentGroupOf, type EquipmentGroupKey } from "./equipment";
 import { MUSCLE_GROUPS, MUSCLE_ZONES, type MuscleSlug, type MuscleZone } from "./muscles";
 import { bucketIndexOf, inRange, weeksIn, type Bucket, type DateRange } from "./period";
 
@@ -83,8 +83,12 @@ export function sessionSummaries(rows: readonly StatRow[], bodyWeightKg: number 
       volume: totalVolume(sessionRows, bodyWeightKg),
       sets: groupSets(sessionRows).length,
       muscles: Array.from(setsPerMuscle).sort((a, b) => b[1] - a[1]).map(([m]) => m),
+      lastSetAt: Math.max(...sessionRows.map((r) => r.createdAt.getTime())),
     };
-  }).sort((a, b) => b.day.getTime() - a.day.getTime());
+  })
+    // Same day: the session logged last comes first.
+    .sort((a, b) => b.day.getTime() - a.day.getTime() || b.lastSetAt - a.lastSetAt)
+    .map(({ workoutId, name, day, volume, sets, muscles }) => ({ workoutId, name, day, volume, sets, muscles }));
 }
 
 export type BucketValue = { key: string; label: string; value: number };
@@ -107,24 +111,52 @@ export function sessionsByBucket(sessions: readonly { day: Date }[], buckets: re
   return values;
 }
 
-export type GoalWeek = { key: string; label: string; sessions: number; goal: number; reached: boolean };
+export type GoalWeek = {
+  key: string;
+  label: string;
+  sessions: number;
+  goal: number;
+  reached: boolean;
+  /** The week holding `today`: not over yet, so "not reached" isn't a miss. */
+  inProgress: boolean;
+};
 
-/** Sessions per week against the weekly goal. `weeks` are week buckets (see timeBuckets). */
-export function weeklyGoalHistory(sessions: readonly { day: Date }[], weeklyGoal: number, weeks: readonly Bucket[]): GoalWeek[] {
+/**
+ * Sessions per Paris week (Monday to Sunday) against the weekly goal.
+ * `weeks` are week buckets (timeBuckets with "week").
+ */
+export function weeklyGoalHistory(
+  sessions: readonly { day: Date }[],
+  weeklyGoal: number,
+  weeks: readonly Bucket[],
+  today: Date
+): GoalWeek[] {
+  const current = weekKeyOf(today);
   return sessionsByBucket(sessions, weeks).map((w) => ({
     key: w.key,
     label: w.label,
     sessions: w.value,
     goal: weeklyGoal,
     reached: w.value >= weeklyGoal,
+    inProgress: w.key === current,
   }));
 }
 
-/** Sessions done this week (Monday to today) against the goal. */
+/** Sessions done this Paris week (Monday to today) against the goal. */
 export function currentWeekProgress(sessions: readonly { day: Date }[], weeklyGoal: number, today: Date) {
-  const week = isoDate(startOfWeek(today));
-  const done = sessions.filter((s) => isoDate(startOfWeek(s.day)) === week && s.day <= today).length;
+  const week = weekKeyOf(today);
+  const done = sessions.filter((s) => weekKeyOf(s.day) === week && s.day <= today).length;
   return { sessions: done, goal: weeklyGoal, ratio: weeklyGoal > 0 ? Math.min(1, done / weeklyGoal) : 0 };
+}
+
+/** Distinct sets per equipment category, every category present, in EQUIPMENT_GROUPS order. */
+export function equipmentGroupSplit(rows: readonly StatRow[]): { key: EquipmentGroupKey; label: string; sets: number }[] {
+  const counts = new Map<EquipmentGroupKey, number>();
+  for (const set of groupSets(rows)) {
+    const key = equipmentGroupOf(set.main.equipment);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return EQUIPMENT_GROUPS.map((g) => ({ key: g.key, label: g.label, sets: counts.get(g.key) ?? 0 }));
 }
 
 /** Distinct sets per equipment, most used first. */

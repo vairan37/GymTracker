@@ -1,5 +1,5 @@
-import { ComingSoon } from "@/components/stats/ComingSoon";
+import { SessionsOverview } from "@/components/stats/sessions/SessionsOverview";
 
-export default function Page() {
-  return <ComingSoon step={5} />;
+export default function StatsSessionsPage() {
+  return <SessionsOverview />;
 }
