@@ -1,4 +1,5 @@
 import { groupSets, isMainStep, sidesOf, type SetRowKey, type Side, type SidedRow } from "@/lib/sets";
+import { addDays, civilDate, civilKey, startOfWeekCivil, weekKeyOf } from "./calendar";
 
 /**
  * One logged row. A drop set spans several rows (one per step): volume adds
@@ -74,19 +75,21 @@ export function startOfWeek(d: Date): Date {
 /**
  * Consecutive weeks (starting this week, going backward) where the session
  * count meets `weeklyGoal`. Breaks as soon as one week falls short — no
- * partial credit for a week still in progress.
+ * partial credit for a week still in progress. Weeks run Monday to Sunday
+ * on a Paris wall clock (calendar.ts), not in the server's zone: a session
+ * at 00:30 on a Monday belongs to that Monday's week even on a UTC server.
  */
 export function computeStreakWeeks(sessionDays: Date[], weeklyGoal: number, today: Date): number {
   const weekCounts = new Map<string, number>();
   for (const day of sessionDays) {
-    const key = isoDate(startOfWeek(day));
+    const key = weekKeyOf(day);
     weekCounts.set(key, (weekCounts.get(key) ?? 0) + 1);
   }
   let streak = 0;
-  const cursor = startOfWeek(today);
-  while ((weekCounts.get(isoDate(cursor)) ?? 0) >= weeklyGoal) {
+  let cursor = startOfWeekCivil(civilDate(today));
+  while ((weekCounts.get(civilKey(cursor)) ?? 0) >= weeklyGoal) {
     streak++;
-    cursor.setDate(cursor.getDate() - 7);
+    cursor = addDays(cursor, -7);
   }
   return streak;
 }
