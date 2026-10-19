@@ -15,6 +15,13 @@
   --neutral-200: #efe8e6;
   --neutral-300: #e2d8d5;
 
+  /* Chart series, amber preset (see CHART_ORDERS in src/lib/theme.ts). */
+  --chart-1: #eb6834;
+  --chart-2: #2a78d6;
+  --chart-3: #1baf7a;
+  --chart-4: #eda100;
+  --chart-5: #e87ba4;
+
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
@@ -36,6 +43,13 @@
   --color-muted: var(--muted);
   --color-neutral-200: var(--neutral-200);
   --color-neutral-300: var(--neutral-300);
+  /* shadcn/ui components name secondary text muted-foreground. */
+  --color-muted-foreground: var(--muted);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
 
   --radius-sm: var(--radius-sm);
   --radius-md: var(--radius-md);
@@ -63,6 +77,11 @@
     --muted: #b3a5a2;
     --neutral-200: #34292c;
     --neutral-300: #453a3d;
+    --chart-1: #d95926;
+    --chart-2: #3987e5;
+    --chart-3: #199e70;
+    --chart-4: #c98500;
+    --chart-5: #d55181;
   }
 }
 

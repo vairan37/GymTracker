@@ -3,20 +3,20 @@ import { prisma } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
 import { nameFromEmail } from "@/lib/user";
 import {
-  getUserSetLogs,
   volumeOf,
-  isoDate,
-  startOfWeek,
   computeStreakWeeks,
-  findRecentPr,
+  inRange,
+  latestPrInRange,
+  periodRange,
 } from "@/lib/stats";
+import { formatParisDate, weekStrip } from "@/lib/dates";
+import { getUserSetLogs } from "@/lib/server/userSetLogs";
 import { StartWorkoutButton } from "@/components/workouts/StartWorkoutButton";
 import { SIDE_LABELS } from "@/lib/sets";
 
 export const dynamic = "force-dynamic";
 
 const WEEKDAY_SHORT = ["L", "M", "M", "J", "V", "S", "D"];
-const dateFormatter = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" });
 
 export default async function HomePage() {
   const userId = await requireUserId();
@@ -43,24 +43,17 @@ export default async function HomePage() {
 
   const { name } = nameFromEmail(user.email);
   const today = new Date();
-  const todayIso = isoDate(today);
   const sessionDays = sessions.map((s) => s.date ?? s.createdAt);
-  const sessionDaysIso = new Set(sessionDays.map(isoDate));
-
-  const monday = startOfWeek(today);
-  const weekDays = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(monday);
-    d.setDate(monday.getDate() + i);
-    const iso = isoDate(d);
-    return { key: iso, label: WEEKDAY_SHORT[i], num: d.getDate(), isToday: iso === todayIso, has: sessionDaysIso.has(iso) };
-  });
+  // Days and weeks on a Paris wall clock (the server runs in UTC).
+  const weekDays = weekStrip(sessionDays, today).map((d, i) => ({ ...d, label: WEEKDAY_SHORT[i] }));
 
   const streakWeeks = computeStreakWeeks(sessionDays, user.weeklyGoal, today);
-  const thirtyDaysAgo = new Date(today);
-  thirtyDaysAgo.setDate(today.getDate() - 30);
-  const sessionsLast30d = sessions.filter((s) => (s.date ?? s.createdAt) >= thirtyDaysAgo).length;
+  // The same 30 Paris days as the stats' "30j" period.
+  const last30d = periodRange("30j", today);
+  const sessionsLast30d = sessionDays.filter((d) => inRange(d, last30d)).length;
   const totalVolume = logs.reduce((acc, l) => acc + volumeOf(l, user.bodyWeightKg), 0);
-  const recentPr = findRecentPr(logs, user.bodyWeightKg);
+  // Same "dernier PR" as the stats: an exercise's first session is a baseline, not a PR.
+  const recentPr = latestPrInRange(logs, periodRange("tout", today), user.bodyWeightKg);
   const nextTemplate = templates[0];
 
   return (
@@ -121,8 +114,8 @@ export default async function HomePage() {
           </h2>
           <div className="flex items-center justify-between rounded-lg bg-accent-100 p-4">
             <div>
-              <span className="font-heading text-base font-bold">{recentPr.exerciseName}</span>
-              <div className="text-sm text-muted">{dateFormatter.format(recentPr.day)}</div>
+              <span className="font-heading text-base font-bold">{recentPr.name}</span>
+              <div className="text-sm text-muted">{formatParisDate(recentPr.day, { day: "numeric", month: "short" })}</div>
             </div>
             <span className="font-heading text-lg font-extrabold text-accent">
               {recentPr.side !== "both" && `${SIDE_LABELS[recentPr.side]} `}

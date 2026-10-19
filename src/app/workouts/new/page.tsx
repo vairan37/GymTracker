@@ -3,13 +3,16 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
+import { parisTodayIso } from "@/lib/dates";
 
 type CreationMode = "exercises" | "muscles";
 
 export default function NewWorkoutPage() {
   const router = useRouter();
   const [name, setName] = useState("");
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  // Today in Paris: toISOString() would give the UTC date, i.e. yesterday
+  // between midnight and 2 a.m.
+  const [date, setDate] = useState(() => parisTodayIso());
   const [isTemplate, setIsTemplate] = useState(false);
   const [mode, setMode] = useState<CreationMode>("exercises");
   const [submitting, setSubmitting] = useState(false);

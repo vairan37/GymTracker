@@ -4,16 +4,13 @@ import { prisma } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
 import { DeleteWorkoutButton } from "@/components/workouts/DeleteWorkoutButton";
 import { StartWorkoutButton } from "@/components/workouts/StartWorkoutButton";
+import { formatParisDate } from "@/lib/dates";
 
 export const dynamic = "force-dynamic";
 
 function formatDate(date: Date | null) {
   if (!date) return null;
-  return new Intl.DateTimeFormat("fr-FR", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(date);
+  return formatParisDate(date, { day: "numeric", month: "short", year: "numeric" });
 }
 
 export default async function WorkoutsPage() {

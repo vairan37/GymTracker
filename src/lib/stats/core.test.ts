@@ -1,7 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-
-vi.mock("@/lib/db", () => ({ prisma: {} }));
-const { summarizeSets, findRecentPr } = await import("./stats");
+import { describe, expect, it } from "vitest";
+import { summarizeSets, computeStreakWeeks } from "./core";
 
 const r = (setNumber: number, dropIndex: number, weight: number, reps: number, setType = dropIndex > 0 ? "drop" : "normal") => ({
   workoutExerciseId: "we",
@@ -87,28 +85,26 @@ describe("summarizeSets — unilateral", () => {
   });
 });
 
-describe("findRecentPr", () => {
-  it("ignores drop steps", () => {
-    const day = new Date("2026-10-01");
-    const base = { exerciseId: "e", exerciseName: "Curl", target: "", equipment: "dumbbell", createdAt: day, workoutId: "w", workoutName: "", day };
-    const pr = findRecentPr([
-      { ...base, ...r(1, 0, 20, 8, "drop") },
-      // A heavier value on a drop step must never count as a record.
-      { ...base, ...r(1, 1, 25, 8) },
-    ]);
-    expect(pr?.weight).toBe(20);
+describe("computeStreakWeeks — Paris weeks on a UTC server", () => {
+  // The suite runs with TZ=UTC, like the server: these are Paris wall-clock times.
+  const paris = (iso: string) => new Date(`${iso}+02:00`);
+
+  it("counts a Monday 00:30 session in the new week (22:30 UTC on Sunday)", () => {
+    const sessions = [paris("2026-10-12T19:00:00"), paris("2026-10-19T00:30:00")];
+    // Goal 1: the week of the 12th and the week of the 19th are both met.
+    expect(computeStreakWeeks(sessions, 1, paris("2026-10-19T10:00:00"))).toBe(2);
   });
 
-  it("keeps unilateral records apart from bilateral ones", () => {
-    const old = new Date("2026-09-01");
-    const recent = new Date("2026-10-01");
-    const base = { exerciseId: "e", exerciseName: "Curl", target: "", equipment: "dumbbell", workoutId: "w", workoutName: "" };
-    const pr = findRecentPr([
-      { ...base, ...r(1, 0, 30, 8), createdAt: old, day: old },
-      // 14 kg per arm is far below the 30 kg bilateral record, yet it is the
-      // first — so a record — on the left side.
-      { ...base, ...u(1, 0, [14, 8], [12, 8]), createdAt: recent, day: recent },
-    ]);
-    expect(pr).toMatchObject({ weight: 14, side: "left" });
+  it("keeps a Sunday 23:00 session in its own week", () => {
+    const sessions = [paris("2026-10-13T19:00:00"), paris("2026-10-18T23:00:00")];
+    expect(computeStreakWeeks(sessions, 2, paris("2026-10-18T23:30:00"))).toBe(1);
+    // On Monday the new week has nothing yet: no partial credit, the streak is 0.
+    expect(computeStreakWeeks(sessions, 2, paris("2026-10-19T00:30:00"))).toBe(0);
+  });
+
+  it("walks back across the October DST change", () => {
+    // Weeks of 19 Oct (UTC+2 then +1 from Sunday 25) and 26 Oct (UTC+1).
+    const sessions = [new Date("2026-10-25T22:30:00Z") /* Sun 25, 23:30 Paris */, new Date("2026-10-25T23:30:00Z") /* Mon 26, 00:30 Paris */];
+    expect(computeStreakWeeks(sessions, 1, new Date("2026-10-26T12:00:00Z"))).toBe(2);
   });
 });

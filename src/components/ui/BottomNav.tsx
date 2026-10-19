@@ -9,7 +9,8 @@ const items = [
   { href: "/", label: "Accueil", icon: <Home className="h-5 w-5" />, exact: true },
   { href: "/workouts", label: "Séances", icon: <Dumbbell className="h-5 w-5" /> },
   { href: "/exercises", label: "Exercices", icon: <BookOpen className="h-5 w-5" /> },
-  { href: "/history", label: "Progrès", icon: <ChartNoAxesCombined className="h-5 w-5" /> },
+  // Active on every /stats/* page (prefix match below).
+  { href: "/stats", label: "Stats", icon: <ChartNoAxesCombined className="h-5 w-5" /> },
   { href: "/account", label: "Profil", icon: <User className="h-5 w-5" /> },
 ];
 

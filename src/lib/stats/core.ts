@@ -1,5 +1,5 @@
-import { prisma } from "@/lib/db";
-import { groupSets, isMainStep, sidesOf, type SetRowKey, type Side, type SidedRow } from "@/lib/sets";
+import { groupSets, isMainStep, sidesOf, type SetRowKey, type SidedRow } from "@/lib/sets";
+import { addDays, civilDate, civilKey, startOfWeekCivil, weekKeyOf } from "./calendar";
 
 /**
  * One logged row. A drop set spans several rows (one per step): volume adds
@@ -31,41 +31,6 @@ export type UserSetLogRow = {
   day: Date;
 };
 
-export async function getUserSetLogs(userId: string): Promise<UserSetLogRow[]> {
-  const logs = await prisma.setLog.findMany({
-    where: { workoutExercise: { workout: { userId } } },
-    include: {
-      workoutExercise: {
-        include: {
-          exercise: { select: { id: true, name: true, target: true, equipment: true } },
-          workout: { select: { id: true, name: true, date: true, createdAt: true } },
-        },
-      },
-    },
-    orderBy: { createdAt: "asc" },
-  });
-
-  return logs.map((l) => ({
-    workoutExerciseId: l.workoutExerciseId,
-    setNumber: l.setNumber,
-    setType: l.setType,
-    dropIndex: l.dropIndex,
-    unilateral: l.unilateral,
-    repsRight: l.repsRight,
-    weightRight: l.weightRight,
-    exerciseId: l.workoutExercise.exercise.id,
-    exerciseName: l.workoutExercise.exercise.name,
-    target: l.workoutExercise.exercise.target,
-    equipment: l.workoutExercise.exercise.equipment,
-    weight: l.weight,
-    reps: l.reps,
-    createdAt: l.createdAt,
-    workoutId: l.workoutExercise.workout.id,
-    workoutName: l.workoutExercise.workout.name,
-    day: l.workoutExercise.workout.date ?? l.workoutExercise.workout.createdAt,
-  }));
-}
-
 export function isBodyweightRow(row: Pick<UserSetLogRow, "equipment">): boolean {
   return row.equipment?.toLowerCase() === "body weight";
 }
@@ -95,62 +60,26 @@ export function volumeOf(
   );
 }
 
-export function isoDate(d: Date): string {
-  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-}
-
-export function startOfWeek(d: Date): Date {
-  const dow = (d.getDay() + 6) % 7; // Monday = 0
-  const monday = new Date(d);
-  monday.setHours(0, 0, 0, 0);
-  monday.setDate(d.getDate() - dow);
-  return monday;
-}
-
 /**
  * Consecutive weeks (starting this week, going backward) where the session
  * count meets `weeklyGoal`. Breaks as soon as one week falls short — no
- * partial credit for a week still in progress.
+ * partial credit for a week still in progress. Weeks run Monday to Sunday
+ * on a Paris wall clock (calendar.ts), not in the server's zone: a session
+ * at 00:30 on a Monday belongs to that Monday's week even on a UTC server.
  */
 export function computeStreakWeeks(sessionDays: Date[], weeklyGoal: number, today: Date): number {
   const weekCounts = new Map<string, number>();
   for (const day of sessionDays) {
-    const key = isoDate(startOfWeek(day));
+    const key = weekKeyOf(day);
     weekCounts.set(key, (weekCounts.get(key) ?? 0) + 1);
   }
   let streak = 0;
-  const cursor = startOfWeek(today);
-  while ((weekCounts.get(isoDate(cursor)) ?? 0) >= weeklyGoal) {
+  let cursor = startOfWeekCivil(civilDate(today));
+  while ((weekCounts.get(civilKey(cursor)) ?? 0) >= weeklyGoal) {
     streak++;
-    cursor.setDate(cursor.getDate() - 7);
+    cursor = addDays(cursor, -7);
   }
   return streak;
-}
-
-/**
- * The most recently achieved all-time PR (max weight ever, main steps only)
- * across all exercises. Each side of unilateral sets has its own record, so
- * a one-arm set never beats or is beaten by a two-arm one.
- */
-export function findRecentPr(
-  allLogs: UserSetLogRow[],
-  userBodyWeightKg: number | null = null
-): { exerciseName: string; weight: number; day: Date; side: Side } | null {
-  const entries = allLogs.filter(isMainStep).flatMap((l) =>
-    sidesOf(l).flatMap(({ side, weight }) => {
-      const w = effectiveWeight({ weight, equipment: l.equipment }, userBodyWeightKg);
-      return w == null ? [] : [{ key: `${l.exerciseId}:${side}`, exerciseName: l.exerciseName, weight: w, day: l.day, side }];
-    })
-  );
-  const maxByKey = new Map<string, number>();
-  for (const e of entries) maxByKey.set(e.key, Math.max(maxByKey.get(e.key) ?? -Infinity, e.weight));
-  let best: { exerciseName: string; weight: number; day: Date; side: Side } | null = null;
-  for (const e of entries) {
-    if (e.weight === maxByKey.get(e.key) && (!best || e.day > best.day)) {
-      best = { exerciseName: e.exerciseName, weight: e.weight, day: e.day, side: e.side };
-    }
-  }
-  return best;
 }
 
 /** Estimated one-rep max (Epley): weight × (1 + reps / 30). */
