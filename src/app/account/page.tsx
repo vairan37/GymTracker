@@ -125,7 +125,7 @@ export default async function AccountPage() {
         <h2 className="text-xs font-heading font-bold uppercase tracking-wide text-muted">Activité</h2>
         <span className="text-xs text-muted">{contribCount} séances</span>
       </div>
-      <div className="mt-2 flex gap-1.5 overflow-x-auto no-scrollbar">
+      <div className="mt-2 flex gap-1.5">
         <div className="flex flex-none flex-col gap-[3px] pt-[19px]">
           {WEEKDAY_SHORT.map((l, i) => (
             <div key={i} className="flex h-4 w-3.5 items-center text-[9px] text-muted">
@@ -133,7 +133,10 @@ export default async function AccountPage() {
             </div>
           ))}
         </div>
-        <div className="flex-1 overflow-x-auto no-scrollbar" dir="rtl">
+        {/* The negative margin + padding pair leaves room for the selected
+            cell's pop (scale up to 1.35) without moving the grid: the scroll
+            container clips at its padding edge. */}
+        <div className="-mx-1 -mb-1 min-w-0 flex-1 overflow-x-auto px-1 pb-1 no-scrollbar" dir="rtl">
           <div className="mb-1 flex gap-[3px]" dir="ltr" style={{ width: "max-content" }}>
             {weekLabels.map((w) => (
               <div key={w.key} className="w-4 flex-none text-[9px] text-muted">
