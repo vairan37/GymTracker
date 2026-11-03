@@ -35,23 +35,32 @@ const differs = (right: number | null, left: number | null) => (right !== left ?
  * its steps as logged (both sides when unilateral); one from this session
  * keeps its step count and re-derives the steps from the main inputs.
  * Nothing to start from: unchanged inputs, steps from the plan.
+ * A bodyweight exercise with a known body weight always starts from the
+ * current body weight, so a weigh-in carries over to the next session.
  */
 export function composerDefaults({
   setNumber,
   plan,
   previous,
   history,
+  bodyWeightKg = null,
 }: {
   setNumber: number;
   plan: SetPlan;
   previous: SetSource | null;
   history: readonly (SetSource & { setNumber: number })[];
+  /** Set for a bodyweight exercise when the user's weight is known. */
+  bodyWeightKg?: number | null;
 }): ComposerDefaults {
   const sameNumber = history.find((h) => h.setNumber === setNumber) ?? null;
   const source = sameNumber ?? previous ?? history[history.length - 1] ?? null;
   const fromHistory = source != null && source !== previous;
 
-  const main = source?.steps[0] ?? null;
+  const logged = source?.steps[0] ?? null;
+  const main =
+    bodyWeightKg == null
+      ? logged
+      : { reps: logged?.reps ?? null, weight: bodyWeightKg, repsRight: logged?.repsRight ?? null, weightRight: bodyWeightKg };
   const unilateral = source?.unilateral ?? false;
   const right =
     unilateral && main

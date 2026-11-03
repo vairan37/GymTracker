@@ -99,4 +99,22 @@ describe("composerDefaults", () => {
       { reps: null, weight: null, repsRight: null, weightRight: null },
     ]);
   });
+
+  it("bodyweight exercise: starts from the current body weight, not last time's", () => {
+    // Pull-ups logged at 70 kg; the user now weighs 75 kg.
+    const history = [set(1, { steps: [step(8, 70)] })];
+    const d = composerDefaults({ setNumber: 1, plan: plan(), previous: null, history, bodyWeightKg: 75 });
+    expect(d.main).toEqual({ reps: 8, weight: 75 });
+  });
+
+  it("bodyweight exercise never done: starts from the body weight", () => {
+    const d = composerDefaults({ setNumber: 1, plan: plan(), previous: null, history: [], bodyWeightKg: 75 });
+    expect(d.main).toEqual({ reps: null, weight: 75 });
+  });
+
+  it("bodyweight unilateral: the right side follows the body weight too", () => {
+    const history = [set(1, { unilateral: true, steps: [step(8, 70, 6, 70)] })];
+    const d = composerDefaults({ setNumber: 1, plan: plan(), previous: null, history, bodyWeightKg: 75 });
+    expect(d.right).toEqual({ reps: 6, weight: null });
+  });
 });

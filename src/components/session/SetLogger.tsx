@@ -70,6 +70,7 @@ export function SetLogger({
       plan: item,
       previous: previous && { setType: previous.setType, unilateral: previous.main.unilateral, steps: previous.steps },
       history: item.lastTime,
+      bodyWeightKg: hasBodyWeight ? userBodyWeightKg : null,
     });
   }
 
