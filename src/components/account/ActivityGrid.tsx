@@ -39,7 +39,7 @@ export function ActivityGrid({
             onClick={() => handleSelect(d)}
             className={clsx(
               "h-4 w-4 rounded ring-foreground transition-[scale] duration-100 active:scale-90",
-              isSelected && "relative z-10 ring-2 animate-cell-pop"
+              isSelected && "relative z-10 ring-2 ring-inset animate-cell-pop"
             )}
             style={{ background: d.bg }}
           />
