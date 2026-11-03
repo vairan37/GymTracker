@@ -28,7 +28,7 @@ export function ActivityGrid({ days }: { days: { key: string; title: string; bg:
           type="button"
           title={d.title}
           onClick={() => handleSelect(d)}
-          className={clsx("h-4 w-4 rounded ring-foreground", selected === d.key && "ring-2")}
+          className={clsx("h-4 w-4 rounded ring-foreground", selected === d.key && "ring-2 ring-inset")}
           style={{ background: d.bg }}
         />
       ))}
