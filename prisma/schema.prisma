@@ -9,25 +9,27 @@ datasource db {
 }
 
 model User {
-  id             String   @id @default(cuid())
-  email          String   @unique
-  passwordHash   String
-  createdAt      DateTime @default(now())
-  units          String   @default("kg")
-  weeklyGoal     Int      @default(4)
-  bodyWeightKg   Float?
-  weightStepKg   Float    @default(1.5)
-  secondaryColor String   @default("amber")
-  theme          String   @default("system")
+  id                String    @id @default(cuid())
+  email             String    @unique
+  passwordHash      String
+  createdAt         DateTime  @default(now())
+  units             String    @default("kg")
+  weeklyGoal        Int       @default(4)
+  bodyWeightKg      Float?
+  weightStepKg      Float     @default(1.5)
+  secondaryColor    String    @default("amber")
+  theme             String    @default("system")
   // When the user accepted the privacy policy at signup; null for accounts
   // created before the checkbox existed.
   privacyAcceptedAt DateTime?
 
-  workouts Workout[]
+  workouts        Workout[]
+  ownedExercises  Exercise[]
+  customExercises CustomExercise[]
 }
 
 model Exercise {
-  id                 String   @id
+  id                 String          @id
   name               String
   category           String
   bodyPart           String
@@ -40,12 +42,40 @@ model Exercise {
   image              String
   gifUrl             String
   attribution        String
+  // Null for the shared catalogue. Set on a user's custom exercise (see
+  // CustomExercise), which only its owner can see.
+  ownerId            String?
+  owner              User?           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  custom             CustomExercise?
 
   workoutExercises WorkoutExercise[]
 
+  @@index([ownerId])
   @@index([category])
   @@index([equipment])
   @@index([target])
+}
+
+/// What the user typed when creating a custom exercise. Each one is mirrored
+/// by an Exercise row (id "custom_…", ownerId set) so workouts, history and
+/// stats work on it like on any catalogue exercise.
+model CustomExercise {
+  id           String   @id @default(cuid())
+  exerciseId   String   @unique
+  exercise     Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+  ownerId      String
+  owner        User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name         String
+  // A MUSCLE_GROUPS slug (src/lib/stats/muscles.ts).
+  muscleGroup  String
+  equipment    String
+  instructions String
+  // Uploaded to Vercel Blob or pasted by the user; null shows the placeholder.
+  imageUrl     String?
+  imageKind    String? // "upload" | "url"
+  createdAt    DateTime @default(now())
+
+  @@index([ownerId])
 }
 
 model Workout {
@@ -66,29 +96,29 @@ model Workout {
 }
 
 model WorkoutExercise {
-  id          String   @id @default(cuid())
-  workoutId   String
-  workout     Workout  @relation(fields: [workoutId], references: [id], onDelete: Cascade)
-  exerciseId  String
-  exercise    Exercise @relation(fields: [exerciseId], references: [id])
-  order       Int
-  plannedSets Int
+  id             String    @id @default(cuid())
+  workoutId      String
+  workout        Workout   @relation(fields: [workoutId], references: [id], onDelete: Cascade)
+  exerciseId     String
+  exercise       Exercise  @relation(fields: [exerciseId], references: [id])
+  order          Int
+  plannedSets    Int
   // Planned set type (see SET_TYPES in src/lib/sets.ts). The drop* fields
   // only matter when it is "drop": how many steps each drop set has (main
   // step included), how much the weight drops per step, and whether every
   // planned set or only the last one is a drop set.
-  plannedSetType String @default("normal")
-  dropSteps      Int    @default(3)
-  dropAmount     Float  @default(20)
-  dropUnit       String @default("percent") // "percent" | "kg"
-  dropScope      String @default("last") // "last" | "all"
+  plannedSetType String    @default("normal")
+  dropSteps      Int       @default(3)
+  dropAmount     Float     @default(20)
+  dropUnit       String    @default("percent") // "percent" | "kg"
+  dropScope      String    @default("last") // "last" | "all"
   // Denormalized for the "last time this exercise was done" lookup, which
   // needs one index over (user, exercise, date) — data spread over Workout,
   // WorkoutExercise and SetLog otherwise. userId copies workout.userId;
   // lastSetAt is the newest set's createdAt (null while nothing is logged),
   // kept up to date by the set sync.
-  userId    String?
-  lastSetAt DateTime?
+  userId         String?
+  lastSetAt      DateTime?
 
   setLogs SetLog[]
 
