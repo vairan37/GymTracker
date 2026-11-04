@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
+import { visibleExercises } from "@/lib/server/customExercises";
 
 const addSchema = z.object({
   exerciseIds: z.array(z.string().min(1)).min(1).max(50),
@@ -43,9 +44,19 @@ export async function POST(
   });
   let nextOrder = (last?.order ?? -1) + 1;
 
+  // Another user's custom exercise is skipped like an unknown id.
+  const visibleIds = new Set(
+    (
+      await prisma.exercise.findMany({
+        where: { id: { in: exerciseIds }, ...visibleExercises(userId) },
+        select: { id: true },
+      })
+    ).map((e) => e.id)
+  );
+
   const created = [];
   for (const exerciseId of exerciseIds) {
-    if (existingIds.has(exerciseId)) continue;
+    if (existingIds.has(exerciseId) || !visibleIds.has(exerciseId)) continue;
     const we = await prisma.workoutExercise.create({
       data: { workoutId, userId, exerciseId, plannedSets, order: nextOrder },
       include: { exercise: true },

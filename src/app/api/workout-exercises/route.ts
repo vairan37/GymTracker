@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
+import { visibleExercises } from "@/lib/server/customExercises";
 
 const createSchema = z.object({
   workoutId: z.string().min(1),
@@ -20,8 +21,12 @@ export async function POST(request: NextRequest) {
   }
   const { workoutId, exerciseId, plannedSets } = parsed.data;
 
-  const workout = await prisma.workout.findFirst({ where: { id: workoutId, userId } });
-  if (!workout) {
+  const [workout, exercise] = await Promise.all([
+    prisma.workout.findFirst({ where: { id: workoutId, userId } }),
+    // Another user's custom exercise is as good as missing.
+    prisma.exercise.findFirst({ where: { id: exerciseId, ...visibleExercises(userId) }, select: { id: true } }),
+  ]);
+  if (!workout || !exercise) {
     return NextResponse.json({ error: "not found" }, { status: 404 });
   }
 

@@ -5,7 +5,10 @@ export type ExerciseSummary = {
   bodyPart: string;
   equipment: string;
   target: string;
+  /** Empty when there is no image: show ExerciseImage's placeholder. */
   image: string;
+  /** The user's own exercise (CustomExercise), not the catalogue. */
+  isCustom?: boolean;
 };
 
 export type ExerciseDetail = ExerciseSummary & {
