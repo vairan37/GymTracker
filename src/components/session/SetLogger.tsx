@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import Image from "next/image";
+import { ExerciseImage } from "@/components/exercises/ExerciseImage";
 import { Check, Clock, Link2, Link2Off, Plus, X } from "lucide-react";
 import clsx from "clsx";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -181,14 +181,7 @@ export function SetLogger({
   return (
     <div>
       <div className="flex items-center gap-3 pt-1">
-        <Image
-          src={item.exercise.image}
-          alt=""
-          width={48}
-          height={48}
-          unoptimized
-          className="h-12 w-12 shrink-0 rounded-lg object-cover bg-surface"
-        />
+        <ExerciseImage src={item.exercise.image} alt="" size={48} className="h-12 w-12 shrink-0 rounded-lg object-cover bg-surface" />
         <div className="min-w-0">
           <p className="truncate font-semibold">{item.exercise.name}</p>
           <p className="text-sm text-muted">

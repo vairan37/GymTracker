@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Image from "next/image";
+import { ExerciseImage } from "@/components/exercises/ExerciseImage";
+import { CustomBadge } from "@/components/exercises/CustomBadge";
 import { Info } from "lucide-react";
 import { ExerciseDetailSheet } from "./ExerciseDetailSheet";
 import type { ExerciseSummary } from "@/lib/types";
@@ -74,16 +75,12 @@ export function ExercisePicker({
                 onClick={() => onAdd(exercise)}
                 className="flex min-w-0 flex-1 items-center gap-3 text-left active:scale-[0.98] transition-transform"
               >
-                <Image
-                  src={exercise.image}
-                  alt=""
-                  width={48}
-                  height={48}
-                  unoptimized
-                  className="h-12 w-12 shrink-0 rounded-lg object-cover bg-background"
-                />
+                <ExerciseImage src={exercise.image} alt="" size={48} className="h-12 w-12 shrink-0 rounded-lg object-cover bg-background" />
                 <div className="min-w-0">
-                  <p className="truncate font-medium">{exercise.name}</p>
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <p className="truncate font-medium">{exercise.name}</p>
+                    {exercise.isCustom && <CustomBadge />}
+                  </div>
                   <p className="truncate text-sm text-muted">
                     {exercise.target} · {exercise.equipment}
                   </p>

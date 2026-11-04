@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { ExerciseImage } from "@/components/exercises/ExerciseImage";
 import { GripVertical, X } from "lucide-react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -49,14 +49,7 @@ export function SortableExerciseItem({
       >
         <GripVertical className="h-5 w-5" />
       </button>
-      <Image
-        src={item.exercise.image}
-        alt=""
-        width={48}
-        height={48}
-        unoptimized
-        className="h-12 w-12 shrink-0 rounded-lg object-cover bg-background"
-      />
+      <ExerciseImage src={item.exercise.image} alt="" size={48} className="h-12 w-12 shrink-0 rounded-lg object-cover bg-background" />
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">{item.exercise.name}</p>
         <div className="mt-1 flex items-center gap-2">

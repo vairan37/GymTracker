@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
+import { ExerciseImage } from "@/components/exercises/ExerciseImage";
+import { CustomBadge } from "@/components/exercises/CustomBadge";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import { ChevronLeft, Check, Info } from "lucide-react";
@@ -189,16 +190,12 @@ export function MuscleSuggestForm({
                 >
                   {isChecked && <Check className="h-3.5 w-3.5" />}
                 </span>
-                <Image
-                  src={exercise.image}
-                  alt=""
-                  width={48}
-                  height={48}
-                  unoptimized
-                  className="h-12 w-12 shrink-0 rounded-lg object-cover bg-background"
-                />
+                <ExerciseImage src={exercise.image} alt="" size={48} className="h-12 w-12 shrink-0 rounded-lg object-cover bg-background" />
                 <div className="min-w-0">
-                  <p className="truncate font-medium">{exercise.name}</p>
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <p className="truncate font-medium">{exercise.name}</p>
+                    {exercise.isCustom && <CustomBadge />}
+                  </div>
                   <p className="truncate text-sm text-muted">
                     {exercise.target} · {exercise.equipment}
                   </p>

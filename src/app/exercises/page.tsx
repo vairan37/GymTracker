@@ -1,4 +1,8 @@
+import Link from "next/link";
+import { Plus } from "lucide-react";
 import { prisma } from "@/lib/db";
+import { requireUserId } from "@/lib/session";
+import { visibleExercises } from "@/lib/server/customExercises";
 import { ExerciseCard } from "@/components/exercises/ExerciseCard";
 import { FilterBar } from "@/components/exercises/FilterBar";
 import type { Prisma } from "@/generated/prisma";
@@ -7,12 +11,15 @@ export default async function ExercisesPage({
   searchParams,
 }: PageProps<"/exercises">) {
   const sp = await searchParams;
+  const userId = await requireUserId();
+  const visible = visibleExercises(userId);
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
   const category = typeof sp.category === "string" ? sp.category : undefined;
   const equipment = typeof sp.equipment === "string" ? sp.equipment : undefined;
   const target = typeof sp.target === "string" ? sp.target : undefined;
 
   const where: Prisma.ExerciseWhereInput = {
+    AND: [visible],
     ...(q ? { name: { contains: q } } : {}),
     ...(category ? { category } : {}),
     ...(equipment ? { equipment } : {}),
@@ -32,19 +39,23 @@ export default async function ExercisesPage({
         equipment: true,
         target: true,
         image: true,
+        ownerId: true,
       },
     }),
     prisma.exercise.findMany({
+      where: visible,
       distinct: ["category"],
       select: { category: true },
       orderBy: { category: "asc" },
     }),
     prisma.exercise.findMany({
+      where: visible,
       distinct: ["equipment"],
       select: { equipment: true },
       orderBy: { equipment: "asc" },
     }),
     prisma.exercise.findMany({
+      where: visible,
       distinct: ["target"],
       select: { target: true },
       orderBy: { target: "asc" },
@@ -53,7 +64,15 @@ export default async function ExercisesPage({
 
   return (
     <div className="mx-auto max-w-lg px-4">
-      <h1 className="pt-4 text-xl font-heading font-bold">Bibliothèque d&apos;exercices</h1>
+      <div className="flex items-center justify-between gap-3 pt-4">
+        <h1 className="text-xl font-heading font-bold">Bibliothèque d&apos;exercices</h1>
+        <Link
+          href="/exercises/new"
+          className="flex shrink-0 items-center gap-1 rounded-full bg-accent px-3 py-1.5 text-sm font-semibold text-accent-foreground active:scale-[0.97] transition-transform"
+        >
+          <Plus className="h-4 w-4" /> Créer
+        </Link>
+      </div>
       <FilterBar
         categories={categories.map((c) => c.category)}
         equipments={equipments.map((e) => e.equipment)}
@@ -65,7 +84,7 @@ export default async function ExercisesPage({
         <ul className="space-y-2 pb-6">
           {exercises.map((exercise) => (
             <li key={exercise.id}>
-              <ExerciseCard exercise={exercise} />
+              <ExerciseCard exercise={{ ...exercise, isCustom: exercise.ownerId != null }} />
             </li>
           ))}
         </ul>

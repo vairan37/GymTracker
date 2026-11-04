@@ -1,9 +1,11 @@
-import Image from "next/image";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, Target, Dumbbell } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
+import { visibleExercises } from "@/lib/server/customExercises";
+import { ExerciseImage } from "@/components/exercises/ExerciseImage";
+import { CustomBadge } from "@/components/exercises/CustomBadge";
 import { AddToTemplateButton } from "@/components/exercises/AddToTemplateButton";
 
 export default async function ExerciseDetailPage({
@@ -14,7 +16,7 @@ export default async function ExerciseDetailPage({
   if (!userId) redirect("/login");
 
   const [exercise, firstTemplate] = await Promise.all([
-    prisma.exercise.findUnique({ where: { id } }),
+    prisma.exercise.findFirst({ where: { id, ...visibleExercises(userId) } }),
     prisma.workout.findFirst({
       where: { userId, isTemplate: true },
       orderBy: { createdAt: "asc" },
@@ -39,17 +41,13 @@ export default async function ExerciseDetailPage({
       </div>
 
       <div className="mt-3 overflow-hidden rounded-2xl border border-border bg-surface">
-        <Image
-          src={exercise.gifUrl}
-          alt={exercise.name}
-          width={360}
-          height={360}
-          unoptimized
-          className="mx-auto h-72 w-72 object-contain"
-        />
+        <ExerciseImage src={exercise.gifUrl} alt={exercise.name} size={360} className="mx-auto h-72 w-72 object-contain" />
       </div>
 
-      <h1 className="mt-4 text-xl font-heading font-bold">{exercise.name}</h1>
+      <h1 className="mt-4 flex items-center gap-2 text-xl font-heading font-bold">
+        {exercise.name}
+        {exercise.ownerId && <CustomBadge />}
+      </h1>
 
       <div className="mt-2 flex flex-wrap gap-2 text-sm">
         <span className="flex items-center gap-1 rounded-full bg-surface border border-border px-3 py-1 capitalize">

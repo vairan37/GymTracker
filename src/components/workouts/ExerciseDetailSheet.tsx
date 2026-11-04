@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Image from "next/image";
+import { ExerciseImage } from "@/components/exercises/ExerciseImage";
+import { CustomBadge } from "@/components/exercises/CustomBadge";
 import { ArrowLeft, Target, Dumbbell } from "lucide-react";
 import type { ExerciseDetail, ExerciseSummary } from "@/lib/types";
 
@@ -54,17 +55,13 @@ export function ExerciseDetailSheet({
         {detail && (
           <>
             <div className="overflow-hidden rounded-2xl border border-border bg-surface">
-              <Image
-                src={detail.gifUrl}
-                alt={detail.name}
-                width={360}
-                height={360}
-                unoptimized
-                className="mx-auto h-64 w-64 object-contain"
-              />
+              <ExerciseImage src={detail.gifUrl} alt={detail.name} size={360} className="mx-auto h-64 w-64 object-contain" />
             </div>
 
-            <h1 className="mt-4 text-xl font-heading font-bold">{detail.name}</h1>
+            <h1 className="mt-4 flex items-center gap-2 text-xl font-heading font-bold">
+              {detail.name}
+              {detail.isCustom && <CustomBadge />}
+            </h1>
 
             <div className="mt-2 flex flex-wrap gap-2 text-sm">
               <span className="flex items-center gap-1 rounded-full border border-border bg-surface px-3 py-1 capitalize">
