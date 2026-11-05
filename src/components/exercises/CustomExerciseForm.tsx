@@ -16,6 +16,25 @@ import {
 
 type ImageMode = "none" | "upload" | "url";
 
+/** The exercise being edited; absent when creating one. */
+export type CustomExerciseInitial = {
+  exerciseId: string;
+  name: string;
+  muscleGroup: string;
+  equipment: string;
+  instructions: string;
+  imageUrl: string | null;
+  imageKind: string | null;
+};
+
+function isHttpUrl(value: string) {
+  try {
+    return /^https?:$/.test(new URL(value).protocol);
+  } catch {
+    return false;
+  }
+}
+
 const IMAGE_MODES: { value: ImageMode; label: string }[] = [
   { value: "none", label: "Aucune" },
   { value: "upload", label: "Fichier" },
@@ -38,16 +57,24 @@ function Chip({ selected, onClick, children }: { selected: boolean; onClick: () 
   );
 }
 
-export function CustomExerciseForm() {
+export function CustomExerciseForm({ initial }: { initial?: CustomExerciseInitial }) {
   const router = useRouter();
   const showToast = useToast();
-  const [name, setName] = useState("");
-  const [muscleGroup, setMuscleGroup] = useState<string | null>(null);
-  const [equipment, setEquipment] = useState<string | null>(null);
-  const [instructions, setInstructions] = useState("");
-  const [imageMode, setImageMode] = useState<ImageMode>("none");
+  const editing = initial != null;
+  // An uploaded picture already stored, kept unless a new file replaces it.
+  const keptUpload = initial?.imageKind === "upload" ? initial.imageUrl : null;
+  const [name, setName] = useState(initial?.name ?? "");
+  const [muscleGroup, setMuscleGroup] = useState<string | null>(initial?.muscleGroup ?? null);
+  const [equipment, setEquipment] = useState<string | null>(initial?.equipment ?? null);
+  const [instructions, setInstructions] = useState(initial?.instructions ?? "");
+  const [imageMode, setImageMode] = useState<ImageMode>(
+    !initial?.imageUrl ? "none" : initial.imageKind === "upload" ? "upload" : "url"
+  );
   const [file, setFile] = useState<{ file: File; preview: string } | null>(null);
-  const [imageUrl, setImageUrl] = useState("");
+  const [imageUrl, setImageUrl] = useState(initial?.imageKind === "url" ? (initial.imageUrl ?? "") : "");
+  // Whether each pasted URL loaded as an image. Kept per URL: the preview
+  // doesn't retry a URL that already failed, so it won't report it twice.
+  const [urlChecks, setUrlChecks] = useState<Record<string, boolean>>({});
   const [error, setError] = useState<string | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -58,7 +85,24 @@ export function CustomExerciseForm() {
     if (previewRef.current) URL.revokeObjectURL(previewRef.current);
   }, []);
 
-  const preview = imageMode === "upload" ? (file?.preview ?? null) : imageMode === "url" ? imageUrl.trim() : null;
+  const trimmedUrl = imageUrl.trim();
+  const urlValid = isHttpUrl(trimmedUrl);
+  const urlStatus: "empty" | "invalid" | "checking" | "ok" | "broken" = !trimmedUrl
+    ? "empty"
+    : !urlValid
+      ? "invalid"
+      : !(trimmedUrl in urlChecks)
+        ? "checking"
+        : urlChecks[trimmedUrl]
+          ? "ok"
+          : "broken";
+
+  const preview =
+    imageMode === "upload"
+      ? (file?.preview ?? keptUpload)
+      : imageMode === "url" && urlValid
+        ? trimmedUrl
+        : null;
 
   function pickFile(f: File | null) {
     setError(null);
@@ -82,30 +126,40 @@ export function CustomExerciseForm() {
     setNameError(null);
     if (!muscleGroup) return setError("Choisis un groupe musculaire.");
     if (!equipment) return setError("Choisis un équipement.");
+    if (imageMode === "upload" && !file && !keptUpload) return setError("Choisis un fichier image, ou passe sur « Aucune ».");
+    if (imageMode === "url") {
+      if (urlStatus === "empty") return setError("Colle l'URL de l'image, ou passe sur « Aucune ».");
+      if (urlStatus === "invalid") return setError("L'URL de l'image doit commencer par http:// ou https://.");
+      if (urlStatus === "broken") return setError("L'image à cette URL ne se charge pas. Corrige le lien ou choisis une autre option.");
+    }
 
     const body = new FormData();
     body.set("name", name);
     body.set("muscleGroup", muscleGroup);
     body.set("equipment", equipment);
     body.set("instructions", instructions);
-    body.set("imageUrl", imageMode === "url" ? imageUrl.trim() : "");
+    body.set("imageUrl", imageMode === "url" ? trimmedUrl : "");
+    body.set("imageAction", imageMode === "upload" && !file ? "keep" : imageMode);
     if (imageMode === "upload" && file) body.set("image", file.file);
 
     setSubmitting(true);
     try {
-      const res = await fetch("/api/exercises", { method: "POST", body });
+      const res = await fetch(editing ? `/api/exercises/${initial.exerciseId}` : "/api/exercises", {
+        method: editing ? "PATCH" : "POST",
+        body,
+      });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const message = data.error ?? "La création a échoué. Réessaie.";
+        const message = data.error ?? (editing ? "La modification a échoué. Réessaie." : "La création a échoué. Réessaie.");
         if (res.status === 409) setNameError(message);
         else setError(message);
         return;
       }
-      showToast("Exercice créé");
+      showToast(editing ? "Exercice modifié" : "Exercice créé");
       router.push(`/exercises/${data.exerciseId}`);
       router.refresh();
     } catch {
-      setError("Pas de connexion : l'exercice n'a pas été créé.");
+      setError(editing ? "Pas de connexion : l'exercice n'a pas été modifié." : "Pas de connexion : l'exercice n'a pas été créé.");
     } finally {
       setSubmitting(false);
     }
@@ -115,13 +169,13 @@ export function CustomExerciseForm() {
     <div className="mx-auto max-w-lg px-4 pb-8">
       <div className="flex items-center gap-3 pt-4">
         <Link
-          href="/exercises"
+          href={editing ? `/exercises/${initial.exerciseId}` : "/exercises"}
           className="flex items-center gap-1 rounded-full border border-border px-3 py-1.5 text-sm text-muted"
         >
           <ArrowLeft className="h-4 w-4" /> Retour
         </Link>
       </div>
-      <h1 className="mt-3 text-xl font-heading font-bold">Nouvel exercice</h1>
+      <h1 className="mt-3 text-xl font-heading font-bold">{editing ? "Modifier l'exercice" : "Nouvel exercice"}</h1>
 
       <form onSubmit={handleSubmit} className="mt-5 space-y-5">
         <div>
@@ -199,6 +253,8 @@ export function CustomExerciseForm() {
               alt=""
               size={80}
               className="h-20 w-20 shrink-0 rounded-lg border border-border object-cover bg-background"
+              onLoad={imageMode === "url" ? () => setUrlChecks((c) => ({ ...c, [trimmedUrl]: true })) : undefined}
+              onError={imageMode === "url" ? () => setUrlChecks((c) => ({ ...c, [trimmedUrl]: false })) : undefined}
             />
             <div className="min-w-0 flex-1 space-y-2">
               <div className="flex gap-1 rounded-full border border-border bg-surface p-1">
@@ -226,16 +282,40 @@ export function CustomExerciseForm() {
                   className="w-full text-sm file:mr-3 file:rounded-full file:border-0 file:bg-accent-100 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-accent-700"
                 />
               )}
+              {imageMode === "upload" && keptUpload && !file && (
+                <p className="text-sm text-muted">L&apos;image actuelle est conservée si tu ne choisis pas de fichier.</p>
+              )}
               {imageMode === "url" && (
                 <input
                   type="url"
                   inputMode="url"
                   aria-label="URL de l'image"
                   value={imageUrl}
-                  onChange={(e) => setImageUrl(e.target.value)}
+                  onChange={(e) => {
+                    setImageUrl(e.target.value);
+                    setError(null);
+                  }}
                   placeholder="https://…"
-                  className="w-full rounded-lg border border-border bg-surface px-3 py-2"
+                  aria-invalid={urlStatus === "invalid" || urlStatus === "broken" ? true : undefined}
+                  aria-describedby="image-url-status"
+                  className={clsx(
+                    "w-full rounded-lg border bg-surface px-3 py-2",
+                    urlStatus === "invalid" || urlStatus === "broken" ? "border-red-500" : "border-border"
+                  )}
                 />
+              )}
+              {imageMode === "url" && urlStatus !== "empty" && urlStatus !== "ok" && (
+                <p
+                  id="image-url-status"
+                  role={urlStatus === "checking" ? undefined : "alert"}
+                  className={clsx("text-sm", urlStatus === "checking" ? "text-muted" : "text-red-500")}
+                >
+                  {urlStatus === "checking"
+                    ? "Chargement de l'image…"
+                    : urlStatus === "invalid"
+                      ? "L'URL doit commencer par http:// ou https://."
+                      : "Aucune image à cette adresse. Colle le lien direct de l'image (clic droit sur l'image → « Copier l'adresse de l'image »)."}
+                </p>
               )}
               {imageMode === "none" && (
                 <p className="text-sm text-muted">Un visuel par défaut sera affiché.</p>
@@ -251,7 +331,7 @@ export function CustomExerciseForm() {
           disabled={submitting}
           className="w-full rounded-full bg-accent py-3 font-medium text-accent-foreground active:scale-[0.98] transition-transform disabled:opacity-50"
         >
-          {submitting ? "Création…" : "Créer l'exercice"}
+          {submitting ? (editing ? "Enregistrement…" : "Création…") : editing ? "Enregistrer" : "Créer l'exercice"}
         </button>
       </form>
     </div>

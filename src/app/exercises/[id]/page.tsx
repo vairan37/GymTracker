@@ -7,6 +7,7 @@ import { visibleExercises } from "@/lib/server/customExercises";
 import { ExerciseImage } from "@/components/exercises/ExerciseImage";
 import { CustomBadge } from "@/components/exercises/CustomBadge";
 import { AddToTemplateButton } from "@/components/exercises/AddToTemplateButton";
+import { CustomExerciseActions } from "@/components/exercises/CustomExerciseActions";
 
 export default async function ExerciseDetailPage({
   params,
@@ -48,6 +49,8 @@ export default async function ExerciseDetailPage({
         {exercise.name}
         {exercise.ownerId && <CustomBadge />}
       </h1>
+
+      {exercise.ownerId === userId && <CustomExerciseActions exerciseId={exercise.id} name={exercise.name} />}
 
       <div className="mt-2 flex flex-wrap gap-2 text-sm">
         <span className="flex items-center gap-1 rounded-full bg-surface border border-border px-3 py-1 capitalize">

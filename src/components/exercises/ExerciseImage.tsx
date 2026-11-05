@@ -16,12 +16,17 @@ export function ExerciseImage({
   alt = "",
   size,
   className,
+  onError,
+  onLoad,
 }: {
   src: string | null | undefined;
   alt?: string;
   /** Intrinsic width/height hint for next/image. */
   size: number;
   className?: string;
+  /** Told when `src` can't be shown (dead link, not an image). */
+  onError?: () => void;
+  onLoad?: () => void;
 }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
 
@@ -50,7 +55,11 @@ export function ExerciseImage({
       width={size}
       height={size}
       unoptimized
-      onError={() => setFailedSrc(src)}
+      onError={() => {
+        setFailedSrc(src);
+        onError?.();
+      }}
+      onLoad={onLoad}
       className={className}
     />
   );
