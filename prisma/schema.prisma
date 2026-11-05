@@ -47,6 +47,9 @@ model Exercise {
   ownerId            String?
   owner              User?           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   custom             CustomExercise?
+  // Set when the owner deletes a custom exercise still used by a workout:
+  // hidden everywhere except the sessions that already contain it.
+  deletedAt          DateTime?
 
   workoutExercises WorkoutExercise[]
 

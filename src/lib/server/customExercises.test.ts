@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTestDb } from "@/test/sqlite";
 import { customExerciseSchema } from "@/lib/customExercises";
-import { createCustomExercise, visibleExercises } from "./customExercises";
+import { createCustomExercise, deleteCustomExercise, updateCustomExercise, visibleExercises } from "./customExercises";
 
 let db: Awaited<ReturnType<typeof createTestDb>>;
 beforeEach(async () => {
@@ -91,6 +91,90 @@ describe("visibleExercises", () => {
     await db.prisma.user.delete({ where: { id: "me" } });
     expect(await db.prisma.customExercise.count()).toBe(0);
     expect(await db.prisma.exercise.count()).toBe(1);
+  });
+});
+
+async function created(userId = "me", over: Record<string, string> = {}, image: Parameters<typeof createCustomExercise>[3] = null) {
+  const res = await createCustomExercise(db.prisma, userId, input(over), image);
+  if (!res.ok) throw new Error("refused");
+  return res.exerciseId;
+}
+
+describe("updateCustomExercise", () => {
+  it("rewrites the custom exercise and its Exercise row", async () => {
+    const id = await created();
+    const res = await updateCustomExercise(db.prisma, "me", id, input({ name: "Pompes larges", muscleGroup: "pectoraux" }), undefined);
+    expect(res).toEqual({ ok: true, replacedUpload: null });
+    const ex = await db.prisma.exercise.findUniqueOrThrow({ where: { id }, include: { custom: true } });
+    expect(ex).toMatchObject({ name: "Pompes larges", bodyPart: "chest" });
+    expect(ex.custom).toMatchObject({ name: "Pompes larges", muscleGroup: "pectoraux" });
+  });
+
+  it("keeps its own name without calling it a duplicate", async () => {
+    const id = await created();
+    expect((await updateCustomExercise(db.prisma, "me", id, input({ instructions: "Autre" }), undefined)).ok).toBe(true);
+  });
+
+  it("refuses a name too close to another exercise", async () => {
+    const id = await created();
+    expect(await updateCustomExercise(db.prisma, "me", id, input({ name: "Pull ups" }), undefined)).toEqual({
+      ok: false, reason: "similar", similarTo: "pull-up",
+    });
+  });
+
+  it("keeps the image when none is given and reports a replaced upload", async () => {
+    const id = await created("me", {}, { url: "https://blob.test/a.png", kind: "upload" });
+    await updateCustomExercise(db.prisma, "me", id, input(), undefined);
+    expect((await db.prisma.exercise.findUniqueOrThrow({ where: { id } })).gifUrl).toBe("https://blob.test/a.png");
+
+    const res = await updateCustomExercise(db.prisma, "me", id, input(), { url: "https://x.test/b.gif", kind: "url" });
+    expect(res).toEqual({ ok: true, replacedUpload: "https://blob.test/a.png" });
+    const ex = await db.prisma.exercise.findUniqueOrThrow({ where: { id }, include: { custom: true } });
+    expect(ex.gifUrl).toBe("https://x.test/b.gif");
+    expect(ex.custom).toMatchObject({ imageUrl: "https://x.test/b.gif", imageKind: "url" });
+  });
+
+  it("removes the image when given null", async () => {
+    const id = await created("me", {}, { url: "https://x.test/a.gif", kind: "url" });
+    expect(await updateCustomExercise(db.prisma, "me", id, input(), null)).toEqual({ ok: true, replacedUpload: null });
+    expect((await db.prisma.exercise.findUniqueOrThrow({ where: { id } })).gifUrl).toBe("");
+  });
+
+  it("refuses another user's exercise and catalogue exercises", async () => {
+    const theirs = await created("other");
+    expect(await updateCustomExercise(db.prisma, "me", theirs, input(), undefined)).toEqual({ ok: false, reason: "not_found" });
+    expect(await updateCustomExercise(db.prisma, "me", "0652", input(), undefined)).toEqual({ ok: false, reason: "not_found" });
+  });
+});
+
+describe("deleteCustomExercise", () => {
+  it("removes an unused exercise for good and reports its upload", async () => {
+    const id = await created("me", {}, { url: "https://blob.test/a.png", kind: "upload" });
+    expect(await deleteCustomExercise(db.prisma, "me", id)).toEqual({
+      ok: true, mode: "deleted", removedUpload: "https://blob.test/a.png",
+    });
+    expect(await db.prisma.exercise.findUnique({ where: { id } })).toBeNull();
+    expect(await db.prisma.customExercise.count()).toBe(0);
+  });
+
+  it("only hides an exercise used in a workout, which keeps it", async () => {
+    const id = await created();
+    const workout = await db.prisma.workout.create({ data: { userId: "me", name: "S", date: new Date() } });
+    await db.prisma.workoutExercise.create({ data: { workoutId: workout.id, userId: "me", exerciseId: id, order: 0, plannedSets: 3 } });
+
+    expect(await deleteCustomExercise(db.prisma, "me", id)).toEqual({ ok: true, mode: "hidden" });
+    expect(await db.prisma.workoutExercise.count({ where: { exerciseId: id } })).toBe(1);
+    expect(await db.prisma.exercise.findFirst({ where: { id, ...visibleExercises("me") } })).toBeNull();
+    // The name is free again, and the hidden one can't be edited or deleted twice.
+    expect((await createCustomExercise(db.prisma, "me", input(), null)).ok).toBe(true);
+    expect(await deleteCustomExercise(db.prisma, "me", id)).toEqual({ ok: false, reason: "not_found" });
+  });
+
+  it("refuses another user's exercise and catalogue exercises", async () => {
+    const theirs = await created("other");
+    expect(await deleteCustomExercise(db.prisma, "me", theirs)).toEqual({ ok: false, reason: "not_found" });
+    expect(await deleteCustomExercise(db.prisma, "me", "0652")).toEqual({ ok: false, reason: "not_found" });
+    expect(await db.prisma.exercise.count()).toBe(2);
   });
 });
 
