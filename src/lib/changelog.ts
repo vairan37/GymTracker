@@ -16,13 +16,13 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: "1.0.0",
+    version: "1.1.0",
     date: "2026-11-05",
     changes: [
-      "Exercices personnalisés : création, modification et suppression",
-      "Records par plage de répétitions sans trou (1, 2-5, 6-8, 9-14, 15+)",
-      "Statistiques par exercice, groupe musculaire et séance",
-      "Séances utilisables hors-ligne, synchronisées au retour du réseau",
+      "Chrono de repos après chaque série, réglable dans les Paramètres",
+      "Notification de fin de repos, même écran éteint",
+      "Bouton ⓘ pour voir la fiche de l'exercice pendant la séance",
+      "Notes de mise à jour dans les Paramètres",
     ],
   },
 ];
