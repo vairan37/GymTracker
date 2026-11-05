@@ -6,7 +6,6 @@ import { requireUserId } from "@/lib/session";
 import { visibleExercises } from "@/lib/server/customExercises";
 import { ExerciseImage } from "@/components/exercises/ExerciseImage";
 import { CustomBadge } from "@/components/exercises/CustomBadge";
-import { AddToTemplateButton } from "@/components/exercises/AddToTemplateButton";
 import { CustomExerciseActions } from "@/components/exercises/CustomExerciseActions";
 
 export default async function ExerciseDetailPage({
@@ -16,14 +15,7 @@ export default async function ExerciseDetailPage({
   const userId = await requireUserId();
   if (!userId) redirect("/login");
 
-  const [exercise, firstTemplate] = await Promise.all([
-    prisma.exercise.findFirst({ where: { id, ...visibleExercises(userId) } }),
-    prisma.workout.findFirst({
-      where: { userId, isTemplate: true },
-      orderBy: { createdAt: "asc" },
-      select: { id: true, name: true },
-    }),
-  ]);
+  const exercise = await prisma.exercise.findFirst({ where: { id, ...visibleExercises(userId) } });
 
   if (!exercise) notFound();
 
@@ -41,9 +33,12 @@ export default async function ExerciseDetailPage({
         </Link>
       </div>
 
-      <div className="mt-3 overflow-hidden rounded-2xl border border-border bg-surface">
-        <ExerciseImage src={exercise.gifUrl} alt={exercise.name} size={360} className="mx-auto h-72 w-72 object-contain" />
-      </div>
+      <ExerciseImage
+        src={exercise.gifUrl}
+        alt={exercise.name}
+        size={360}
+        className="mx-auto mt-3 aspect-square w-full max-w-80 rounded-2xl object-cover"
+      />
 
       <h1 className="mt-4 flex items-center gap-2 text-xl font-heading font-bold">
         {exercise.name}
@@ -85,10 +80,6 @@ export default async function ExerciseDetailPage({
           </ol>
         </div>
       )}
-
-      <div className="mt-6">
-        <AddToTemplateButton exerciseId={exercise.id} template={firstTemplate} />
-      </div>
 
       <p className="mt-6 text-xs text-muted">{exercise.attribution}</p>
     </div>

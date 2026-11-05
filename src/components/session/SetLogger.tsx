@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ExerciseImage } from "@/components/exercises/ExerciseImage";
-import { Check, Clock, Link2, Link2Off, Plus, X } from "lucide-react";
+import { Check, Clock, Info, Link2, Link2Off, Plus, X } from "lucide-react";
 import clsx from "clsx";
 import { useLiveQuery } from "dexie-react-hooks";
 import { localDb, liveSetLogs, type LocalSetLog } from "@/lib/offline/db";
@@ -21,6 +21,7 @@ import {
   type SetGroup,
 } from "@/lib/sets";
 import { Stepper } from "@/components/ui/Stepper";
+import { ExerciseDetailSheet } from "@/components/workouts/ExerciseDetailSheet";
 import { useToast } from "@/components/system/ToastProvider";
 import { composerDefaults, type DraftStep } from "@/lib/prefill";
 import type { SessionExerciseItem } from "./ActiveSession";
@@ -84,6 +85,7 @@ export function SetLogger({
   // Set on the first render by the prefill below.
   const [drops, setDrops] = useState<DraftStep[]>([]);
   const [unilateral, setUnilateral] = useState(false);
+  const [infoOpen, setInfoOpen] = useState(false);
   const [right, setRight] = useState<RightOverride>({ reps: null, weight: null });
   const [savedLastId, setSavedLastId] = useState<string | null>(null);
   const showToast = useToast();
@@ -182,13 +184,22 @@ export function SetLogger({
     <div>
       <div className="flex items-center gap-3 pt-1">
         <ExerciseImage src={item.exercise.image} alt="" size={48} className="h-12 w-12 shrink-0 rounded-lg object-cover bg-surface" />
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <p className="truncate font-semibold">{item.exercise.name}</p>
           <p className="text-sm text-muted">
             {done}/{target} série{target > 1 ? "s" : ""}
           </p>
         </div>
+        <button
+          type="button"
+          onClick={() => setInfoOpen(true)}
+          aria-label={`Infos sur ${item.exercise.name}`}
+          className="shrink-0 rounded-full border border-border p-2 text-muted active:bg-border"
+        >
+          <Info className="h-5 w-5" />
+        </button>
       </div>
+      {infoOpen && <ExerciseDetailSheet exercise={item.exercise} onClose={() => setInfoOpen(false)} />}
 
       <ul className="mt-3 space-y-1.5">
         {Array.from({ length: slots }, (_, i) => {
