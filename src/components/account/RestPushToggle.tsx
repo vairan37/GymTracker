@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import clsx from "clsx";
-import { disablePush, enablePush, getPushState, type PushState } from "@/lib/push";
+import { disablePush, enablePush, getPushState, pushDiagnostic, type PushState } from "@/lib/push";
 
 const HINTS: Partial<Record<PushState, string>> = {
   "needs-install": "Sur iPhone, ajoute d'abord l'app à l'écran d'accueil (Partager → Sur l'écran d'accueil), puis ouvre-la depuis l'icône.",
@@ -30,7 +30,8 @@ export function RestPushToggle() {
     setBusy(true);
     try {
       setState(state === "on" ? await disablePush() : await enablePush());
-    } catch {
+    } catch (err) {
+      console.error("Notification de fin de repos", err);
       setState(await getPushState().catch(() => "unsupported" as const));
     } finally {
       setBusy(false);
@@ -40,6 +41,7 @@ export function RestPushToggle() {
   const on = state === "on";
   const usable = state === "on" || state === "off";
   const hint = state ? HINTS[state] : undefined;
+  const detail = state === "unsupported" && pushDiagnostic ? ` (${pushDiagnostic})` : "";
 
   return (
     <div className="mt-4">
@@ -70,7 +72,12 @@ export function RestPushToggle() {
           />
         </button>
       </div>
-      {hint && <p className="mt-1.5 text-xs text-muted">{hint}</p>}
+      {hint && (
+        <p className="mt-1.5 text-xs text-muted">
+          {hint}
+          {detail}
+        </p>
+      )}
     </div>
   );
 }

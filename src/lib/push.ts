@@ -30,10 +30,28 @@ function isStandalone(): boolean {
   );
 }
 
+/** Why push is "unsupported", shown under the switch to tell the cases apart. */
+export let pushDiagnostic = "";
+
 /** Registration without waiting: `serviceWorker.ready` never settles in dev. */
 async function registration(): Promise<ServiceWorkerRegistration | null> {
   if (!("serviceWorker" in navigator)) return null;
   return (await navigator.serviceWorker.getRegistration()) ?? null;
+}
+
+/**
+ * The worker RegisterServiceWorker should have installed; registers it here
+ * when it is missing so a failure comes with its reason.
+ */
+async function ensureRegistration(): Promise<ServiceWorkerRegistration | null> {
+  const existing = await registration();
+  if (existing || process.env.NODE_ENV !== "production") return existing;
+  try {
+    return await navigator.serviceWorker.register("/sw.js");
+  } catch (err) {
+    pushDiagnostic = `service worker : ${(err as Error).message || String(err)}`;
+    return null;
+  }
 }
 
 async function currentSubscription(): Promise<PushSubscription | null> {
@@ -45,8 +63,23 @@ export async function getPushState(): Promise<PushState> {
   if (typeof window === "undefined") return "unsupported";
   // iOS only offers push to the app added to the home screen.
   if (isIos() && !isStandalone()) return "needs-install";
-  if (!VAPID_PUBLIC_KEY || !("PushManager" in window) || !("Notification" in window)) return "unsupported";
-  if (!(await registration())) return "unsupported";
+  pushDiagnostic = "";
+  if (!VAPID_PUBLIC_KEY) {
+    pushDiagnostic = "clé VAPID absente du build";
+    return "unsupported";
+  }
+  if (!("serviceWorker" in navigator)) {
+    pushDiagnostic = "service worker non géré (page non sécurisée ?)";
+    return "unsupported";
+  }
+  if (!("PushManager" in window) || !("Notification" in window)) {
+    pushDiagnostic = "API Push absente";
+    return "unsupported";
+  }
+  if (!(await ensureRegistration())) {
+    pushDiagnostic ||= "service worker non enregistré";
+    return "unsupported";
+  }
   if (Notification.permission === "denied") return "denied";
   return (await currentSubscription()) ? "on" : "off";
 }
@@ -55,7 +88,7 @@ export async function getPushState(): Promise<PushState> {
 export async function enablePush(): Promise<PushState> {
   const permission = await Notification.requestPermission();
   if (permission !== "granted") return permission === "denied" ? "denied" : "off";
-  const reg = await registration();
+  const reg = await ensureRegistration();
   if (!reg) return "unsupported";
   const sub =
     (await reg.pushManager.getSubscription()) ??
