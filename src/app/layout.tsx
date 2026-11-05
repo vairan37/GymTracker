@@ -8,6 +8,8 @@ import { SyncEngine } from "@/components/system/SyncEngine";
 import { RegisterServiceWorker } from "@/components/system/RegisterServiceWorker";
 import { AuthSessionProvider } from "@/components/system/AuthSessionProvider";
 import { ToastProvider } from "@/components/system/ToastProvider";
+import { WhatsNewDialog } from "@/components/changelog/WhatsNewDialog";
+import { RestIsland } from "@/components/session/RestIsland";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import { buildThemeCss, LIGHT_NEUTRALS, DARK_NEUTRALS } from "@/lib/theme";
@@ -96,6 +98,8 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           <ToastProvider>
             <SyncEngine />
             <RegisterServiceWorker />
+            {prefs && <WhatsNewDialog />}
+            {prefs && <RestIsland />}
             {/* Opaque strip behind the iOS status bar: with black-translucent the page
                 draws under it, so scrolled content would otherwise show through. */}
             <div

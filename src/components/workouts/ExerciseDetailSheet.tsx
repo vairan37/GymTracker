@@ -13,9 +13,9 @@ export function ExerciseDetailSheet({
   onClose,
 }: {
   exercise: ExerciseSummary;
-  /** Label for the primary action button (e.g. "Ajouter cet exercice", "Sélectionner"). */
-  actionLabel: string;
-  onAction: () => void;
+  /** Label for the primary action button (e.g. "Ajouter cet exercice", "Sélectionner"). Omitted: read-only sheet, no footer. */
+  actionLabel?: string;
+  onAction?: () => void;
   onClose: () => void;
 }) {
   const [detail, setDetail] = useState<ExerciseDetail | null>(null);
@@ -24,9 +24,13 @@ export function ExerciseDetailSheet({
   useEffect(() => {
     const controller = new AbortController();
     fetch(`/api/exercises/${exercise.id}`, { signal: controller.signal })
-      .then((res) => (res.ok ? res.json() : Promise.reject()))
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
       .then((data) => setDetail(data.exercise))
-      .catch(() => setFailed(true));
+      // The cleanup's abort (unmount, or Strict Mode's double effect in dev)
+      // is not a load failure.
+      .catch(() => {
+        if (!controller.signal.aborted) setFailed(true);
+      });
     return () => controller.abort();
   }, [exercise.id]);
 
@@ -44,7 +48,7 @@ export function ExerciseDetailSheet({
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-4 pb-24 pt-3">
+      <div className={`flex-1 overflow-y-auto px-4 pt-3 ${actionLabel ? "pb-24" : "pb-[calc(env(safe-area-inset-bottom)+1.5rem)]"}`}>
         {!detail && !failed && (
           <p className="mt-6 text-center text-muted">Chargement...</p>
         )}
@@ -54,9 +58,12 @@ export function ExerciseDetailSheet({
 
         {detail && (
           <>
-            <div className="overflow-hidden rounded-2xl border border-border bg-surface">
-              <ExerciseImage src={detail.gifUrl} alt={detail.name} size={360} className="mx-auto h-64 w-64 object-contain" />
-            </div>
+            <ExerciseImage
+              src={detail.gifUrl}
+              alt={detail.name}
+              size={360}
+              className="mx-auto aspect-square w-full max-w-80 rounded-2xl object-cover"
+            />
 
             <h1 className="mt-4 flex items-center gap-2 text-xl font-heading font-bold">
               {detail.name}
@@ -102,6 +109,7 @@ export function ExerciseDetailSheet({
         )}
       </div>
 
+      {actionLabel && onAction && (
       <div className="fixed bottom-0 left-0 right-0 z-[70] border-t border-border bg-surface p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
         <button
           onClick={onAction}
@@ -110,6 +118,7 @@ export function ExerciseDetailSheet({
           {actionLabel}
         </button>
       </div>
+      )}
     </div>
   );
 }

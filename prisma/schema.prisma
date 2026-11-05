@@ -17,15 +17,18 @@ model User {
   weeklyGoal        Int       @default(4)
   bodyWeightKg      Float?
   weightStepKg      Float     @default(1.5)
+  // Rest timer after each logged set, in seconds; 0 = off.
+  restSeconds       Int       @default(90)
   secondaryColor    String    @default("amber")
   theme             String    @default("system")
   // When the user accepted the privacy policy at signup; null for accounts
   // created before the checkbox existed.
   privacyAcceptedAt DateTime?
 
-  workouts        Workout[]
-  ownedExercises  Exercise[]
-  customExercises CustomExercise[]
+  workouts          Workout[]
+  ownedExercises    Exercise[]
+  customExercises   CustomExercise[]
+  pushSubscriptions PushSubscription[]
 }
 
 model Exercise {
@@ -153,4 +156,22 @@ model SetLog {
 
   @@unique([workoutExerciseId, setNumber, dropIndex])
   @@index([workoutExerciseId])
+}
+
+// A device that accepted notifications (Web Push). One row per browser
+// subscription; the rest-timer notification goes to the device that
+// started the timer.
+model PushSubscription {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint      String   @unique
+  p256dh        String
+  auth          String
+  // QStash message of the pending "rest over" notification; cancelled when
+  // the timer is skipped, adjusted or restarted.
+  restMessageId String?
+  createdAt     DateTime @default(now())
+
+  @@index([userId])
 }

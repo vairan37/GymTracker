@@ -124,3 +124,47 @@ const serwist = new Serwist({
 });
 
 serwist.addEventListeners();
+
+// "Repos terminé" sent by /api/push/fire (see src/lib/server/push.ts). It
+// shows even with the screen off or another app in front.
+type RestPushPayload = { title: string; body: string; url: string; tag: string };
+
+self.addEventListener("push", (event) => {
+  let data: RestPushPayload | null = null;
+  try {
+    data = event.data?.json() as RestPushPayload;
+  } catch {
+    data = null;
+  }
+  if (!data) return;
+  const options: NotificationOptions & { vibrate?: number[]; renotify?: boolean } = {
+    body: data.body,
+    tag: data.tag,
+    renotify: true,
+    vibrate: [300, 120, 300],
+    icon: "/icons/icon-192.png",
+    badge: "/icons/icon-192.png",
+    data: { url: data.url },
+  };
+  event.waitUntil(self.registration.showNotification(data.title, options));
+});
+
+// Tap on the notification: back to the session, reusing an open window.
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const path = (event.notification.data as { url?: string } | null)?.url ?? "/workouts";
+  const target = new URL(path.startsWith("/") ? path : "/workouts", self.location.origin).href;
+  event.waitUntil(
+    (async () => {
+      const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      for (const client of windows) {
+        if ("focus" in client) {
+          await client.focus();
+          if ("navigate" in client && client.url !== target) await client.navigate(target);
+          return;
+        }
+      }
+      await self.clients.openWindow(target);
+    })()
+  );
+});

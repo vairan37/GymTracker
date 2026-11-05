@@ -7,6 +7,6 @@ export default auth;
 
 export const config = {
   matcher: [
-    "/((?!api/auth|api/signup|login|signup|privacy|manifest.json|icons|media|sw.js|_next/static|_next/image|favicon.ico).*)",
+    "/((?!api/auth|api/signup|api/push/fire|login|signup|privacy|manifest.json|icons|media|sw.js|_next/static|_next/image|favicon.ico).*)",
   ],
 };

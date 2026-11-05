@@ -14,7 +14,7 @@ export default async function ActiveSessionPage({
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { bodyWeightKg: true, weightStepKg: true },
+    select: { bodyWeightKg: true, weightStepKg: true, restSeconds: true },
   });
 
   const workout = await prisma.workout.findFirst({
@@ -60,6 +60,7 @@ export default async function ActiveSessionPage({
     <ActiveSession
       userBodyWeightKg={user?.bodyWeightKg ?? null}
       userWeightStepKg={user?.weightStepKg ?? 1.5}
+      userRestSeconds={user?.restSeconds ?? 90}
       workout={{
         id: workout.id,
         name: workout.name,

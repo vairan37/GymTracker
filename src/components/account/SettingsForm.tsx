@@ -8,6 +8,9 @@ import { useState, useTransition } from "react";
 import { COLOR_PRESETS, type SecondaryColor, type ThemeMode } from "@/lib/theme";
 import { LogoutButton } from "@/components/system/LogoutButton";
 import { Stepper } from "@/components/ui/Stepper";
+import { CURRENT_VERSION } from "@/lib/changelog";
+import { formatRestSetting } from "@/lib/restTimer";
+import { RestPushToggle } from "./RestPushToggle";
 
 type Prefs = {
   units: string;
@@ -16,6 +19,7 @@ type Prefs = {
   theme: string;
   bodyWeightKg: number | null;
   weightStepKg: number;
+  restSeconds: number;
 };
 
 export function SettingsForm({ initial }: { initial: Prefs }) {
@@ -85,6 +89,28 @@ export function SettingsForm({ initial }: { initial: Prefs }) {
           />
         </div>
       </div>
+
+      <div className="mt-4 flex items-center justify-between">
+        <div>
+          <span className="text-sm font-semibold">Temps de repos</span>
+          <p className="mt-0.5 text-xs text-muted">
+            Chrono lancé après chaque série validée. 0 pour le désactiver.
+          </p>
+        </div>
+        <div className="flex flex-col items-end gap-0.5">
+          <Stepper
+            label="Repos"
+            value={prefs.restSeconds}
+            onChange={(v) => patch({ restSeconds: v })}
+            step={15}
+            min={0}
+            max={600}
+            unit="s"
+          />
+          <span className="text-xs text-muted tabular-nums">{formatRestSetting(prefs.restSeconds)}</span>
+        </div>
+      </div>
+      {prefs.restSeconds > 0 && <RestPushToggle />}
 
       <div className="hr my-6 h-px bg-border" />
 
@@ -197,6 +223,16 @@ export function SettingsForm({ initial }: { initial: Prefs }) {
         className="flex items-center justify-between rounded-lg border border-border bg-surface px-4 py-3 text-sm font-semibold active:bg-border"
       >
         Politique de confidentialité
+        <ChevronRight className="h-4 w-4 text-muted" />
+      </Link>
+      <Link
+        href="/settings/changelog"
+        className="mt-2 flex items-center justify-between rounded-lg border border-border bg-surface px-4 py-3 text-sm font-semibold active:bg-border"
+      >
+        <span>
+          Notes de mise à jour
+          <span className="ml-2 text-xs font-normal text-muted">v{CURRENT_VERSION}</span>
+        </span>
         <ChevronRight className="h-4 w-4 text-muted" />
       </Link>
       <LogoutButton />
