@@ -1,7 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
-import { visibleExercises } from "@/lib/server/customExercises";
+import {
+  deleteCustomExercise,
+  findOwnCustomExercise,
+  findSimilarExercise,
+  updateCustomExercise,
+  visibleExercises,
+} from "@/lib/server/customExercises";
+import { deleteUpload, parseCustomExerciseForm, resolveImage, similarError } from "@/lib/server/customExerciseForm";
 
 export async function GET(
   _request: NextRequest,
@@ -36,4 +43,47 @@ export async function GET(
 
   const { ownerId, ...rest } = exercise;
   return NextResponse.json({ exercise: { ...rest, isCustom: ownerId != null } });
+}
+
+/** Edits the user's custom exercise (same multipart form as creation, plus imageAction "keep"). */
+export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const userId = await requireUserId();
+  if (!userId) return NextResponse.json({ error: "Connecte-toi pour modifier un exercice." }, { status: 401 });
+
+  if (!(await findOwnCustomExercise(prisma, userId, id))) {
+    return NextResponse.json({ error: "Exercice introuvable." }, { status: 404 });
+  }
+  const form = await parseCustomExerciseForm(request);
+  if (!form.ok) return form.response;
+
+  // Checked before the upload so a refused name never leaves an orphan file.
+  const similarTo = await findSimilarExercise(prisma, userId, form.input.name, id);
+  if (similarTo) return similarError(similarTo);
+
+  const resolved = await resolveImage(userId, form);
+  if (!resolved.ok) return resolved.response;
+  const image = resolved.image;
+
+  const res = await updateCustomExercise(prisma, userId, id, form.input, image);
+  if (!res.ok) {
+    if (image?.kind === "upload") await deleteUpload(image.url);
+    return res.reason === "similar"
+      ? similarError(res.similarTo)
+      : NextResponse.json({ error: "Exercice introuvable." }, { status: 404 });
+  }
+  await deleteUpload(res.replacedUpload);
+  return NextResponse.json({ exerciseId: id });
+}
+
+/** Deletes the user's custom exercise, or hides it when a workout still uses it. */
+export async function DELETE(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const userId = await requireUserId();
+  if (!userId) return NextResponse.json({ error: "Connecte-toi pour supprimer un exercice." }, { status: 401 });
+
+  const res = await deleteCustomExercise(prisma, userId, id);
+  if (!res.ok) return NextResponse.json({ error: "Exercice introuvable." }, { status: 404 });
+  if (res.mode === "deleted") await deleteUpload(res.removedUpload);
+  return NextResponse.json({ mode: res.mode });
 }
