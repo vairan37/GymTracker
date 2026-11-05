@@ -12,6 +12,7 @@ import { useOnlineStatus } from "@/lib/offline/useOnlineStatus";
 import { useToast } from "@/components/system/ToastProvider";
 import { SetLogger } from "./SetLogger";
 import { SessionComplete } from "./SessionComplete";
+import { stopRest } from "@/lib/restTimer";
 import type { WorkoutExerciseItem } from "@/components/workouts/WorkoutEditor";
 import type { HistorySet } from "@/lib/server/lastSets";
 
@@ -48,11 +49,14 @@ export function ActiveSession({
   serverSetLogs,
   userBodyWeightKg,
   userWeightStepKg,
+  userRestSeconds,
 }: {
   workout: ActiveSessionData;
   serverSetLogs: ServerSetLog[];
   userBodyWeightKg: number | null;
   userWeightStepKg: number;
+  /** Rest timer after each logged set, in seconds; 0 = off. */
+  userRestSeconds: number;
 }) {
   const online = useOnlineStatus();
   const showToast = useToast();
@@ -90,6 +94,7 @@ export function ActiveSession({
   }, [workout.id]);
 
   const leaveSession = useCallback(() => {
+    stopRest();
     showToast("Séance enregistrée");
     router.push("/workouts");
   }, [showToast, router]);
@@ -199,6 +204,7 @@ export function ActiveSession({
             footerSecondary={footerSecondary}
             userBodyWeightKg={userBodyWeightKg}
             userWeightStepKg={userWeightStepKg}
+            userRestSeconds={userRestSeconds}
             onComposerResize={setComposerHeight}
           />
           <div className="mt-5 flex justify-between text-sm">

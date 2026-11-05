@@ -17,6 +17,8 @@ model User {
   weeklyGoal        Int       @default(4)
   bodyWeightKg      Float?
   weightStepKg      Float     @default(1.5)
+  // Rest timer after each logged set, in seconds; 0 = off.
+  restSeconds       Int       @default(90)
   secondaryColor    String    @default("amber")
   theme             String    @default("system")
   // When the user accepted the privacy policy at signup; null for accounts

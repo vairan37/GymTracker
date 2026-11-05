@@ -9,6 +9,7 @@ import { COLOR_PRESETS, type SecondaryColor, type ThemeMode } from "@/lib/theme"
 import { LogoutButton } from "@/components/system/LogoutButton";
 import { Stepper } from "@/components/ui/Stepper";
 import { CURRENT_VERSION } from "@/lib/changelog";
+import { formatRestSetting } from "@/lib/restTimer";
 
 type Prefs = {
   units: string;
@@ -17,6 +18,7 @@ type Prefs = {
   theme: string;
   bodyWeightKg: number | null;
   weightStepKg: number;
+  restSeconds: number;
 };
 
 export function SettingsForm({ initial }: { initial: Prefs }) {
@@ -84,6 +86,27 @@ export function SettingsForm({ initial }: { initial: Prefs }) {
             max={25}
             unit="kg"
           />
+        </div>
+      </div>
+
+      <div className="mt-4 flex items-center justify-between">
+        <div>
+          <span className="text-sm font-semibold">Temps de repos</span>
+          <p className="mt-0.5 text-xs text-muted">
+            Chrono lancé après chaque série validée. 0 pour le désactiver.
+          </p>
+        </div>
+        <div className="flex flex-col items-end gap-0.5">
+          <Stepper
+            label="Repos"
+            value={prefs.restSeconds}
+            onChange={(v) => patch({ restSeconds: v })}
+            step={15}
+            min={0}
+            max={600}
+            unit="s"
+          />
+          <span className="text-xs text-muted tabular-nums">{formatRestSetting(prefs.restSeconds)}</span>
         </div>
       </div>
 

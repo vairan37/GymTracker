@@ -239,6 +239,22 @@ input[type="search"]::-webkit-search-cancel-button {
   animation: celebrate-text 300ms ease-out 250ms both;
 }
 
+/* Rest timer island: grows out of the top centre like a dynamic island. */
+@keyframes island-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6, 0.4);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.animate-island-in {
+  animation: island-in 0.35s cubic-bezier(0.32, 0.72, 0, 1);
+  transform-origin: top center;
+}
+
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(*),
   ::view-transition-new(*),
@@ -246,6 +262,7 @@ input[type="search"]::-webkit-search-cancel-button {
     animation-duration: 0s !important;
     animation-delay: 0s !important;
   }
+  .animate-island-in,
   .animate-cell-pop,
   .animate-celebrate-badge,
   .animate-celebrate-ring,

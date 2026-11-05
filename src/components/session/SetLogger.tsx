@@ -22,6 +22,7 @@ import {
 } from "@/lib/sets";
 import { Stepper } from "@/components/ui/Stepper";
 import { ExerciseDetailSheet } from "@/components/workouts/ExerciseDetailSheet";
+import { startRest } from "@/lib/restTimer";
 import { useToast } from "@/components/system/ToastProvider";
 import { composerDefaults, type DraftStep } from "@/lib/prefill";
 import type { SessionExerciseItem } from "./ActiveSession";
@@ -41,6 +42,7 @@ export function SetLogger({
   footerSecondary,
   userBodyWeightKg,
   userWeightStepKg,
+  userRestSeconds,
   onComposerResize,
 }: {
   workoutId: string;
@@ -48,6 +50,8 @@ export function SetLogger({
   footerSecondary?: FooterSecondary;
   userBodyWeightKg: number | null;
   userWeightStepKg: number;
+  /** Rest timer started after each logged set, in seconds; 0 = off. */
+  userRestSeconds: number;
   /** Height of the fixed composer, which grows with each drop step. */
   onComposerResize?: (height: number) => void;
 }) {
@@ -162,6 +166,7 @@ export function SetLogger({
       })),
     });
     showToast("Série enregistrée");
+    startRest(userRestSeconds);
   }
 
   function handleAddStepTo(group: SetGroup<LocalSetLog>) {

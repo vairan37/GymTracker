@@ -11,6 +11,7 @@ const patchSchema = z.object({
   theme: z.enum(["light", "dark", "system"]).optional(),
   bodyWeightKg: z.number().min(0).nullable().optional(),
   weightStepKg: z.number().min(0.1).max(25).optional(),
+  restSeconds: z.number().int().min(0).max(600).optional(),
 });
 
 export async function PATCH(request: NextRequest) {
@@ -33,6 +34,7 @@ export async function PATCH(request: NextRequest) {
       theme: true,
       bodyWeightKg: true,
       weightStepKg: true,
+      restSeconds: true,
     },
   });
 

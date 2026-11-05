@@ -18,6 +18,7 @@ export default async function SettingsPage() {
       theme: true,
       bodyWeightKg: true,
       weightStepKg: true,
+      restSeconds: true,
     },
   });
   if (!user) redirect("/login");
