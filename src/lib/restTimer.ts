@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { syncRestPush } from "./push";
 
 /**
  * Rest timer started after a logged set. One per device, kept in
@@ -113,14 +114,22 @@ export function useRestTimer(): RestTimer | null {
 export function startRest(seconds: number, href?: string) {
   if (seconds <= 0) return;
   const duration = seconds * 1000;
-  write({ endAt: Date.now() + duration, duration, href });
+  const timer = { endAt: Date.now() + duration, duration, href };
+  write(timer);
+  void syncRestPush(timer);
 }
 
 export function adjustRest(deltaMs: number) {
   const timer = getSnapshot();
-  if (timer) write(adjust(timer, deltaMs, Date.now()));
+  if (!timer) return;
+  const next = adjust(timer, deltaMs, Date.now());
+  write(next);
+  void syncRestPush(next);
 }
 
+/** Skip, or session over: also drops the pending notification. */
 export function stopRest() {
+  const had = getSnapshot() !== null;
   write(null);
+  if (had) void syncRestPush(null);
 }

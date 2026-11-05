@@ -10,6 +10,7 @@ import { LogoutButton } from "@/components/system/LogoutButton";
 import { Stepper } from "@/components/ui/Stepper";
 import { CURRENT_VERSION } from "@/lib/changelog";
 import { formatRestSetting } from "@/lib/restTimer";
+import { RestPushToggle } from "./RestPushToggle";
 
 type Prefs = {
   units: string;
@@ -109,6 +110,7 @@ export function SettingsForm({ initial }: { initial: Prefs }) {
           <span className="text-xs text-muted tabular-nums">{formatRestSetting(prefs.restSeconds)}</span>
         </div>
       </div>
+      {prefs.restSeconds > 0 && <RestPushToggle />}
 
       <div className="hr my-6 h-px bg-border" />
 

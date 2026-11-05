@@ -20,6 +20,7 @@
     "@libsql/client": "^0.18.0",
     "@prisma/adapter-libsql": "^6.19.3",
     "@prisma/client": "^6.19.3",
+    "@upstash/qstash": "^2.12.1",
     "@vercel/analytics": "^2.0.1",
     "@vercel/blob": "^2.8.2",
     "@vercel/speed-insights": "^2.0.0",
@@ -35,6 +36,7 @@
     "react-dom": "19.2.8",
     "recharts": "^3.8.0",
     "serwist": "^9.5.12",
+    "web-push": "^3.6.7",
     "zod": "^4.4.3"
   },
   "devDependencies": {
@@ -45,6 +47,7 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/web-push": "^3.6.4",
     "eslint": "^9",
     "eslint-config-next": "16.3.3",
     "prisma": "^6.19.3",
