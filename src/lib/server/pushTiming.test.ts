@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { callbackBaseUrl, restDelaySeconds } from "./pushTiming";
+import { callbackBaseUrl, restDelaySeconds, vapidSubject } from "./pushTiming";
 
 describe("push timing", () => {
   it("délai en secondes entières, au moins 1", () => {
@@ -17,5 +17,12 @@ describe("push timing", () => {
       "https://gym-git-dev.vercel.app"
     );
     expect(callbackBaseUrl({})).toBeNull();
+  });
+
+  it("sujet VAPID : ajoute mailto: à une adresse seule", () => {
+    expect(vapidSubject("moi@example.com")).toBe("mailto:moi@example.com");
+    expect(vapidSubject(" mailto:moi@example.com ")).toBe("mailto:moi@example.com");
+    expect(vapidSubject("https://gym.example")).toBe("https://gym.example");
+    expect(vapidSubject(undefined)).toBe("mailto:admin@gymtracker.app");
   });
 });

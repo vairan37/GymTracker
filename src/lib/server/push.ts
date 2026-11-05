@@ -1,7 +1,7 @@
 import webpush from "web-push";
 import { Client, Receiver } from "@upstash/qstash";
 import { prisma } from "@/lib/db";
-import { callbackBaseUrl, restDelaySeconds } from "./pushTiming";
+import { callbackBaseUrl, restDelaySeconds, vapidSubject } from "./pushTiming";
 
 /**
  * "Rest over" notification: when a set is logged, QStash is asked to call
@@ -99,7 +99,7 @@ export async function fireRestPush(subscriptionId: string, messageId: string | n
   if (messageId && sub.restMessageId !== messageId) return "stale";
 
   webpush.setVapidDetails(
-    process.env.VAPID_SUBJECT ?? "mailto:admin@gymtracker.app",
+    vapidSubject(process.env.VAPID_SUBJECT),
     process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!,
     process.env.VAPID_PRIVATE_KEY!
   );
