@@ -13,6 +13,8 @@ export type RestTimer = {
   endAt: number;
   /** Full length in ms, for the progress ring (grows with +15 s). */
   duration: number;
+  /** Page of the session that started it, to get back to from elsewhere. */
+  href?: string;
 };
 
 const STORAGE_KEY = "gymtracker:restTimer";
@@ -44,7 +46,7 @@ export function formatRest(ms: number): string {
 export function adjust(timer: RestTimer, deltaMs: number, now: number): RestTimer | null {
   const remaining = remainingMs(timer, now) + deltaMs;
   if (remaining <= 0) return null;
-  return { endAt: now + remaining, duration: Math.max(timer.duration + deltaMs, remaining) };
+  return { ...timer, endAt: now + remaining, duration: Math.max(timer.duration + deltaMs, remaining) };
 }
 
 /** Settings label: 0 means off. */
@@ -65,7 +67,9 @@ function read(): RestTimer | null {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const t = JSON.parse(raw) as RestTimer;
-    return typeof t.endAt === "number" && typeof t.duration === "number" ? t : null;
+    if (typeof t.endAt !== "number" || typeof t.duration !== "number") return null;
+    // Only ever an in-app path, never something to navigate off-site with.
+    return { endAt: t.endAt, duration: t.duration, href: typeof t.href === "string" && t.href.startsWith("/") ? t.href : undefined };
   } catch {
     return null;
   }
@@ -106,10 +110,10 @@ export function useRestTimer(): RestTimer | null {
   return useSyncExternalStore(subscribe, getSnapshot, () => null);
 }
 
-export function startRest(seconds: number) {
+export function startRest(seconds: number, href?: string) {
   if (seconds <= 0) return;
   const duration = seconds * 1000;
-  write({ endAt: Date.now() + duration, duration });
+  write({ endAt: Date.now() + duration, duration, href });
 }
 
 export function adjustRest(deltaMs: number) {

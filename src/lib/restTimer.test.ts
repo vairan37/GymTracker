@@ -28,6 +28,11 @@ describe("rest timer", () => {
     expect(adjust(t, 15_000, 55_000)).toEqual({ endAt: 115_000, duration: 105_000 });
   });
 
+  it("garde le lien vers la séance quand on ajuste", () => {
+    const withHref = { ...t, href: "/workouts/abc/active" };
+    expect(adjust(withHref, 15_000, 55_000)?.href).toBe("/workouts/abc/active");
+  });
+
   it("-15 s raccourcit, et arrête le chrono s'il ne reste plus rien", () => {
     expect(adjust(t, -15_000, 55_000)).toEqual({ endAt: 85_000, duration: 75_000 });
     expect(adjust(t, -15_000, 90_000)).toBeNull();

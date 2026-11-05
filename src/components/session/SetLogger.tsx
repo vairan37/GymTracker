@@ -166,7 +166,7 @@ export function SetLogger({
       })),
     });
     showToast("Série enregistrée");
-    startRest(userRestSeconds);
+    startRest(userRestSeconds, `/workouts/${workoutId}/active`);
   }
 
   function handleAddStepTo(group: SetGroup<LocalSetLog>) {

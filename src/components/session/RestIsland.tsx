@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
-import { Timer } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { ChevronRight, Timer } from "lucide-react";
 import {
   REST_ADJUST_MS,
   adjustRest,
@@ -45,6 +47,7 @@ function Ring({ value, size, stroke }: { value: number; size: number; stroke: nu
  */
 export function RestIsland() {
   const timer = useRestTimer();
+  const pathname = usePathname();
   const [now, setNow] = useState(() => Date.now());
   const [expanded, setExpanded] = useState(false);
   const notifiedFor = useRef<number | null>(null);
@@ -81,6 +84,8 @@ export function RestIsland() {
   if (!timer) return null;
 
   const value = progress(timer, now);
+  // Off the session page: offer the way back to it.
+  const backHref = timer.href && pathname !== timer.href ? timer.href : null;
   const label = done ? "Repos terminé" : `Repos : ${formatRest(remaining)} restantes`;
 
   return (
@@ -120,6 +125,18 @@ export function RestIsland() {
                   {done ? "Terminé" : formatRest(remaining)}
                 </p>
               </div>
+              {backHref && (
+                <Link
+                  href={backHref}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setExpanded(false);
+                  }}
+                  className="ml-auto flex shrink-0 items-center gap-0.5 rounded-full bg-white/15 py-1.5 pl-3 pr-2 text-sm font-semibold text-white active:bg-white/25"
+                >
+                  Séance <ChevronRight className="h-4 w-4" />
+                </Link>
+              )}
             </div>
             <div className="flex gap-2" onClick={(e) => e.stopPropagation()}>
               <button
