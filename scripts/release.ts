@@ -61,12 +61,8 @@ async function main() {
   console.log(`Notes ${next} :\n${entry.changes.map((c) => `  - ${c}`).join("\n")}`);
 
   // 2. Migrations depuis le dernier tag
-  let lastTag = "";
-  try {
-    lastTag = git("describe", "--tags", "--abbrev=0");
-  } catch {
-    // Premier tag : tout est nouveau.
-  }
+  // Highest version tag, reachable or not (tags sit on main's merge commits).
+  const lastTag = git("tag", "--list", "v*", "--sort=-v:refname").split("\n")[0] ?? "";
   const added = lastTag
     ? git("diff", "--name-only", "--diff-filter=A", lastTag, "HEAD", "--", "prisma/migrations")
     : git("ls-files", "prisma/migrations");

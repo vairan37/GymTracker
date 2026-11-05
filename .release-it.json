@@ -1,7 +1,9 @@
 {
   "$schema": "https://unpkg.com/release-it@21/schema/release-it.json",
   "hooks": {
-    "before:init": ["npm test"]
+    "before:init": [
+      "npm test"
+    ]
   },
   "git": {
     "requireBranch": "main",
@@ -9,7 +11,8 @@
     "requireUpstream": true,
     "commitMessage": "chore: release v${version}",
     "tagName": "v${version}",
-    "tagAnnotation": "v${version}"
+    "tagAnnotation": "v${version}",
+    "getLatestTagFromAllRefs": true
   },
   "npm": {
     "publish": false
