@@ -90,16 +90,21 @@ export function epleyOneRepMax(weight: number, reps: number): number {
   return weight * (1 + reps / 30);
 }
 
+/**
+ * Contiguous rep ranges: every rep count from 1 up falls in exactly one, so
+ * no logged set is left out of the records (a 7-rep or 13-rep set counts).
+ */
 export const REP_RANGES = [
-  { key: "1-3", label: "1-3 reps", min: 1, max: 3 },
-  { key: "4-6", label: "4-6 reps", min: 4, max: 6 },
-  { key: "8-12", label: "8-12 reps", min: 8, max: 12 },
+  { key: "1", label: "1 rep", min: 1, max: 1 },
+  { key: "2-5", label: "2-5 reps", min: 2, max: 5 },
+  { key: "6-8", label: "6-8 reps", min: 6, max: 8 },
+  { key: "9-14", label: "9-14 reps", min: 9, max: 14 },
   { key: "15+", label: "15+ reps", min: 15, max: Infinity },
 ] as const;
 
 export type RepRangeKey = (typeof REP_RANGES)[number]["key"];
 
-/** The rep range a set falls into, or null for reps outside every range (e.g. 7, 13-14). */
+/** The rep range a set falls into; null only for 0 or fewer reps. */
 export function repRangeOf(reps: number): RepRangeKey | null {
   return REP_RANGES.find((r) => reps >= r.min && reps <= r.max)?.key ?? null;
 }

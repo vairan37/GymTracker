@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { summarizeSets, computeStreakWeeks } from "./core";
+import { REP_RANGES, repRangeOf, summarizeSets, computeStreakWeeks } from "./core";
 
 const r = (setNumber: number, dropIndex: number, weight: number, reps: number, setType = dropIndex > 0 ? "drop" : "normal") => ({
   workoutExerciseId: "we",
@@ -21,6 +21,26 @@ const u = (setNumber: number, dropIndex: number, left: [number, number], right: 
 });
 const weightOf = (weight: number | null) => weight ?? 0;
 
+describe("repRangeOf", () => {
+  it("puts every rep count in exactly one range, with no gap", () => {
+    for (let reps = 1; reps <= 50; reps++) {
+      const ranges = REP_RANGES.filter((r) => reps >= r.min && reps <= r.max);
+      expect(ranges, `${reps} reps`).toHaveLength(1);
+      expect(repRangeOf(reps)).toBe(ranges[0].key);
+    }
+  });
+
+  it("counts the counts that used to fall between ranges", () => {
+    expect(repRangeOf(1)).toBe("1");
+    expect(repRangeOf(2)).toBe("2-5");
+    expect(repRangeOf(7)).toBe("6-8");
+    expect(repRangeOf(13)).toBe("9-14");
+    expect(repRangeOf(14)).toBe("9-14");
+    expect(repRangeOf(15)).toBe("15+");
+    expect(repRangeOf(0)).toBeNull();
+  });
+});
+
 describe("summarizeSets", () => {
   it("normal sets: same numbers as the per-row computation used before", () => {
     const rows = [r(1, 0, 60, 8), r(2, 0, 65, 6), r(3, 0, 70, 3)];
@@ -29,7 +49,7 @@ describe("summarizeSets", () => {
     expect(s.volume).toBe(60 * 8 + 65 * 6 + 70 * 3);
     expect(s.bilateral?.maxWeight).toBe(70);
     expect(s.bilateral?.oneRepMax).toBeCloseTo(Math.max(...rows.map((x) => x.weight * (1 + x.reps / 30))));
-    expect(s.bilateral?.prByRange).toEqual({ "1-3": 70, "4-6": 65, "8-12": 60 });
+    expect(s.bilateral?.prByRange).toEqual({ "2-5": 70, "6-8": 65 });
     expect(s.left).toBeNull();
     expect(s.right).toBeNull();
   });
@@ -47,8 +67,8 @@ describe("summarizeSets", () => {
     expect(s.sets).toBe(3);
     expect(s.bilateral?.maxWeight).toBe(70);
     expect(s.bilateral?.oneRepMax).toBeCloseTo(70 * (1 + 8 / 30));
-    // The 10-rep drop step at 44 kg is not a 8-12 record; the main 70 kg is.
-    expect(s.bilateral?.prByRange).toEqual({ "8-12": 70, "15+": 50 });
+    // The 10-rep drop step at 44 kg is not a 9-14 record; the main 70 kg is a 6-8 one.
+    expect(s.bilateral?.prByRange).toEqual({ "6-8": 70, "15+": 50 });
   });
 });
 
@@ -58,9 +78,9 @@ describe("summarizeSets — unilateral", () => {
     expect(s.volume).toBe(12 * 10 + 10 * 9 + 12 * 8 + 12 * 8);
     expect(s.sets).toBe(2);
     expect(s.bilateral).toBeNull();
-    expect(s.left).toEqual({ maxWeight: 12, oneRepMax: expect.closeTo(12 * (1 + 10 / 30)), prByRange: { "8-12": 12 } });
+    expect(s.left).toEqual({ maxWeight: 12, oneRepMax: expect.closeTo(12 * (1 + 10 / 30)), prByRange: { "9-14": 12, "6-8": 12 } });
     expect(s.right?.maxWeight).toBe(12);
-    expect(s.right?.prByRange).toEqual({ "8-12": 12 });
+    expect(s.right?.prByRange).toEqual({ "9-14": 10, "6-8": 12 });
   });
 
   it("unilateral + drop: volume adds every step on both sides, records read the main step", () => {
@@ -70,8 +90,8 @@ describe("summarizeSets — unilateral", () => {
     expect(s.sets).toBe(1);
     expect(s.left?.maxWeight).toBe(12);
     expect(s.right?.maxWeight).toBe(10);
-    // The 12-rep drop step is lighter: it must not become the 8-12 record.
-    expect(s.left?.prByRange).toEqual({ "8-12": 12 });
+    // The 12-rep drop step is lighter: it must not become the 9-14 record.
+    expect(s.left?.prByRange).toEqual({ "9-14": 12 });
   });
 
   it("mixed session: one volume, never a side compared with a bilateral set", () => {

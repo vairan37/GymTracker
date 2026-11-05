@@ -322,7 +322,12 @@ describe("one exercise", () => {
   });
 
   it("gives the best weight of a rep range per session", () => {
-    expect(repRangeSeries(exerciseSessions(of("bench"), bw), "4-6").map((s) => s.bilateral)).toEqual([70, null, 70]);
+    const sessions = exerciseSessions(of("bench"), bw);
+    expect(sessions.map((s) => s.day)).toEqual([new Date(day(5)), new Date(day(7)), new Date(day(12))]);
+    expect(repRangeSeries(sessions, "2-5").map((s) => s.bilateral)).toEqual([70, 72.5, null]);
+    // 6 and 8 reps share the 6-8 range; the drop step (45×10) never counts.
+    expect(repRangeSeries(sessions, "6-8").map((s) => s.bilateral)).toEqual([60, 60, 70]);
+    expect(repRangeSeries(sessions, "9-14").map((s) => s.bilateral)).toEqual([null, null, null]);
   });
 
   it("compares sides on unilateral sessions only", () => {

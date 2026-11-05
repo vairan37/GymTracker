@@ -208,7 +208,7 @@ function LoadProgression({ sessions, unit, unilateral }: { sessions: ExerciseSes
 function RepRangeRecords({ sessions, unit, unilateral }: { sessions: ExerciseSession[]; unit: string; unilateral: boolean }) {
   // Open on the range with the most sessions in the period.
   const [range, setRange] = useState<RepRangeKey>(() => {
-    let best: RepRangeKey = "8-12";
+    let best: RepRangeKey = "9-14";
     let bestCount = 0;
     for (const r of REP_RANGES) {
       const count = repRangeSeries(sessions, r.key).filter((p) => (unilateral ? p.left ?? p.right : p.bilateral) != null).length;
