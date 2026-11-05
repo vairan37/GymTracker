@@ -1,0 +1,65 @@
+/**
+ * Notes de mise à jour, la plus récente en premier.
+ *
+ * Pour une nouvelle version : ajouter une entrée en tête de liste et mettre
+ * la même version dans package.json (un test vérifie que les deux concordent).
+ * Une version mineure ou majeure (1.0.x → 1.1.0) ouvre la popup « Nouveautés »
+ * au prochain lancement ; un simple correctif (1.0.0 → 1.0.1) n'apparaît que
+ * dans la liste des Paramètres.
+ */
+export type ChangelogEntry = {
+  version: string;
+  /** AAAA-MM-JJ */
+  date: string;
+  changes: string[];
+};
+
+export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: "1.0.0",
+    date: "2026-11-05",
+    changes: [
+      "Exercices personnalisés : création, modification et suppression",
+      "Records par plage de répétitions sans trou (1, 2-5, 6-8, 9-14, 15+)",
+      "Statistiques par exercice, groupe musculaire et séance",
+      "Séances utilisables hors-ligne, synchronisées au retour du réseau",
+    ],
+  },
+];
+
+export const CURRENT_VERSION = CHANGELOG[0].version;
+
+type Semver = [major: number, minor: number, patch: number];
+
+export function parseVersion(v: string): Semver | null {
+  const m = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(v.trim());
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+}
+
+export function compareVersions(a: string, b: string): number {
+  const pa = parseVersion(a);
+  const pb = parseVersion(b);
+  if (!pa || !pb) return 0;
+  for (let i = 0; i < 3; i++) {
+    if (pa[i] !== pb[i]) return pa[i] - pb[i];
+  }
+  return 0;
+}
+
+/**
+ * Popup à l'ouverture seulement si la version a gagné au moins une mineure
+ * depuis la dernière vue. Pas de version vue (premier lancement, nouvel
+ * appareil) : rien à annoncer, l'utilisateur découvre l'app telle quelle.
+ */
+export function shouldAnnounce(lastSeen: string | null, current: string = CURRENT_VERSION): boolean {
+  if (!lastSeen) return false;
+  const seen = parseVersion(lastSeen);
+  const cur = parseVersion(current);
+  if (!seen || !cur) return false;
+  return cur[0] > seen[0] || (cur[0] === seen[0] && cur[1] > seen[1]);
+}
+
+/** Entrées plus récentes que `lastSeen`, à afficher dans la popup. */
+export function entriesSince(lastSeen: string, changelog: ChangelogEntry[] = CHANGELOG): ChangelogEntry[] {
+  return changelog.filter((e) => compareVersions(e.version, lastSeen) > 0);
+}
