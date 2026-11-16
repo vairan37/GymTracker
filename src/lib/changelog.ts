@@ -1,7 +1,9 @@
 /**
  * Notes de mise à jour, la plus récente en premier.
  *
- * Pour une nouvelle version : ajouter une entrée en tête de liste, puis
+ * L'historique est complet : on n'enlève ni ne remplace jamais une entrée.
+ * Pour une nouvelle version : ajouter une entrée en tête de liste (au-dessus
+ * des précédentes, qui restent), puis
  * `npm run release -- minor` (ou patch / major) depuis main, qui passe
  * package.json à cette version (voir scripts/release.ts).
  * Une version mineure ou majeure (1.0.x → 1.1.0) ouvre la popup « Nouveautés »

@@ -58,6 +58,18 @@ async function main() {
     );
   }
   if (CHANGELOG[0].version !== next) fail(`L'entrée ${next} doit être la première de CHANGELOG.`);
+  // Les notes s'accumulent : chaque version déjà publiée garde son entrée.
+  const published = git("tag", "--list", "v*")
+    .split("\n")
+    .map((t) => t.replace(/^v/, ""))
+    .filter(Boolean);
+  const missing = published.filter((v) => !CHANGELOG.some((e) => e.version === v));
+  if (missing.length > 0) {
+    fail(
+      `Notes manquantes dans src/lib/changelog.ts pour : ${missing.join(", ")}.\n` +
+        `  Une nouvelle version s'ajoute en tête, sans remplacer les précédentes.`
+    );
+  }
   console.log(`Notes ${next} :\n${entry.changes.map((c) => `  - ${c}`).join("\n")}`);
 
   // 2. Migrations depuis le dernier tag

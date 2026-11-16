@@ -29,6 +29,13 @@ describe("changelog", () => {
     }
   });
 
+  it("garde l'historique complet, jusqu'à la première version", () => {
+    // Une nouvelle version s'ajoute en tête : les versions publiées restent.
+    const versions = CHANGELOG.map((e) => e.version);
+    expect(versions).toContain("1.1.0");
+    expect(versions.at(-1)).toBe("1.0.0");
+  });
+
   it("compare les versions numériquement", () => {
     expect(compareVersions("1.10.0", "1.9.0")).toBeGreaterThan(0);
     expect(compareVersions("v1.0.1", "1.0.1")).toBe(0);
