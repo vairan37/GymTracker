@@ -117,6 +117,14 @@ describe("sessions", () => {
     expect(currentWeekProgress(sessions, 0, today).ratio).toBe(0);
   });
 
+  it("judges a week the period starts in on all its sessions", () => {
+    // Period from Wed 7 Oct: its first week bucket is Mon 5 Oct, which had 2 sessions (5 and 7 Oct).
+    const range = { start: new Date("2026-10-07T00:00:00+02:00"), end: today };
+    const weeks = timeBuckets(range, "week", null);
+    const history = weeklyGoalHistory(sessionSummaries(rows, bw), 2, weeks, today);
+    expect(history[0]).toMatchObject({ key: "2026-10-05", sessions: 2, reached: true });
+  });
+
   it("splits sets by equipment category, every category present in a fixed order", () => {
     expect(equipmentGroupSplit(rows)).toEqual([
       { key: "barre", label: "Barre", sets: 5 },
