@@ -1,8 +1,11 @@
 /**
  * Notes de mise à jour, la plus récente en premier.
  *
- * Pour une nouvelle version : ajouter une entrée en tête de liste et mettre
- * la même version dans package.json (un test vérifie que les deux concordent).
+ * L'historique est complet : on n'enlève ni ne remplace jamais une entrée.
+ * Pour une nouvelle version : ajouter une entrée en tête de liste (au-dessus
+ * des précédentes, qui restent), puis
+ * `npm run release -- minor` (ou patch / major) depuis main, qui passe
+ * package.json à cette version (voir scripts/release.ts).
  * Une version mineure ou majeure (1.0.x → 1.1.0) ouvre la popup « Nouveautés »
  * au prochain lancement ; un simple correctif (1.0.0 → 1.0.1) n'apparaît que
  * dans la liste des Paramètres.
@@ -16,6 +19,13 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.1.1",
+    date: "2026-11-30",
+    changes: [
+      "Graphique de l'objectif de la semaine : une semaine n'apparaît plus manquée selon la période choisie",
+    ],
+  },
+  {
     version: "1.1.0",
     date: "2026-11-05",
     changes: [
@@ -23,6 +33,16 @@ export const CHANGELOG: ChangelogEntry[] = [
       "Notification de fin de repos, même écran éteint",
       "Bouton ⓘ pour voir la fiche de l'exercice pendant la séance",
       "Notes de mise à jour dans les Paramètres",
+    ],
+  },
+  {
+    version: "1.0.0",
+    date: "2026-11-05",
+    changes: [
+      "Exercices personnalisés : création, modification et suppression",
+      "Records par plage de répétitions sans trou (1, 2-5, 6-8, 9-14, 15+)",
+      "Statistiques par exercice, groupe musculaire et séance",
+      "Séances utilisables hors-ligne, synchronisées au retour du réseau",
     ],
   },
 ];

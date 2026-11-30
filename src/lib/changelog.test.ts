@@ -10,8 +10,13 @@ import {
 } from "./changelog";
 
 describe("changelog", () => {
-  it("la version la plus récente est celle de package.json", () => {
-    expect(CURRENT_VERSION).toBe(pkg.version);
+  it("package.json a ses notes, et le changelog a au plus une version d'avance", () => {
+    // Avance d'une version : notes écrites sur dev, pas encore publiées par
+    // `npm run release` (qui passe alors package.json à cette version).
+    expect(CHANGELOG.some((e) => e.version === pkg.version)).toBe(true);
+    const ahead = CHANGELOG.findIndex((e) => e.version === pkg.version);
+    expect(ahead).toBeLessThanOrEqual(1);
+    expect(compareVersions(CURRENT_VERSION, pkg.version)).toBeGreaterThanOrEqual(0);
   });
 
   it("chaque entrée a une version valide, triée de la plus récente à la plus ancienne", () => {
@@ -22,6 +27,13 @@ describe("changelog", () => {
     for (let i = 1; i < CHANGELOG.length; i++) {
       expect(compareVersions(CHANGELOG[i - 1].version, CHANGELOG[i].version)).toBeGreaterThan(0);
     }
+  });
+
+  it("garde l'historique complet, jusqu'à la première version", () => {
+    // Une nouvelle version s'ajoute en tête : les versions publiées restent.
+    const versions = CHANGELOG.map((e) => e.version);
+    expect(versions).toContain("1.1.0");
+    expect(versions.at(-1)).toBe("1.0.0");
   });
 
   it("compare les versions numériquement", () => {

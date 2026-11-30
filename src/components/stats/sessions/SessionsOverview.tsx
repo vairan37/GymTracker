@@ -44,11 +44,14 @@ export function SessionsOverview() {
 
   const data = useMemo(() => {
     const sessions = sessionSummaries(rows, bw);
+    const allSessions = sessionSummaries(allRows, bw);
     return {
       sessions,
       // "Cette semaine" is the current Paris week, whatever the period.
-      thisWeek: currentWeekProgress(sessionSummaries(allRows, bw), goal, today),
-      goalWeeks: weeklyGoalHistory(sessions, goal, timeBuckets(range, "week", firstDay), today),
+      thisWeek: currentWeekProgress(allSessions, goal, today),
+      // Whole weeks: the period may start mid-week, so its own sessions
+      // would cut the first week short and make it look missed.
+      goalWeeks: weeklyGoalHistory(allSessions, goal, timeBuckets(range, "week", firstDay), today),
       perBucket: sessionsByBucket(sessions, buckets),
       volume: volumeByBucket(rows, buckets, bw),
       equipment: equipmentGroupSplit(rows),

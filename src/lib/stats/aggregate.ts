@@ -124,7 +124,9 @@ export type GoalWeek = {
 
 /**
  * Sessions per Paris week (Monday to Sunday) against the weekly goal.
- * `weeks` are week buckets (timeBuckets with "week").
+ * `weeks` are week buckets (timeBuckets with "week"). Pass every session,
+ * not only the period's: the first week bucket starts on the Monday before
+ * the period, and counting only the period's sessions would cut it short.
  */
 export function weeklyGoalHistory(
   sessions: readonly { day: Date }[],
