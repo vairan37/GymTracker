@@ -19,6 +19,13 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.1.1",
+    date: "2026-11-30",
+    changes: [
+      "Graphique de l'objectif de la semaine : une semaine n'apparaît plus manquée selon la période choisie",
+    ],
+  },
+  {
     version: "1.1.0",
     date: "2026-11-05",
     changes: [
