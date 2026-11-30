@@ -27,7 +27,7 @@ const LOAD_STEP = 2.5;
 type PlannedExercise = Partial<SetPlan> & {
   exerciseId: string;
   plannedSets: number;
-  /** Load 8 weeks ago; null = bodyweight without added load. */
+  /** Load at the first session; null = bodyweight without added load. */
   startWeight: number | null;
   /** Load gained per session. */
   progression: number;
@@ -65,17 +65,35 @@ const TEMPLATES: Record<string, PlannedExercise[]> = {
   ],
 };
 
-/** Past sessions: days ago → template. Week 5 has a single session (breaks the streak). */
-const HISTORY: Array<[number, keyof typeof TEMPLATES]> = [
-  [54, "Push"], [52, "Pull"], [50, "Jambes"],
-  [47, "Push"], [45, "Pull"], [43, "Jambes"],
-  [40, "Push"], [38, "Pull"], [36, "Jambes"],
-  [33, "Push"],
-  [26, "Pull"], [24, "Jambes"], [22, "Push"],
-  [19, "Pull"], [17, "Jambes"], [15, "Push"],
-  [12, "Pull"], [10, "Jambes"], [8, "Push"],
-  [5, "Pull"], [3, "Jambes"], [1, "Push"],
+/**
+ * Past sessions, laid out on calendar weeks (Monday to Sunday) so the weekly
+ * goal (3) reads the same whatever day the seed runs: Push on Monday, Pull on
+ * Wednesday, Jambes on Friday, for HISTORY_WEEKS weeks before this one.
+ * MISSED_WEEKS have a single session (missed goal): the very first week, so
+ * "Tout" opens on a miss, and one recent week that breaks the streak.
+ *
+ * 15 weeks reach past the "3 mois" period, so both "30j" and "3 mois" start
+ * inside a full week of 3 sessions: that week must show as reached, not cut
+ * short by the period start (and one of the two always starts mid-week).
+ */
+const HISTORY_WEEKS = 15;
+const MISSED_WEEKS = [HISTORY_WEEKS, 2];
+const WEEK_PLAN: Array<[weekday: number, keyof typeof TEMPLATES]> = [
+  [0, "Push"],
+  [2, "Pull"],
+  [4, "Jambes"],
 ];
+const HISTORY: Array<[number, keyof typeof TEMPLATES]> = [];
+for (let weeksAgo = HISTORY_WEEKS; weeksAgo >= 1; weeksAgo--) {
+  const plan = MISSED_WEEKS.includes(weeksAgo) ? WEEK_PLAN.slice(0, 1) : WEEK_PLAN;
+  for (const [weekday, name] of plan) HISTORY.push([daysAgoOf(weeksAgo, weekday), name]);
+}
+
+/** Days between today and `weekday` (0 = Monday) of the week `weeksAgo` weeks before this one. */
+function daysAgoOf(weeksAgo: number, weekday: number): number {
+  const todayWeekday = (new Date().getDay() + 6) % 7;
+  return todayWeekday + 7 * weeksAgo - weekday;
+}
 
 function planOf(ex: PlannedExercise): SetPlan {
   return {
@@ -190,7 +208,7 @@ async function main() {
 
     const passwordHash = await bcrypt.hash(PASSWORD, 10);
 
-    // Main demo account: templates, 8 weeks of history, a session in progress.
+    // Main demo account: templates, 15 weeks of history, a session in progress.
     const user = await prisma.user.create({
       data: {
         email: "test@local.dev",
