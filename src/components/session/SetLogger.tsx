@@ -1,5 +1,3 @@
-"use client";
-
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ExerciseImage } from "@/components/exercises/ExerciseImage";
 import { Check, Clock, Info, Link2, Link2Off, Plus, X } from "lucide-react";
@@ -223,9 +221,9 @@ export function SetLogger({
           return (
             <li
               key={`upcoming-${i}`}
-              className="rounded-lg border border-dashed border-border px-3 py-2 text-sm text-muted"
+              className="flex items-center gap-2 rounded-lg border border-dashed border-border px-3 py-2 text-sm text-muted"
             >
-              Série {i + 1} — à venir
+              <SetNumber n={i + 1} upcoming />
               {plannedSetTypeFor(i + 1, item) === "drop" && <> · {SET_TYPE_LABELS.drop.toLowerCase()}</>}
             </li>
           );
@@ -441,6 +439,20 @@ export function SetLogger({
   );
 }
 
+/** Set number as a small badge: tinted once logged, neutral while upcoming. */
+function SetNumber({ n, upcoming = false }: { n: number; upcoming?: boolean }) {
+  return (
+    <span
+      className={clsx(
+        "inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-md px-1 text-xs font-semibold tabular-nums",
+        upcoming ? "bg-border text-muted" : "bg-accent-100 text-accent-700"
+      )}
+    >
+      {n}
+    </span>
+  );
+}
+
 function SyncIcon({ synced }: { synced: boolean }) {
   return synced ? (
     <Check className="h-3.5 w-3.5 text-muted" />
@@ -481,13 +493,13 @@ function LoggedSet({
   if (group.setType !== "drop") {
     return (
       <li className="flex items-center justify-between rounded-lg border border-border bg-surface px-3 py-2 text-sm">
-        <span>
-          Série {s.setNumber} — {formatStepLoad(s)}
+        <span className="flex items-center gap-2">
+          <SetNumber n={s.setNumber} />
+          {formatStepLoad(s)}
           {/* RPE hidden for now: {s.rpe != null && <> · RPE {s.rpe}</>} */}
         </span>
         <span className="flex items-center gap-2">
           {addStepButton}
-          <SyncIcon synced={synced} />
           {removeSetButton}
         </span>
       </li>
@@ -498,7 +510,7 @@ function LoggedSet({
     <li className="rounded-lg border border-border bg-surface px-3 py-2 text-sm">
       <div className="flex items-center justify-between">
         <span className="flex items-center gap-2">
-          Série {s.setNumber}
+          <SetNumber n={s.setNumber} />
           <span className="rounded-pill bg-accent-100 px-2 py-0.5 text-[10px] font-semibold text-accent-700">
             {SET_TYPE_LABELS.drop}
           </span>
