@@ -88,7 +88,7 @@ export default async function HomePage() {
             workoutId={nextTemplate.id}
             isTemplate
             label="Démarrer la séance"
-            className="w-full bg-accent text-center !text-accent-foreground"
+            className="w-full bg-accent text-center text-accent-foreground!"
           />
         </div>
       )}
