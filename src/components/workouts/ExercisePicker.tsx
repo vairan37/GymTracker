@@ -10,23 +10,51 @@ import type { ExerciseSummary } from "@/lib/types";
 export function ExercisePicker({
   onAdd,
   onClose,
+  title,
+  defaultTarget,
+  excludeIds,
+  actionLabel = "Ajouter cet exercice",
 }: {
   onAdd: (exercise: ExerciseSummary) => void;
   onClose: () => void;
+  /** Shown above the results, e.g. "Remplacer : squat". */
+  title?: string;
+  /**
+   * Filter on this target muscle by default (search included), with a select
+   * to pick another muscle or all of them. No filter at all when absent.
+   */
+  defaultTarget?: string;
+  /** Exercises not to offer (already in the session). */
+  excludeIds?: readonly string[];
+  actionLabel?: string;
 }) {
   const [q, setQ] = useState("");
   const [results, setResults] = useState<ExerciseSummary[]>([]);
   const [loading, setLoading] = useState(false);
   const [detailsFor, setDetailsFor] = useState<ExerciseSummary | null>(null);
+  const [target, setTarget] = useState(defaultTarget ?? "");
+  const [targets, setTargets] = useState<string[]>([]);
+
+  // Muscle list for the filter, only when there is one.
+  useEffect(() => {
+    if (defaultTarget == null) return;
+    const controller = new AbortController();
+    fetch("/api/exercises/targets", { signal: controller.signal })
+      .then((res) => res.json())
+      .then((data: { targets: string[] }) => setTargets(data.targets))
+      .catch(() => {
+        // Offline or aborted: the select keeps the default muscle and "all".
+      });
+    return () => controller.abort();
+  }, [defaultTarget]);
 
   useEffect(() => {
     const controller = new AbortController();
     const timeout = setTimeout(async () => {
       try {
-        const res = await fetch(
-          `/api/exercises?q=${encodeURIComponent(q)}&limit=30`,
-          { signal: controller.signal }
-        );
+        const params = new URLSearchParams({ q, limit: "30" });
+        if (target) params.set("target", target);
+        const res = await fetch(`/api/exercises?${params}`, { signal: controller.signal });
         const data = await res.json();
         setResults(data.exercises);
       } catch {
@@ -39,10 +67,13 @@ export function ExercisePicker({
       clearTimeout(timeout);
       controller.abort();
     };
-  }, [q]);
+  }, [q, target]);
+
+  const shown = excludeIds ? results.filter((e) => !excludeIds.includes(e.id)) : results;
+  const muscleOptions = defaultTarget && !targets.includes(defaultTarget) ? [defaultTarget, ...targets] : targets;
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-background">
+    <div className="fixed inset-0 z-[56] flex flex-col bg-background">
       <div className="flex items-center gap-2 border-b border-border p-3 pt-[calc(env(safe-area-inset-top)+0.75rem)]">
         <input
           autoFocus
@@ -52,7 +83,7 @@ export function ExercisePicker({
             setLoading(true);
           }}
           placeholder="Chercher un exercice..."
-          className="flex-1 rounded-full border border-border bg-surface px-4 py-2.5"
+          className="min-w-0 flex-1 rounded-full border border-border bg-surface px-4 py-2.5"
         />
         <button
           onClick={onClose}
@@ -62,11 +93,37 @@ export function ExercisePicker({
         </button>
       </div>
       <div className="flex-1 overflow-y-auto p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
+        {title && <p className="mb-1 truncate font-semibold">{title}</p>}
+        {defaultTarget != null && (
+          <label className="mb-3 flex items-center gap-2 text-sm text-muted">
+            Muscle
+            <select
+              value={target}
+              onChange={(e) => {
+                setTarget(e.target.value);
+                setLoading(true);
+              }}
+              className="min-w-0 rounded-full border border-border bg-surface px-3 py-1.5 text-sm text-foreground"
+            >
+              <option value="">Tous les muscles</option>
+              {muscleOptions.map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {loading && results.length === 0 && (
           <p className="text-center text-muted">Chargement...</p>
         )}
+        {!loading && shown.length === 0 && (
+          <p className="text-center text-sm text-muted">
+            Aucun exercice{target ? " pour ce muscle" : ""}.
+          </p>
+        )}
         <ul className="space-y-2">
-          {results.map((exercise) => (
+          {shown.map((exercise) => (
             <li
               key={exercise.id}
               className="flex items-center gap-2 rounded-xl border border-border bg-surface p-3"
@@ -101,7 +158,7 @@ export function ExercisePicker({
       {detailsFor && (
         <ExerciseDetailSheet
           exercise={detailsFor}
-          actionLabel="Ajouter cet exercice"
+          actionLabel={actionLabel}
           onAction={() => {
             onAdd(detailsFor);
             setDetailsFor(null);

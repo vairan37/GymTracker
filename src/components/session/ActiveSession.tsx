@@ -117,6 +117,22 @@ export function ActiveSession({
 
   useEffect(() => () => publishSessionProgress(null), []);
 
+  // After a swap the page data is reloaded; once the new exercise list is
+  // in, show the one the swap points to (the same slot, or the inserted one).
+  const [showNext, setShowNext] = useState<string | null>(null);
+  const showAfterRefresh = useCallback(
+    (workoutExerciseId: string) => {
+      setShowNext(workoutExerciseId);
+      router.refresh();
+    },
+    [router]
+  );
+  const nextIndex = showNext ? workout.exercises.findIndex((it) => it.id === showNext) : -1;
+  if (nextIndex !== -1) {
+    setShowNext(null);
+    setSelected(nextIndex);
+  }
+
   const leaveSession = useCallback(() => {
     stopRest();
     showToast("Séance enregistrée");
@@ -210,6 +226,8 @@ export function ActiveSession({
             userWeightStepKg={userWeightStepKg}
             userRestSeconds={userRestSeconds}
             onComposerResize={setComposerHeight}
+            sessionExerciseIds={workout.exercises.map((it) => it.exercise.id)}
+            onReplaced={showAfterRefresh}
           />
           <div className="mt-5 flex justify-between text-sm">
             <button
