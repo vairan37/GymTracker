@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ExerciseImage } from "@/components/exercises/ExerciseImage";
-import { Check, Clock, Info, Link2, Link2Off, Plus, X } from "lucide-react";
+import { Check, Clock, Info, Link2, Link2Off, MoreHorizontal, Plus, X } from "lucide-react";
 import clsx from "clsx";
 import { useLiveQuery } from "dexie-react-hooks";
 import { localDb, liveSetLogs, type LocalSetLog } from "@/lib/offline/db";
@@ -24,6 +24,15 @@ import { startRest } from "@/lib/restTimer";
 import { useToast } from "@/components/system/ToastProvider";
 import { composerDefaults, type DraftStep } from "@/lib/prefill";
 import type { SessionExerciseItem } from "./ActiveSession";
+import { exerciseSessions, quickStats, type UserSetLogRow } from "@/lib/stats";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { formatNumber } from "@/components/stats/format";
 
 export type FooterSecondary = { label: string; onClick: () => void; primary?: boolean };
 
@@ -193,14 +202,13 @@ export function SetLogger({
             {done}/{target} série{target > 1 ? "s" : ""}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setInfoOpen(true)}
-          aria-label={`Infos sur ${item.exercise.name}`}
-          className="shrink-0 rounded-full border border-border p-2 text-muted active:bg-border"
-        >
-          <Info className="h-5 w-5" />
-        </button>
+        <ExerciseMenu
+          rows={rows}
+          item={item}
+          workoutId={workoutId}
+          userBodyWeightKg={userBodyWeightKg}
+          onShowInfo={() => setInfoOpen(true)}
+        />
       </div>
       {infoOpen && <ExerciseDetailSheet exercise={item.exercise} onClose={() => setInfoOpen(false)} />}
 
@@ -436,6 +444,102 @@ export function SetLogger({
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * "⋯" menu of the exercise header: its PR / 1RM / average, then the
+ * exercise info sheet. Stats = earlier sessions from the server plus today's
+ * live sets, so a record beaten now shows at once.
+ */
+function ExerciseMenu({
+  rows,
+  item,
+  workoutId,
+  userBodyWeightKg,
+  onShowInfo,
+}: {
+  rows: LocalSetLog[] | undefined;
+  item: SessionExerciseItem;
+  workoutId: string;
+  userBodyWeightKg: number | null;
+  onShowInfo: () => void;
+}) {
+  const stats = useMemo(() => {
+    const now = new Date();
+    const todayRows: UserSetLogRow[] = (rows ?? []).map((r) => ({
+      workoutExerciseId: r.workoutExerciseId,
+      setNumber: r.setNumber,
+      setType: r.setType,
+      dropIndex: r.dropIndex,
+      unilateral: r.unilateral,
+      repsRight: r.repsRight,
+      weightRight: r.weightRight,
+      exerciseId: item.exercise.id,
+      exerciseName: item.exercise.name,
+      target: item.exercise.target,
+      equipment: item.exercise.equipment,
+      weight: r.weight,
+      reps: r.reps,
+      createdAt: new Date(r.createdAt),
+      workoutId,
+      workoutName: "",
+      day: now,
+    }));
+    const today = exerciseSessions(todayRows, userBodyWeightKg);
+    return quickStats([...item.liftHistory, ...today]);
+  }, [rows, item, workoutId, userBodyWeightKg]);
+
+  const half = (v: number | null) => (v == null ? null : Math.round(v * 2) / 2);
+  const figures = [
+    { label: "PR", value: stats.pr },
+    // Rounded to the half kilo, like on the stats page.
+    { label: "1RM", value: half(stats.oneRepMax) },
+    // Mean of the heaviest load of the last 5 sessions (QUICK_STATS_SESSIONS).
+    { label: "Moy", value: half(stats.average) },
+  ];
+  const hasHistory = stats.pr != null || stats.oneRepMax != null;
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label={`Actions sur ${item.exercise.name}`}
+          className="shrink-0 rounded-full border border-border p-2 text-muted active:bg-border"
+        >
+          <MoreHorizontal className="h-5 w-5" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {hasHistory ? (
+          <p className="whitespace-nowrap px-2 py-1.5 text-xs text-muted tabular-nums">
+            {figures.map((f, i) => (
+              <span key={f.label}>
+                {i > 0 && " · "}
+                {f.label}{" "}
+                <span className="font-medium text-foreground">
+                  {f.value == null ? (
+                    "–"
+                  ) : (
+                    <>
+                      {formatNumber(f.value)}
+                      <span className="ml-px text-[10px]">kg</span>
+                    </>
+                  )}
+                </span>
+              </span>
+            ))}
+          </p>
+        ) : (
+          <p className="px-2 py-1.5 text-xs text-muted">Première fois : pas encore de stats</p>
+        )}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={onShowInfo}>
+          <Info /> Infos sur l&apos;exercice
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

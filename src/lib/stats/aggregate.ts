@@ -572,3 +572,29 @@ export function sortExercises(list: readonly ExerciseSummary[], sort: ExerciseSo
 export function lastWorkedExerciseId(rows: readonly StatRow[]): string | null {
   return rows.length === 0 ? null : rows[rows.length - 1].exerciseId;
 }
+
+/** One session of an exercise, reduced to what the session screen shows. */
+export type LiftPoint = { load: number | null; oneRepMax: number | null };
+
+export type QuickStats = {
+  /** Heaviest load ever (progression mode, see exerciseSessions). */
+  pr: number | null;
+  /** Best Epley estimate ever. */
+  oneRepMax: number | null;
+  /** Mean of each session's heaviest load over the last `lastN` sessions that have one. */
+  average: number | null;
+};
+
+export const QUICK_STATS_SESSIONS = 5;
+
+/** PR / 1RM / average for the exercise header of a running session; sessions oldest first. */
+export function quickStats(sessions: readonly LiftPoint[], lastN = QUICK_STATS_SESSIONS): QuickStats {
+  const loads = sessions.flatMap((s) => (s.load == null ? [] : [s.load]));
+  const oneRepMaxes = sessions.flatMap((s) => (s.oneRepMax == null ? [] : [s.oneRepMax]));
+  const recent = loads.slice(-lastN);
+  return {
+    pr: loads.length ? Math.max(...loads) : null,
+    oneRepMax: oneRepMaxes.length ? Math.max(...oneRepMaxes) : null,
+    average: recent.length ? recent.reduce((a, b) => a + b, 0) / recent.length : null,
+  };
+}
