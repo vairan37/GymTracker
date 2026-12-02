@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ExerciseImage } from "@/components/exercises/ExerciseImage";
-import { Check, Clock, Info, Link2, Link2Off, MoreHorizontal, Plus, X } from "lucide-react";
+import { Check, Clock, Info, Link2, Link2Off, MoreHorizontal, Plus, Replace, X } from "lucide-react";
 import clsx from "clsx";
 import { useLiveQuery } from "dexie-react-hooks";
 import { localDb, liveSetLogs, type LocalSetLog } from "@/lib/offline/db";
@@ -24,6 +24,7 @@ import { startRest } from "@/lib/restTimer";
 import { useToast } from "@/components/system/ToastProvider";
 import { composerDefaults, type DraftStep } from "@/lib/prefill";
 import type { SessionExerciseItem } from "./ActiveSession";
+import { ReplaceExercise } from "./ReplaceExercise";
 import { exerciseSessions, quickStats, type UserSetLogRow } from "@/lib/stats";
 import {
   DropdownMenu,
@@ -51,6 +52,8 @@ export function SetLogger({
   userWeightStepKg,
   userRestSeconds,
   onComposerResize,
+  sessionExerciseIds,
+  onReplaced,
 }: {
   workoutId: string;
   item: SessionExerciseItem;
@@ -61,6 +64,10 @@ export function SetLogger({
   userRestSeconds: number;
   /** Height of the fixed composer, which grows with each drop step. */
   onComposerResize?: (height: number) => void;
+  /** Exercises of the whole session, not offered as a replacement. */
+  sessionExerciseIds: readonly string[];
+  /** After a swap: the workout exercise to show next. */
+  onReplaced: (workoutExerciseId: string) => void;
 }) {
   const rows = useLiveQuery(() => liveSetLogs(item.id), [item.id]);
   const sets = useMemo(() => groupSets(rows ?? []), [rows]);
@@ -97,6 +104,7 @@ export function SetLogger({
   const [drops, setDrops] = useState<DraftStep[]>([]);
   const [unilateral, setUnilateral] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
+  const [replaceOpen, setReplaceOpen] = useState(false);
   const [right, setRight] = useState<RightOverride>({ reps: null, weight: null });
   const [savedLastId, setSavedLastId] = useState<string | null>(null);
   const showToast = useToast();
@@ -113,7 +121,8 @@ export function SetLogger({
   // Re-prefill whenever the next set changes (exercise switched, set logged
   // or deleted): from last time's same set, this session's previous set, or
   // last time's last set — suggestions only, every input stays editable.
-  const prefillKey = `${item.id}:${lastSet?.clientId ?? ""}:${setNumber}`;
+  // The exercise id too: a swap keeps the row (item.id) but not the history.
+  const prefillKey = `${item.id}:${item.exercise.id}:${lastSet?.clientId ?? ""}:${setNumber}`;
   if (prefillKey !== savedLastId) {
     const defaults = defaultsFor(setNumber, lastGroup);
     if (defaults.main) {
@@ -208,9 +217,20 @@ export function SetLogger({
           workoutId={workoutId}
           userBodyWeightKg={userBodyWeightKg}
           onShowInfo={() => setInfoOpen(true)}
+          onReplace={() => setReplaceOpen(true)}
         />
       </div>
       {infoOpen && <ExerciseDetailSheet exercise={item.exercise} onClose={() => setInfoOpen(false)} />}
+      {replaceOpen && (
+        <ReplaceExercise
+          workoutExerciseId={item.id}
+          exercise={item.exercise}
+          doneSets={done}
+          sessionExerciseIds={sessionExerciseIds}
+          onReplaced={onReplaced}
+          onClose={() => setReplaceOpen(false)}
+        />
+      )}
 
       <ul className="mt-3 space-y-1.5">
         {Array.from({ length: slots }, (_, i) => {
@@ -448,8 +468,8 @@ export function SetLogger({
 }
 
 /**
- * "⋯" menu of the exercise header: its PR / 1RM / average, then the
- * exercise info sheet. Stats = earlier sessions from the server plus today's
+ * "⋯" menu of the exercise header: its PR / 1RM / average, then replacing
+ * the exercise for this session, then the exercise info sheet. Stats = earlier sessions from the server plus today's
  * live sets, so a record beaten now shows at once.
  */
 function ExerciseMenu({
@@ -458,12 +478,14 @@ function ExerciseMenu({
   workoutId,
   userBodyWeightKg,
   onShowInfo,
+  onReplace,
 }: {
   rows: LocalSetLog[] | undefined;
   item: SessionExerciseItem;
   workoutId: string;
   userBodyWeightKg: number | null;
   onShowInfo: () => void;
+  onReplace: () => void;
 }) {
   const stats = useMemo(() => {
     const now = new Date();
@@ -535,6 +557,9 @@ function ExerciseMenu({
           <p className="px-2 py-1.5 text-xs text-muted">Première fois : pas encore de stats</p>
         )}
         <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={onReplace}>
+          <Replace /> Remplacer l&apos;exercice
+        </DropdownMenuItem>
         <DropdownMenuItem onSelect={onShowInfo}>
           <Info /> Infos sur l&apos;exercice
         </DropdownMenuItem>
