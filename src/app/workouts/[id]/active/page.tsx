@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
 import { parseSetType, pickSetPlan } from "@/lib/sets";
 import { getLastSetsByExercise } from "@/lib/server/lastSets";
+import { getLiftHistoryByExercise } from "@/lib/server/liftHistory";
 import { ActiveSession } from "@/components/session/ActiveSession";
 
 export default async function ActiveSessionPage({
@@ -31,12 +32,13 @@ export default async function ActiveSessionPage({
 
   // How each exercise was done last time (another session): one query for
   // all of them, then kept in memory client-side to prefill the composer.
-  const lastTime = await getLastSetsByExercise(
-    prisma,
-    userId,
-    workout.id,
-    workout.exercises.map((we) => we.exerciseId)
-  );
+  const exerciseIds = workout.exercises.map((we) => we.exerciseId);
+  const [lastTime, liftHistory] = await Promise.all([
+    getLastSetsByExercise(prisma, userId, workout.id, exerciseIds),
+    // PR / 1RM / average under the exercise name: earlier sessions only, the
+    // running one is added client-side from its live sets.
+    getLiftHistoryByExercise(prisma, userId, workout.id, exerciseIds, user?.bodyWeightKg ?? null),
+  ]);
 
   const serverSetLogs = workout.exercises.flatMap((we) =>
     we.setLogs.map((s) => ({
@@ -68,6 +70,7 @@ export default async function ActiveSessionPage({
           id: we.id,
           order: we.order,
           lastTime: lastTime.get(we.exerciseId) ?? [],
+          liftHistory: liftHistory.get(we.exerciseId) ?? [],
           ...pickSetPlan(we),
           exercise: {
             id: we.exercise.id,

@@ -16,12 +16,17 @@ import { stopRest } from "@/lib/restTimer";
 import { beadState, publishSessionProgress } from "@/lib/sessionProgress";
 import type { WorkoutExerciseItem } from "@/components/workouts/WorkoutEditor";
 import type { HistorySet } from "@/lib/server/lastSets";
+import type { LiftPoint } from "@/lib/stats";
 
 /**
  * An exercise of the running session, with its sets the last time it was
  * done elsewhere — loaded once with the page, kept in memory for prefill.
  */
-export type SessionExerciseItem = WorkoutExerciseItem & { lastTime: HistorySet[] };
+export type SessionExerciseItem = WorkoutExerciseItem & {
+  lastTime: HistorySet[];
+  /** One point per earlier session of the exercise, oldest first: PR / 1RM / average. */
+  liftHistory: LiftPoint[];
+};
 
 export type ActiveSessionData = {
   id: string;
