@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import clsx from "clsx";
-import { Check, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { localDb } from "@/lib/offline/db";
 import { groupSets, type SetType } from "@/lib/sets";
@@ -13,6 +13,7 @@ import { useToast } from "@/components/system/ToastProvider";
 import { SetLogger } from "./SetLogger";
 import { SessionComplete } from "./SessionComplete";
 import { stopRest } from "@/lib/restTimer";
+import { beadState, publishSessionProgress } from "@/lib/sessionProgress";
 import type { WorkoutExerciseItem } from "@/components/workouts/WorkoutEditor";
 import type { HistorySet } from "@/lib/server/lastSets";
 
@@ -61,6 +62,7 @@ export function ActiveSession({
   const online = useOnlineStatus();
   const showToast = useToast();
   const router = useRouter();
+  const pathname = usePathname();
   const [selected, setSelected] = useState(0);
   const [seeded, setSeeded] = useState(false);
   const [celebrating, setCelebrating] = useState(false);
@@ -92,6 +94,23 @@ export function ActiveSession({
     for (const g of groupSets(rows)) counts[g.workoutExerciseId] = (counts[g.workoutExerciseId] ?? 0) + 1;
     return counts;
   }, [workout.id]);
+
+  // Progress beads live in the dynamic island (root layout): publish them.
+  useEffect(() => {
+    if (!seeded) return;
+    publishSessionProgress({
+      href: pathname,
+      beads: workout.exercises.map((it) => ({
+        id: it.id,
+        name: it.exercise.name,
+        state: beadState(doneByExercise?.[it.id] ?? 0, it.plannedSets),
+      })),
+      selected,
+      onSelect: setSelected,
+    });
+  }, [seeded, pathname, workout.exercises, doneByExercise, selected]);
+
+  useEffect(() => () => publishSessionProgress(null), []);
 
   const leaveSession = useCallback(() => {
     stopRest();
@@ -145,7 +164,8 @@ export function ActiveSession({
       {celebrating && (
         <SessionComplete totalSets={totalSets} exercisesDone={exercisesDone} onDone={leaveSession} />
       )}
-      <div className="flex items-center justify-between pt-4">
+      {/* pt-14: clear of the island, which sits at the top centre with the beads. */}
+      <div className="flex items-center justify-between pt-14">
         <h1 className="text-lg font-heading font-bold">{workout.name}</h1>
         <button
           onClick={endSession}
@@ -174,27 +194,6 @@ export function ActiveSession({
           )}
         </div>
       )}
-
-      <div className="mt-3 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
-        {workout.exercises.map((item, i) => {
-          const done = doneByExercise?.[item.id] ?? 0;
-          return (
-            <button
-              key={item.id}
-              onClick={() => setSelected(i)}
-              className={clsx(
-                "flex shrink-0 items-center gap-1 rounded-full border px-3 py-2 text-sm font-medium",
-                i === selected
-                  ? "border-accent bg-accent text-accent-foreground"
-                  : "border-border bg-surface"
-              )}
-            >
-              {done >= item.plannedSets && <Check className="h-3.5 w-3.5" />}
-              {item.exercise.name}
-            </button>
-          );
-        })}
-      </div>
 
       {current ? (
         <div className="mt-4">

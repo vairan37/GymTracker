@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronRight, Timer } from "lucide-react";
+import { Check, ChevronRight, Timer } from "lucide-react";
 import {
   REST_ADJUST_MS,
   adjustRest,
@@ -14,6 +14,7 @@ import {
   stopRest,
   useRestTimer,
 } from "@/lib/restTimer";
+import { useSessionProgress, type Bead } from "@/lib/sessionProgress";
 
 /** How long "Repos terminé" stays up before the island goes away. */
 const DONE_LINGER_MS = 4000;
@@ -39,18 +40,77 @@ function Ring({ value, size, stroke }: { value: number; size: number; stroke: nu
   );
 }
 
+const BEAD_LABEL = { todo: "pas commencé", started: "commencé", done: "terminé" } as const;
+
+/**
+ * The session's exercises as beads joined by a line, stepper-style:
+ * grey = not started, coloured outline = started, filled + tick = every
+ * planned set logged. The shown exercise stretches into a capsule. A link
+ * turns coloured once the exercise on its left is finished.
+ */
+function Beads({ beads, selected, onSelect }: { beads: Bead[]; selected: number; onSelect: (i: number) => void }) {
+  return (
+    <div className="flex min-w-0 items-center overflow-x-auto [scrollbar-width:none]" onClick={(e) => e.stopPropagation()}>
+      {beads.map((b, i) => (
+        <Fragment key={b.id}>
+          {i > 0 && (
+            <span
+              aria-hidden
+              className={clsx(
+                "h-0.5 w-3 shrink-0 rounded-full transition-colors duration-200",
+                beads[i - 1].state === "done" ? "bg-accent" : "bg-white/25"
+              )}
+            />
+          )}
+          <button
+            type="button"
+            onClick={() => onSelect(i)}
+            aria-label={`Exercice ${i + 1} : ${b.name}, ${BEAD_LABEL[b.state]}`}
+            aria-current={i === selected ? "step" : undefined}
+            // Full island height as hit area, widened over half of each link by
+            // an invisible ::after (a negative margin would clip the end beads).
+            className="relative flex h-9 shrink-0 items-center justify-center after:absolute after:inset-y-0 after:-inset-x-1.5"
+          >
+            <span
+              className={clsx(
+                "flex h-4 items-center justify-center rounded-full transition-[width,background-color] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]",
+                i === selected ? "w-8" : "w-4",
+                b.state === "todo" && "bg-white/25",
+                b.state === "started" && "bg-white/25 ring-2 ring-inset ring-accent",
+                b.state === "done" && "bg-accent text-accent-foreground"
+              )}
+            >
+              {b.state === "done" && <Check className="h-3 w-3" strokeWidth={3.5} />}
+            </span>
+          </button>
+        </Fragment>
+      ))}
+    </div>
+  );
+}
+
 /**
  * Rest countdown as a black pill at the top centre, in the spirit of a
  * "dynamic island": compact while counting, tap to expand into -15 s /
  * +15 s / Passer. Lives in the root layout so it follows the lifter across
- * pages.
+ * pages. On the session page it also carries the exercise beads, and stays
+ * up between rests.
  */
 export function RestIsland() {
   const timer = useRestTimer();
   const pathname = usePathname();
+  const session = useSessionProgress();
   const [now, setNow] = useState(() => Date.now());
   const [expanded, setExpanded] = useState(false);
   const notifiedFor = useRef<number | null>(null);
+
+  // The island can now outlive a rest (beads): fold it when the timer goes,
+  // so the next rest doesn't open already expanded.
+  const [hadTimer, setHadTimer] = useState(!!timer);
+  if (hadTimer !== !!timer) {
+    setHadTimer(!!timer);
+    if (!timer) setExpanded(false);
+  }
 
   // Tick while a timer exists; the remaining time comes from the clock.
   useEffect(() => {
@@ -81,16 +141,18 @@ export function RestIsland() {
     return () => clearTimeout(id);
   }, [timer, done]);
 
-  if (!timer) return null;
+  const beads = session && session.href === pathname && session.beads.length > 0 ? session : null;
+  if (!timer && !beads) return null;
 
-  const value = progress(timer, now);
+  const value = timer ? progress(timer, now) : 0;
   // Off the session page: offer the way back to it.
-  const backHref = timer.href && pathname !== timer.href ? timer.href : null;
+  const backHref = timer?.href && pathname !== timer.href ? timer.href : null;
   const label = done ? "Repos terminé" : `Repos : ${formatRest(remaining)} restantes`;
+  const isExpanded = expanded && !!timer;
 
   return (
     <>
-    {expanded && (
+    {isExpanded && (
       // Invisible full-screen catcher: a tap anywhere collapses the island
       // and is swallowed, so it can't also hit "Valider" or a stepper below.
       <div
@@ -102,29 +164,34 @@ export function RestIsland() {
     )}
     <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+0.5rem)] z-[55] flex justify-center">
       <div
-        role="timer"
-        aria-live="off"
-        aria-label={label}
-        onClick={() => setExpanded((e) => !e)}
+        onClick={timer ? () => setExpanded((e) => !e) : undefined}
         className={clsx(
-          "animate-island-in pointer-events-auto cursor-pointer overflow-hidden bg-black text-white shadow-lg shadow-black/30",
+          "animate-island-in pointer-events-auto overflow-hidden bg-black text-white shadow-lg shadow-black/30",
           "transition-[width,height,border-radius] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]",
-          expanded ? "h-[7.5rem] w-[min(20rem,calc(100vw-2rem))] rounded-[1.75rem]" : "h-9 w-36 rounded-full",
+          timer && "cursor-pointer",
+          isExpanded
+            ? "h-[7.5rem] w-[min(20rem,calc(100vw-2rem))] rounded-[1.75rem]"
+            : clsx("h-9 rounded-full", beads ? "max-w-[calc(100vw-2rem)]" : "w-36"),
           done && "text-accent"
         )}
       >
-        {expanded ? (
-          <div className="flex h-full flex-col justify-between px-4 py-3">
+        {isExpanded && timer ? (
+          <div role="timer" aria-live="off" aria-label={label} className="flex h-full flex-col justify-between px-4 py-3">
             <div className="flex items-center gap-3">
               <span className="text-accent">
                 <Ring value={value} size={40} stroke={4} />
               </span>
-              <div className="min-w-0">
+              <div className="shrink-0">
                 <p className="text-xs text-white/60">{done ? "C'est reparti" : "Repos"}</p>
                 <p className="font-heading text-2xl font-bold tabular-nums leading-tight text-white">
                   {done ? "Terminé" : formatRest(remaining)}
                 </p>
               </div>
+              {beads && (
+                <div className="ml-auto flex min-w-0 justify-end">
+                  <Beads beads={beads.beads} selected={beads.selected} onSelect={beads.onSelect} />
+                </div>
+              )}
               {backHref && (
                 <Link
                   href={backHref}
@@ -168,13 +235,24 @@ export function RestIsland() {
             </div>
           </div>
         ) : (
-          <div className="flex h-full items-center justify-between gap-2 pl-2.5 pr-3.5">
-            <span className="text-accent">
-              {done ? <Timer className="h-5 w-5" /> : <Ring value={value} size={22} stroke={3} />}
-            </span>
-            <span className={clsx("font-heading text-sm font-bold tabular-nums", done ? "text-accent" : "text-white")}>
-              {done ? "Terminé" : formatRest(remaining)}
-            </span>
+          <div className={clsx("flex h-full items-center", beads ? "px-2.5" : "justify-between gap-2 pl-2.5 pr-3.5")}>
+            {timer && (
+              <div
+                role="timer"
+                aria-live="off"
+                aria-label={label}
+                className={clsx("flex shrink-0 items-center gap-2", beads ? "pl-0.5 pr-2" : "w-full justify-between")}
+              >
+                <span className="text-accent">
+                  {done ? <Timer className="h-5 w-5" /> : <Ring value={value} size={22} stroke={3} />}
+                </span>
+                <span className={clsx("font-heading text-sm font-bold tabular-nums", done ? "text-accent" : "text-white")}>
+                  {done ? "Terminé" : formatRest(remaining)}
+                </span>
+              </div>
+            )}
+            {timer && beads && <span aria-hidden className="mr-2.5 h-4 w-px shrink-0 bg-white/25" />}
+            {beads && <Beads beads={beads.beads} selected={beads.selected} onSelect={beads.onSelect} />}
           </div>
         )}
       </div>
