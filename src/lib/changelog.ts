@@ -19,6 +19,16 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.2.0",
+    date: "2026-12-02",
+    changes: [
+      "Progression de la séance en billes dans la barre du haut : un tap pour changer d'exercice",
+      "Remplacer un exercice pendant la séance (machine prise, cassée…), sans toucher au modèle",
+      "Menu ⋯ de l'exercice : record, 1RM estimé et charge moyenne",
+      "Numéro de série en pastille dans la liste des séries",
+    ],
+  },
+  {
     version: "1.1.1",
     date: "2026-11-30",
     changes: [
