@@ -15,3 +15,16 @@ describe("ringVars", () => {
     expect(css.match(/--ring-3:var\(--chart-5\)/g)).toHaveLength(2);
   });
 });
+
+describe("page and panel tones", () => {
+  it("are set for a forced dark theme", () => {
+    const css = buildThemeCss("amber", "dark");
+    expect(css).toContain("--page:#0c090a");
+    expect(css).toContain("--panel:#1a1517");
+  });
+  it("are set for a forced light theme", () => {
+    const css = buildThemeCss("amber", "light");
+    expect(css).toContain("--page:#f1ebe9");
+    expect(css).toContain("--panel:#fdfaf9");
+  });
+});
