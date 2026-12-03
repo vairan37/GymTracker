@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { heatLevel, periodTotals, volumeVsPrevious, weeklySetsByZone } from "./home";
-import { firstDayOf } from "./aggregate";
+import { filterRows, firstDayOf, totalVolume } from "./aggregate";
 import { toStatRows } from "./dataset";
 import { bucketUnitFor, periodRange, previousRange, timeBuckets } from "./period";
 import { dataset, set } from "@/test/statsFixtures";
@@ -102,14 +102,24 @@ describe("volumeVsPrevious", () => {
   const buckets = timeBuckets(range, unit, first);
 
   it("aligns the previous period on the current one, from the end", () => {
-    const points = volumeVsPrevious(rows, buckets, unit, previousRange("7j", today), first, bw);
+    const points = volumeVsPrevious(rows, range, buckets, unit, previousRange("7j", today), first, bw);
     expect(points).toHaveLength(buckets.length);
     expect(points.at(-1)).toMatchObject({ current: 240, previous: 628 }); // 19 Oct vs 12 Oct
     expect(points.reduce((s, p) => s + (p.previous ?? 0), 0)).toBe(2415.5);
   });
 
   it("has no previous line for « tout »", () => {
-    const points = volumeVsPrevious(rows, buckets, unit, null, first, bw);
+    const points = volumeVsPrevious(rows, range, buckets, unit, null, first, bw);
     expect(points.every((p) => p.previous === null)).toBe(true);
+  });
+
+  it("leaves out the days of a partial edge week that fall outside each period", () => {
+    // Thu 8 → Mon 19 Oct: the first week bucket starts Mon 5 Oct, holding w1 and w2 of the period before.
+    const cut = { start: new Date("2026-10-08T00:00:00+02:00"), end: range.end };
+    const before = { start: new Date("2026-09-26T00:00:00+02:00"), end: new Date("2026-10-07T23:59:59.999+02:00") };
+    const weekly = timeBuckets(cut, "week", first);
+    const points = volumeVsPrevious(rows, cut, weekly, "week", before, first, bw);
+    expect(points.reduce((s, p) => s + p.current, 0)).toBe(totalVolume(filterRows(rows, cut), bw));
+    expect(points.reduce((s, p) => s + (p.previous ?? 0), 0)).toBe(totalVolume(filterRows(rows, before), bw));
   });
 });

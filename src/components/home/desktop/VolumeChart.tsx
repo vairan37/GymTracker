@@ -11,13 +11,13 @@ import { formatTrend, trendPercent } from "@/lib/trend";
 
 /** Volume per bucket of the period, the period before dashed behind it. */
 export function VolumeChart() {
-  const { allRows, buckets, bucketUnit, previous, firstDay, period, dataset } = useStatsView();
+  const { allRows, range, buckets, bucketUnit, previous, firstDay, period, dataset } = useStatsView();
   const bw = dataset.user.bodyWeightKg;
   const unit = dataset.user.units;
 
   const points = useMemo(
-    () => volumeVsPrevious(allRows, buckets, bucketUnit, previous, firstDay, bw),
-    [allRows, buckets, bucketUnit, previous, firstDay, bw]
+    () => volumeVsPrevious(allRows, range, buckets, bucketUnit, previous, firstDay, bw),
+    [allRows, range, buckets, bucketUnit, previous, firstDay, bw]
   );
   const hasPrevious = points.some((p) => p.previous != null);
   const series: Series[] = [

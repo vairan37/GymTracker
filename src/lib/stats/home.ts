@@ -45,17 +45,22 @@ export type VolumePoint = { key: string; label: string; current: number; previou
  * Volume per bucket of the period, with the period before laid over it.
  * The previous buckets are aligned from the end (last on last), as the two
  * periods have the same length but may not split into the same count.
+ * Each side only counts its own period's days: an edge week bucket can
+ * reach past the period, and those days belong to the other side.
  */
 export function volumeVsPrevious(
   allRows: readonly StatRow[],
+  range: DateRange,
   buckets: readonly Bucket[],
   unit: BucketUnit,
   previous: DateRange | null,
   firstDay: Date | null,
   bodyWeightKg: number | null
 ): VolumePoint[] {
-  const current = volumeByBucket(allRows, buckets, bodyWeightKg);
-  const before = previous ? volumeByBucket(allRows, timeBuckets(previous, unit, firstDay), bodyWeightKg) : [];
+  const current = volumeByBucket(filterRows(allRows, range), buckets, bodyWeightKg);
+  const before = previous
+    ? volumeByBucket(filterRows(allRows, previous), timeBuckets(previous, unit, firstDay), bodyWeightKg)
+    : [];
   const shift = before.length - current.length;
   return current.map((c, i) => ({
     key: c.key,
