@@ -23,7 +23,7 @@ const BODY_PART: Record<MuscleSlug, string> = {
 };
 
 /** Stored equipment for each choice: a catalogue value, so stats and the bodyweight default apply. */
-const EQUIPMENT_VALUE: Record<EquipmentGroupKey, string> = {
+export const EQUIPMENT_VALUE: Record<EquipmentGroupKey, string> = {
   barre: "barbell",
   halteres: "dumbbell",
   machine: "leverage machine",

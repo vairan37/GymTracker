@@ -8,8 +8,11 @@ import { ArrowLeft } from "lucide-react";
 import { useToast } from "@/components/system/ToastProvider";
 import { ExerciseImage } from "@/components/exercises/ExerciseImage";
 import { DesktopTopBar } from "@/components/desktop/DesktopTopBar";
+import { MUSCLE_GROUPS } from "@/lib/stats";
+import type { EquipmentGroupKey } from "@/lib/stats/equipment";
 import {
   EQUIPMENT_OPTIONS,
+  EQUIPMENT_VALUE,
   IMAGE_TYPES,
   MAX_IMAGE_BYTES,
   MUSCLE_GROUP_OPTIONS,
@@ -130,8 +133,9 @@ export function CustomExerciseForm({ initial }: { initial?: CustomExerciseInitia
   }
 
   const backHref = editing ? `/exercises/${initial.exerciseId}` : "/exercises";
-  const muscleLabel = MUSCLE_GROUP_OPTIONS.find((o) => o.value === muscleGroup)?.label;
-  const equipmentLabel = EQUIPMENT_OPTIONS.find((o) => o.value === equipment)?.label;
+  // The preview shows what will be stored, as the library prints it (e.g. « triceps · barbell »).
+  const previewTarget = MUSCLE_GROUPS.find((g) => g.slug === muscleGroup)?.targets[0];
+  const previewEquipment = equipment ? EQUIPMENT_VALUE[equipment as EquipmentGroupKey] : undefined;
   const submitLabel = submitting ? (editing ? "Enregistrement…" : "Création…") : editing ? "Enregistrer" : "Créer l'exercice";
 
   async function handleSubmit(e: React.FormEvent) {
@@ -383,8 +387,8 @@ export function CustomExerciseForm({ initial }: { initial?: CustomExerciseInitia
               <div className={clsx("truncate font-medium", !name.trim() && "text-muted")}>
                 {name.trim() || "Nom de l'exercice"}
               </div>
-              <small className="block truncate text-[11px] lowercase text-muted">
-                {muscleLabel ?? "muscle"} · {equipmentLabel ?? "équipement"}
+              <small className="block truncate text-[11px] text-muted">
+                {previewTarget ?? "muscle"} · {previewEquipment ?? "équipement"}
               </small>
             </div>
           </div>
