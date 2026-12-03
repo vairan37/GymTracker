@@ -4,8 +4,18 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChartNoAxesColumn } from "lucide-react";
-import { DndContext, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
-import { SortableContext, arrayMove, rectSortingStrategy } from "@dnd-kit/sortable";
+import {
+  DndContext,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  arrayMove,
+  rectSortingStrategy,
+} from "@dnd-kit/sortable";
 import { DesktopTopBar } from "@/components/desktop/DesktopTopBar";
 import { DeskCard } from "@/components/desktop/DeskCard";
 import { useToast } from "@/components/system/ToastProvider";
@@ -14,10 +24,21 @@ import { StartWorkoutButton } from "../StartWorkoutButton";
 import { TemplateCard, type DeskTemplate } from "./TemplateCard";
 import { RowMenu } from "./RowMenu";
 
-export type DeskSession = { id: string; name: string; /** « Jeu. 3 déc. » */ day: string; exercises: number };
+export type DeskSession = {
+  id: string;
+  name: string;
+  /** « Jeu. 3 déc. » */ day: string;
+  exercises: number;
+};
 
 /** Desktop « Séances »: template cards (drag the grip to reorder), then the past sessions. */
-export function WorkoutsDesk({ templates: initial, sessions }: { templates: DeskTemplate[]; sessions: DeskSession[] }) {
+export function WorkoutsDesk({
+  templates: initial,
+  sessions,
+}: {
+  templates: DeskTemplate[];
+  sessions: DeskSession[];
+}) {
   const router = useRouter();
   const showToast = useToast();
   const [templates, setTemplates] = useState(initial);
@@ -28,7 +49,9 @@ export function WorkoutsDesk({ templates: initial, sessions }: { templates: Desk
     setTemplates(initial);
   }
 
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+  );
 
   async function handleDragEnd({ active, over }: DragEndEvent) {
     if (!over || active.id === over.id) return;
@@ -36,7 +59,7 @@ export function WorkoutsDesk({ templates: initial, sessions }: { templates: Desk
     const reordered = arrayMove(
       templates,
       templates.findIndex((t) => t.id === active.id),
-      templates.findIndex((t) => t.id === over.id)
+      templates.findIndex((t) => t.id === over.id),
     );
     setTemplates(reordered);
     if (await saveTemplateOrder(reordered.map((t) => t.id))) {
@@ -72,8 +95,15 @@ export function WorkoutsDesk({ templates: initial, sessions }: { templates: Desk
         }
       />
 
-      <DndContext id="workouts-desk" sensors={sensors} onDragEnd={handleDragEnd}>
-        <SortableContext items={templates.map((t) => t.id)} strategy={rectSortingStrategy}>
+      <DndContext
+        id="workouts-desk"
+        sensors={sensors}
+        onDragEnd={handleDragEnd}
+      >
+        <SortableContext
+          items={templates.map((t) => t.id)}
+          strategy={rectSortingStrategy}
+        >
           <div className="grid grid-cols-2 gap-4 xl:grid-cols-3">
             {templates.map((t, i) => (
               <TemplateCard key={t.id} template={t} next={i === 0} />
@@ -88,9 +118,16 @@ export function WorkoutsDesk({ templates: initial, sessions }: { templates: Desk
         </SortableContext>
       </DndContext>
 
-      <DeskCard title="Séances passées" aside={sessions.length > 0 ? "clique une ligne pour l'ouvrir" : undefined}>
+      <DeskCard
+        title="Séances passées"
+        aside={
+          sessions.length > 0 ? "clique une ligne pour l'ouvrir" : undefined
+        }
+      >
         {sessions.length === 0 ? (
-          <p className="mt-3 text-sm text-muted">Aucune séance pour l&apos;instant.</p>
+          <p className="mt-3 text-sm text-muted">
+            Aucune séance pour l&apos;instant.
+          </p>
         ) : (
           <table className="mt-2 w-full text-sm">
             <thead>
@@ -103,17 +140,30 @@ export function WorkoutsDesk({ templates: initial, sessions }: { templates: Desk
             </thead>
             <tbody>
               {sessions.map((s) => (
-                <tr key={s.id} className="relative border-t border-border hover:bg-surface">
+                <tr
+                  key={s.id}
+                  className="relative border-t border-border hover:bg-surface"
+                >
                   <td className="whitespace-nowrap py-2 text-muted">{s.day}</td>
                   <td className="max-w-0 truncate py-2 pl-3 font-semibold">
-                    <Link href={`/workouts/${s.id}`} className="after:absolute after:inset-0">
+                    <Link
+                      href={`/workouts/${s.id}`}
+                      className="after:absolute after:inset-0"
+                    >
                       {s.name}
                     </Link>
                   </td>
-                  <td className="py-2 pl-3 text-right tabular-nums">{s.exercises}</td>
+                  <td className="py-2 pl-3 text-right tabular-nums">
+                    {s.exercises}
+                  </td>
                   <td className="py-2 pl-3">
                     <div className="relative z-10 flex items-center justify-end gap-1">
-                      <StartWorkoutButton workoutId={s.id} isTemplate={false} label="Reprendre" className="px-3 py-1.5 text-xs" />
+                      <StartWorkoutButton
+                        workoutId={s.id}
+                        isTemplate={false}
+                        label="Reprendre"
+                        className="px-3 py-1.5 text-xs"
+                      />
                       <RowMenu id={s.id} name={s.name} isTemplate={false} />
                     </div>
                   </td>

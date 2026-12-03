@@ -26,16 +26,31 @@ function Figure({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0 rounded-[10px] bg-surface p-2 text-[11px] text-muted">
       {label}
-      <b className="block truncate font-heading text-sm text-foreground">{value}</b>
+      <b className="block truncate font-heading text-sm text-foreground">
+        {value}
+      </b>
     </div>
   );
 }
 
 /** A template as a card; the grip is the only drag handle. The next one (first) is ringed. */
-export function TemplateCard({ template: t, next }: { template: DeskTemplate; next: boolean }) {
+export function TemplateCard({
+  template: t,
+  next,
+}: {
+  template: DeskTemplate;
+  next: boolean;
+}) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: t.id });
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: t.id });
 
   async function duplicate() {
     setBusy(true);
@@ -47,15 +62,22 @@ export function TemplateCard({ template: t, next }: { template: DeskTemplate; ne
   return (
     <div
       ref={setNodeRef}
-      style={{ transform: CSS.Transform.toString(transform), transition, zIndex: isDragging ? 10 : undefined }}
+      style={{
+        transform: CSS.Transform.toString(transform),
+        transition,
+        zIndex: isDragging ? 10 : undefined,
+      }}
       className={clsx(
         "flex min-w-0 flex-col gap-2.5 rounded-[18px] bg-panel p-[18px]",
         next && "ring-2 ring-accent",
-        isDragging && "shadow-lg"
+        isDragging && "shadow-lg",
       )}
     >
       <div className="flex items-start gap-2">
-        <Link href={`/workouts/${t.id}`} className="min-w-0 flex-1 truncate font-heading text-lg font-bold hover:text-accent">
+        <Link
+          href={`/workouts/${t.id}`}
+          className="min-w-0 flex-1 truncate font-heading text-lg font-bold hover:text-accent"
+        >
           {t.name}
         </Link>
         <button
@@ -71,7 +93,10 @@ export function TemplateCard({ template: t, next }: { template: DeskTemplate; ne
       <div className="flex min-h-5 flex-wrap gap-1.5">
         {t.muscles.length ? (
           t.muscles.map((m) => (
-            <span key={m} className="whitespace-nowrap rounded-pill bg-surface px-2 py-0.5 text-[11px] font-semibold text-muted">
+            <span
+              key={m}
+              className="whitespace-nowrap rounded-pill bg-surface px-2 py-0.5 text-[11px] font-semibold text-muted"
+            >
               {m}
             </span>
           ))
@@ -81,7 +106,10 @@ export function TemplateCard({ template: t, next }: { template: DeskTemplate; ne
       </div>
       <div className="grid grid-cols-3 gap-2">
         <Figure label="Exos" value={String(t.exercises)} />
-        <Figure label="Durée" value={t.minutes > 0 ? `~${t.minutes} min` : "—"} />
+        <Figure
+          label="Durée"
+          value={t.minutes > 0 ? `~${t.minutes} min` : "—"}
+        />
         <Figure label="Dernière" value={t.lastDone} />
       </div>
       <div className="mt-auto flex gap-2 pt-1">
