@@ -35,7 +35,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { formatNumber } from "@/components/stats/format";
 
-export type FooterSecondary = { label: string; onClick: () => void; primary?: boolean };
+export type FooterSecondary = { label: React.ReactNode; onClick: () => void; primary?: boolean };
 
 /** Right-side overrides of the main step; null mirrors the left side. */
 type RightOverride = { reps: number | null; weight: number | null };

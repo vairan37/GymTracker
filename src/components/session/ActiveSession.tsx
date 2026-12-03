@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import clsx from "clsx";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { localDb } from "@/lib/offline/db";
 import { groupSets, type SetType } from "@/lib/sets";
@@ -157,7 +157,7 @@ export function ActiveSession({
   // Contextual footer button next to "Valider": once the current exercise's
   // sets are all logged, offer the natural next step instead of leaving the
   // lifter to find the small prev/next links above.
-  let footerSecondary: { label: string; onClick: () => void; primary?: boolean } | undefined;
+  let footerSecondary: { label: React.ReactNode; onClick: () => void; primary?: boolean } | undefined;
   if (current) {
     const currentDone = (doneByExercise?.[current.id] ?? 0) >= current.plannedSets;
     const firstIncompleteIdx = workout.exercises.findIndex(
@@ -166,7 +166,11 @@ export function ActiveSession({
     if (currentDone && firstIncompleteIdx === -1) {
       footerSecondary = { label: "Terminer", onClick: endSession, primary: true };
     } else if (currentDone && selected < workout.exercises.length - 1) {
-      footerSecondary = { label: "Suivant →", onClick: () => setSelected((s) => s + 1) };
+      footerSecondary = { label: (
+          <span className="inline-flex items-center gap-1.5">
+            Suivant <ArrowRight className="h-5 w-5" />
+          </span>
+        ), onClick: () => setSelected((s) => s + 1) };
     } else if (currentDone && firstIncompleteIdx !== -1) {
       footerSecondary = {
         label: `Revenir à l'exo ${firstIncompleteIdx + 1}`,

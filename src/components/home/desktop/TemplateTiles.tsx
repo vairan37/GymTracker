@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import clsx from "clsx";
 import { DeskCard } from "@/components/desktop/DeskCard";
 import { StartWorkoutButton } from "@/components/workouts/StartWorkoutButton";
@@ -11,8 +12,8 @@ export function TemplateTiles({ tiles }: { tiles: TemplateTile[] }) {
     <DeskCard
       title="Séances types"
       aside={
-        <Link href="/workouts" className="font-semibold text-accent">
-          Gérer →
+        <Link href="/workouts" className="inline-flex items-center gap-1 font-semibold text-accent">
+          Gérer <ArrowRight className="h-3.5 w-3.5" />
         </Link>
       }
     >
