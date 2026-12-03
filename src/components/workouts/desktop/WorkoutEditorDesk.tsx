@@ -5,11 +5,13 @@ import clsx from "clsx";
 import { Pencil } from "lucide-react";
 import {
   DndContext,
+  DragOverlay,
   PointerSensor,
   useDroppable,
   useSensor,
   useSensors,
   type DragEndEvent,
+  type DragStartEvent,
 } from "@dnd-kit/core";
 import {
   SortableContext,
@@ -18,6 +20,8 @@ import {
 import { DeskCard } from "@/components/desktop/DeskCard";
 import { UserAvatar } from "@/components/desktop/UserAvatar";
 import { templateSummary } from "@/lib/stats";
+import type { ExerciseSummary } from "@/lib/types";
+import { CATALOG_PREFIX, CatalogPanel, CatalogRowView } from "./CatalogPanel";
 import { formatParisDate } from "@/lib/dates";
 import { useWorkoutEditor } from "../useWorkoutEditor";
 import type { WorkoutEditorData } from "../WorkoutEditor";
@@ -84,13 +88,17 @@ function EditableTitle({
 /** Desktop editor: catalogue (left), the workout's exercises (centre), summary and actions (right). */
 export function WorkoutEditorDesk({
   workout,
-  catalog,
+  bodyParts,
 }: {
   workout: WorkoutEditorData;
-  catalog?: React.ReactNode;
+  /** The « Suggérer par muscles » chips. */
+  bodyParts: string[];
 }) {
   const editor = useWorkoutEditor(workout);
   const { items } = editor;
+  const presentIds = useMemo(() => new Set(items.map((i) => i.exercise.id)), [items]);
+  // The catalogue exercise being dragged, shown in the overlay.
+  const [dragged, setDragged] = useState<ExerciseSummary | null>(null);
   const summary = useMemo(
     () =>
       templateSummary(
@@ -116,8 +124,21 @@ export function WorkoutEditorDesk({
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
   );
 
+  function handleDragStart({ active }: DragStartEvent) {
+    const exercise = active.data.current?.exercise as ExerciseSummary | undefined;
+    setDragged(String(active.id).startsWith(CATALOG_PREFIX) && exercise ? exercise : null);
+  }
+
   function handleDragEnd({ active, over }: DragEndEvent) {
-    if (!over || over.id === EDITOR_DROP_ID) return;
+    setDragged(null);
+    if (!over) return;
+    if (String(active.id).startsWith(CATALOG_PREFIX)) {
+      // Dropped on the zone or on any exercise: added at the end.
+      const exercise = active.data.current?.exercise as ExerciseSummary | undefined;
+      if (exercise && !presentIds.has(exercise.id)) void editor.addExercise(exercise);
+      return;
+    }
+    if (over.id === EDITOR_DROP_ID) return;
     void editor.reorder(String(active.id), String(over.id));
   }
 
@@ -147,11 +168,13 @@ export function WorkoutEditorDesk({
       <DndContext
         id="workout-editor-desk"
         sensors={sensors}
+        onDragStart={handleDragStart}
         onDragEnd={handleDragEnd}
+        onDragCancel={() => setDragged(null)}
       >
         <div className="grid grid-cols-[240px_minmax(0,1fr)] items-start gap-4 xl:grid-cols-[260px_minmax(0,1fr)_240px]">
           <div className="flex flex-col gap-4">
-            {catalog}
+            <CatalogPanel presentIds={presentIds} bodyParts={bodyParts} onAdd={(e) => void editor.addExercise(e)} />
             {/* Below xl the summary sits under the catalogue, so the exercises keep room. */}
             {summaryCard("xl:hidden")}
           </div>
@@ -180,6 +203,13 @@ export function WorkoutEditorDesk({
           </DeskCard>
           {summaryCard("sticky top-4 hidden xl:flex")}
         </div>
+        <DragOverlay>
+          {dragged && (
+            <ul className="w-[240px]">
+              <CatalogRowView exercise={dragged} present={false} overlay />
+            </ul>
+          )}
+        </DragOverlay>
       </DndContext>
     </div>
   );

@@ -13,7 +13,7 @@ export default async function WorkoutDetailPage({
   const userId = await requireUserId();
   if (!userId) redirect("/login");
 
-  const [user, workout] = await Promise.all([
+  const [user, workout, bodyParts] = await Promise.all([
     prisma.user.findUnique({
       where: { id: userId },
       select: { restSeconds: true },
@@ -27,6 +27,8 @@ export default async function WorkoutDetailPage({
         },
       },
     }),
+    // The desktop catalogue's « Suggérer par muscles » chips (as on /suggest).
+    prisma.exercise.findMany({ distinct: ["bodyPart"], select: { bodyPart: true }, orderBy: { bodyPart: "asc" } }),
   ]);
 
   if (!workout) notFound();
@@ -60,7 +62,7 @@ export default async function WorkoutDetailPage({
         <WorkoutEditor workout={data} />
       </div>
       <div className="hidden lg:block">
-        <WorkoutEditorDesk workout={data} />
+        <WorkoutEditorDesk workout={data} bodyParts={bodyParts.map((b) => b.bodyPart)} />
       </div>
     </>
   );
