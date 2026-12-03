@@ -12,10 +12,10 @@ import {
   timeBuckets,
   volumeByBucket,
   weeklyGoalHistory,
+  type EquipmentGroupKey,
   type GoalWeek,
 } from "@/lib/stats";
 import { useStatsView } from "../StatsDataProvider";
-import { STATS_GRID } from "../grid";
 import { StatCard } from "../StatCard";
 import { EmptyState } from "../EmptyState";
 import { StatsRadialChart } from "../charts/StatsRadialChart";
@@ -26,14 +26,14 @@ import { NEUTRAL_SERIES_COLOR, chartColor } from "../charts/series";
 import { formatDayDate, formatVolume, volumeAxis } from "../format";
 
 /** Goal history bar colors: reached, missed, week still running. */
-const GOAL_COLORS = { reached: chartColor(1), missed: NEUTRAL_SERIES_COLOR, inProgress: "var(--neutral-300)" };
+export const GOAL_COLORS = { reached: chartColor(1), missed: NEUTRAL_SERIES_COLOR, inProgress: "var(--neutral-300)" };
 
 /**
  * Equipment categories keep their color and their place whatever the
  * period: drawn in EQUIPMENT_GROUPS order with the ring colors (--ring-N,
  * ordered so neighbors on the donut stay distinct); "Autres" is neutral.
  */
-const EQUIPMENT_COLORS = Object.fromEntries(
+export const EQUIPMENT_COLORS = Object.fromEntries(
   EQUIPMENT_GROUPS.map((g, i) => [g.key, g.key === "autres" ? NEUTRAL_SERIES_COLOR : `var(--ring-${i + 1})`])
 );
 
@@ -99,36 +99,15 @@ export function SessionsOverview() {
   }
 
   const unitLabel = BUCKET_UNIT_LABELS[bucketUnit];
-  const finished = data.goalWeeks.filter((w) => !w.inProgress);
-  const reached = finished.filter((w) => w.reached).length;
   const totalVolume = data.volume.reduce((s, b) => s + b.value, 0);
   const axis = volumeAxis(Math.max(0, ...data.volume.map((b) => b.value)), unit);
-  const totalSets = data.equipment.reduce((s, e) => s + e.sets, 0);
 
   return (
-    <div className={STATS_GRID}>
+    <div className="space-y-3">
       {goalCard}
 
       <StatCard title="Semaines">
-        <StatsBarChart
-          title={`Séances par semaine (objectif ${goal})`}
-          summary={`Objectif atteint ${reached} semaine${reached > 1 ? "s" : ""} sur ${finished.length} terminée${finished.length > 1 ? "s" : ""}.`}
-          data={data.goalWeeks}
-          xKey="label"
-          series={[{ key: "sessions", label: "Séances" }]}
-          barColor={(d) => {
-            const w = d as unknown as GoalWeek;
-            return w.inProgress ? GOAL_COLORS.inProgress : w.reached ? GOAL_COLORS.reached : GOAL_COLORS.missed;
-          }}
-          reference={{ value: goal, label: `objectif ${goal}` }}
-          format={(v) => `${v} séance${v > 1 ? "s" : ""}`}
-          integer
-        />
-        <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
-          <Legend color={GOAL_COLORS.reached} label="Atteinte" />
-          <Legend color={GOAL_COLORS.missed} label="Manquée" />
-          <Legend color={GOAL_COLORS.inProgress} label="En cours" />
-        </ul>
+        <GoalWeeksChart goalWeeks={data.goalWeeks} goal={goal} />
       </StatCard>
 
       {/* Per week it would repeat the goal history above: only for days and months. */}
@@ -159,20 +138,10 @@ export function SessionsOverview() {
       </StatCard>
 
       <StatCard title="Équipement">
-        <StatsDonutChart
-          title="Séries par équipement"
-          summary={`Séries par équipement : ${data.equipment
-            .filter((e) => e.sets > 0)
-            .map((e) => `${e.label} ${Math.round((e.sets / Math.max(1, totalSets)) * 100)} %`)
-            .join(", ")}.`}
-          slices={data.equipment.map((e) => ({ key: e.key, label: e.label, value: e.sets, color: EQUIPMENT_COLORS[e.key] }))}
-          centerLabel="séries"
-          keepOrder
-          format={(v) => String(v)}
-        />
+        <EquipmentDonut equipment={data.equipment} />
       </StatCard>
 
-      <StatCard title="Historique" className="lg:col-span-2">
+      <StatCard title="Historique">
         <ul className="divide-y divide-border">
           {data.sessions.map((s) => (
             <li key={s.workoutId} className="flex items-start justify-between gap-3 py-2.5">
@@ -201,11 +170,58 @@ function musclesText(labels: string[]): string {
   return labels.length <= 3 ? labels.join(", ") : `${labels.slice(0, 3).join(", ")} +${labels.length - 3}`;
 }
 
-function Legend({ color, label }: { color: string; label: string }) {
+export function Legend({ color, label }: { color: string; label: string }) {
   return (
     <li className="flex items-center gap-1.5">
       <span aria-hidden className="h-2.5 w-2.5 rounded-[2px]" style={{ background: color }} />
       {label}
     </li>
+  );
+}
+
+/** Sessions per week against the goal, colored reached / missed / in progress. */
+export function GoalWeeksChart({ goalWeeks, goal }: { goalWeeks: GoalWeek[]; goal: number }) {
+  const finished = goalWeeks.filter((w) => !w.inProgress);
+  const reached = finished.filter((w) => w.reached).length;
+  return (
+    <>
+      <StatsBarChart
+        title={`Séances par semaine (objectif ${goal})`}
+        summary={`Objectif atteint ${reached} semaine${reached > 1 ? "s" : ""} sur ${finished.length} terminée${finished.length > 1 ? "s" : ""}.`}
+        data={goalWeeks}
+        xKey="label"
+        series={[{ key: "sessions", label: "Séances" }]}
+        barColor={(d) => {
+          const w = d as unknown as GoalWeek;
+          return w.inProgress ? GOAL_COLORS.inProgress : w.reached ? GOAL_COLORS.reached : GOAL_COLORS.missed;
+        }}
+        reference={{ value: goal, label: `objectif ${goal}` }}
+        format={(v) => `${v} séance${v > 1 ? "s" : ""}`}
+        integer
+      />
+      <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+        <Legend color={GOAL_COLORS.reached} label="Atteinte" />
+        <Legend color={GOAL_COLORS.missed} label="Manquée" />
+        <Legend color={GOAL_COLORS.inProgress} label="En cours" />
+      </ul>
+    </>
+  );
+}
+
+/** Sets per equipment category, in a fixed order and color. */
+export function EquipmentDonut({ equipment }: { equipment: { key: EquipmentGroupKey; label: string; sets: number }[] }) {
+  const totalSets = equipment.reduce((s, e) => s + e.sets, 0);
+  return (
+    <StatsDonutChart
+      title="Séries par équipement"
+      summary={`Séries par équipement : ${equipment
+        .filter((e) => e.sets > 0)
+        .map((e) => `${e.label} ${Math.round((e.sets / Math.max(1, totalSets)) * 100)} %`)
+        .join(", ")}.`}
+      slices={equipment.map((e) => ({ key: e.key, label: e.label, value: e.sets, color: EQUIPMENT_COLORS[e.key] }))}
+      centerLabel="séries"
+      keepOrder
+      format={(v) => String(v)}
+    />
   );
 }

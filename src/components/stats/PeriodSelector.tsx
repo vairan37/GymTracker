@@ -12,7 +12,7 @@ import { usePeriod, withPeriod } from "./usePeriod";
 export function PeriodSelector() {
   const period = usePeriod();
   return (
-    <div role="group" aria-label="Période" className="flex shrink-0 justify-end gap-1">
+    <div role="group" aria-label="Période" className="flex justify-end gap-1">
       {PERIODS.map((p) => (
         <button
           key={p.key}
