@@ -52,7 +52,7 @@ export function SettingsForm({ initial }: { initial: Prefs }) {
     {/* Desktop: every section as a full-width card, all visible at once (no table of contents). */}
     <div className="hidden flex-col gap-4 lg:flex">
       <DesktopTopBar title="Réglages" subtitle="Enregistrés automatiquement" />
-      <div className="grid grid-cols-2 items-start gap-4">
+      <div className="grid grid-cols-2 gap-4">
         <DeskCard title="Unités">
           <div className="mt-3">
             <UnitsControl {...controls} />
@@ -66,7 +66,7 @@ export function SettingsForm({ initial }: { initial: Prefs }) {
           )}
         </DeskCard>
       </div>
-      <div className="grid grid-cols-2 items-start gap-4">
+      <div className="grid grid-cols-2 gap-4">
         <DeskCard title="Séance">
           <StepControl {...controls} />
           <RestControl {...controls} />
@@ -77,7 +77,7 @@ export function SettingsForm({ initial }: { initial: Prefs }) {
           </div>
         </DeskCard>
       </div>
-      <div className="grid grid-cols-2 items-start gap-4">
+      <div className="grid grid-cols-2 gap-4">
         <DeskCard title="Objectif et corps">
           <div className="mt-3 flex flex-col gap-4">
             <GoalControl {...controls} />

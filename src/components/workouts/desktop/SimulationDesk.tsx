@@ -72,7 +72,7 @@ export function SimulationDesk({
         </DeskCard>
       ) : (
         <>
-          <div className="grid grid-cols-[280px_minmax(0,1fr)] items-start gap-4 xl:grid-cols-[320px_minmax(0,1fr)]">
+          <div className="grid grid-cols-[280px_minmax(0,1fr)] gap-4 xl:grid-cols-[320px_minmax(0,1fr)]">
             <div className="flex flex-col gap-4">
               <DeskCard title="Ma semaine type">
                 <ul className="mt-3 flex flex-col gap-1.5">
@@ -137,7 +137,7 @@ export function SimulationDesk({
                   })}
                 </ul>
               </DeskCard>
-              <DeskCard title="Objectif">
+              <DeskCard title="Objectif" className="flex-1">
                 <div className="mt-1.5 flex items-baseline gap-2">
                   <span className="font-heading text-[26px] font-extrabold tabular-nums">
                     {sessions} / {weeklyGoal}
@@ -161,7 +161,7 @@ export function SimulationDesk({
             </DeskCard>
           </div>
 
-          <div className="grid grid-cols-2 items-start gap-4">
+          <div className="grid grid-cols-2 gap-4">
             <DeskCard
               title="Temps par séance"
               aside={`${formatMinutes(totalMinutes)} par semaine`}

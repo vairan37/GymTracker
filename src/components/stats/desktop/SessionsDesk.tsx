@@ -85,10 +85,11 @@ export function SessionsDesk() {
         <EmptyState message="Aucune séance sur cette période" detail="Choisis une période plus longue pour voir ton historique." />
       ) : (
         <>
-          <div className="grid grid-cols-12 items-start gap-4">
+          <div className="grid grid-cols-12 gap-4">
             <DeskCard title="Séances par semaine" aside={`objectif ${goal}`} className="col-span-7">
               <div className="mt-2">
-                <GoalWeeksChart goalWeeks={data.goalWeeks} goal={goal} />
+                {/* Taller than on the phone: fills the row beside the equipment donut. */}
+                <GoalWeeksChart goalWeeks={data.goalWeeks} goal={goal} height={270} />
               </div>
             </DeskCard>
             <DeskCard title="Équipement" aside="séries sur la période" className="col-span-5">
