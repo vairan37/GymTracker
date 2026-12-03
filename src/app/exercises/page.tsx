@@ -8,6 +8,8 @@ import { FilterBar } from "@/components/exercises/FilterBar";
 import type { Prisma } from "@/generated/prisma";
 import { LibraryDesk } from "@/components/exercises/desktop/LibraryDesk";
 import { loadExerciseLibrary } from "@/lib/server/exerciseLibrary";
+import { isPhoneUserAgent } from "@/lib/server/device";
+import { headers } from "next/headers";
 
 export default async function ExercisesPage({
   searchParams,
@@ -63,7 +65,10 @@ export default async function ExercisesPage({
       orderBy: { target: "asc" },
     }),
   ]);
-  const library = await loadExerciseLibrary(userId, sp);
+  // A phone never shows the desktop library: skip its catalogue and set-log scan.
+  const library = isPhoneUserAgent((await headers()).get("user-agent"))
+    ? null
+    : await loadExerciseLibrary(userId, sp);
 
   return (
     <>
@@ -106,7 +111,7 @@ export default async function ExercisesPage({
         </div>
       </div>
       <div className="hidden lg:block">
-        <LibraryDesk data={library} userId={userId} />
+        {library && <LibraryDesk data={library} userId={userId} />}
       </div>
     </>
   );

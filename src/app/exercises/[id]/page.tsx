@@ -9,6 +9,8 @@ import { CustomBadge } from "@/components/exercises/CustomBadge";
 import { CustomExerciseActions } from "@/components/exercises/CustomExerciseActions";
 import { LibraryDesk } from "@/components/exercises/desktop/LibraryDesk";
 import { loadExerciseLibrary } from "@/lib/server/exerciseLibrary";
+import { isPhoneUserAgent } from "@/lib/server/device";
+import { headers } from "next/headers";
 
 export default async function ExerciseDetailPage({
   params,
@@ -26,7 +28,10 @@ export default async function ExerciseDetailPage({
 
   const secondaryMuscles = exercise.secondaryMuscles as string[];
   const steps = exercise.instructionStepsFr as string[];
-  const library = await loadExerciseLibrary(userId, await searchParams, id);
+  // A phone never shows the desktop library: skip its catalogue and set-log scan.
+  const library = isPhoneUserAgent((await headers()).get("user-agent"))
+    ? null
+    : await loadExerciseLibrary(userId, await searchParams, id);
 
   return (
     <>
@@ -98,7 +103,7 @@ export default async function ExerciseDetailPage({
         </div>
       </div>
       <div className="hidden lg:block">
-        <LibraryDesk data={library} userId={userId} />
+        {library && <LibraryDesk data={library} userId={userId} />}
       </div>
     </>
   );
