@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { Pencil } from "lucide-react";
 import {
@@ -21,6 +21,7 @@ import { DeskCard } from "@/components/desktop/DeskCard";
 import { UserAvatar } from "@/components/desktop/UserAvatar";
 import { templateSummary } from "@/lib/stats";
 import type { ExerciseSummary } from "@/lib/types";
+import { createAddQueue, type AddQueue } from "@/lib/addQueue";
 import { CATALOG_PREFIX, CatalogPanel, CatalogRowView } from "./CatalogPanel";
 import { formatParisDate } from "@/lib/dates";
 import { useWorkoutEditor } from "../useWorkoutEditor";
@@ -96,7 +97,28 @@ export function WorkoutEditorDesk({
 }) {
   const editor = useWorkoutEditor(workout);
   const { items } = editor;
-  const presentIds = useMemo(() => new Set(items.map((i) => i.exercise.id)), [items]);
+  // Adds from the catalogue go one at a time, each exercise once, and are greyed while saving.
+  const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
+  const latest = useRef({ add: editor.addExercise, items });
+  useEffect(() => {
+    latest.current = { add: editor.addExercise, items };
+  });
+  const presentIds = useMemo(
+    () => new Set([...items.map((i) => i.exercise.id), ...pending]),
+    [items, pending]
+  );
+  const queue = useRef<AddQueue<ExerciseSummary> | null>(null);
+  function add(e: ExerciseSummary) {
+    queue.current ??= createAddQueue<ExerciseSummary>(
+      async (next) => {
+        if (latest.current.items.some((i) => i.exercise.id === next.id)) return;
+        await latest.current.add(next);
+      },
+      (next) => next.id,
+      setPending
+    );
+    queue.current.enqueue(e);
+  }
   // The catalogue exercise being dragged, shown in the overlay.
   const [dragged, setDragged] = useState<ExerciseSummary | null>(null);
   const summary = useMemo(
@@ -135,7 +157,7 @@ export function WorkoutEditorDesk({
     if (String(active.id).startsWith(CATALOG_PREFIX)) {
       // Dropped on the zone or on any exercise: added at the end.
       const exercise = active.data.current?.exercise as ExerciseSummary | undefined;
-      if (exercise && !presentIds.has(exercise.id)) void editor.addExercise(exercise);
+      if (exercise && !presentIds.has(exercise.id)) add(exercise);
       return;
     }
     if (over.id === EDITOR_DROP_ID) return;
@@ -174,7 +196,7 @@ export function WorkoutEditorDesk({
       >
         <div className="grid grid-cols-[240px_minmax(0,1fr)] items-start gap-4 xl:grid-cols-[260px_minmax(0,1fr)_240px]">
           <div className="flex flex-col gap-4">
-            <CatalogPanel presentIds={presentIds} bodyParts={bodyParts} onAdd={(e) => void editor.addExercise(e)} />
+            <CatalogPanel presentIds={presentIds} bodyParts={bodyParts} onAdd={add} />
             {/* Below xl the summary sits under the catalogue, so the exercises keep room. */}
             {summaryCard("xl:hidden")}
           </div>
