@@ -129,7 +129,7 @@ export function LibraryDesk({
           </>
         }
       />
-      <div className="grid grid-cols-[minmax(0,1fr)_280px] items-start gap-4 xl:grid-cols-[190px_minmax(0,1fr)_300px]">
+      <div className="grid grid-cols-[minmax(0,1fr)_320px] items-start gap-4 xl:grid-cols-[230px_minmax(0,1fr)_360px] 2xl:grid-cols-[260px_minmax(0,1fr)_420px]">
         <LibraryFilters
           total={data.total}
           zones={data.zones}
