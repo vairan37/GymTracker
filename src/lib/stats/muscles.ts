@@ -80,3 +80,51 @@ export function muscleGroup(slug: MuscleSlug): MuscleGroup {
 export function muscleLabel(slug: MuscleSlug): string {
   return muscleGroup(slug).label;
 }
+
+/**
+ * Secondary muscles as the catalogue names them (`Exercise.secondaryMuscles`,
+ * a free list, unlike `target`), folded into the same groups. Names that
+ * fit no group (hip flexors, ankles, feet…) are left out.
+ */
+const SECONDARY_TO_GROUP: Record<string, MuscleSlug> = {
+  chest: "pectoraux",
+  "upper chest": "pectoraux",
+  back: "dos",
+  "upper back": "dos",
+  "lower back": "dos",
+  lats: "dos",
+  "latissimus dorsi": "dos",
+  rhomboids: "dos",
+  trapezius: "dos",
+  traps: "dos",
+  sternocleidomastoid: "dos",
+  shoulders: "epaules",
+  deltoids: "epaules",
+  "rear deltoids": "epaules",
+  "rotator cuff": "epaules",
+  biceps: "biceps",
+  brachialis: "biceps",
+  triceps: "triceps",
+  forearms: "avant-bras",
+  wrists: "avant-bras",
+  "wrist flexors": "avant-bras",
+  "wrist extensors": "avant-bras",
+  hands: "avant-bras",
+  "grip muscles": "avant-bras",
+  core: "abdos",
+  obliques: "abdos",
+  abdominals: "abdos",
+  "lower abs": "abdos",
+  quadriceps: "quadriceps",
+  "inner thighs": "quadriceps",
+  groin: "quadriceps",
+  hamstrings: "ischios",
+  glutes: "fessiers",
+  calves: "mollets",
+  soleus: "mollets",
+};
+
+/** The group of a secondary muscle name, null when it fits none. */
+export function secondaryGroupOf(name: string): MuscleSlug | null {
+  return SECONDARY_TO_GROUP[name.toLowerCase()] ?? BY_TARGET.get(name.toLowerCase()) ?? null;
+}

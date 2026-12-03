@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
-import { GripVertical, MoreHorizontal, Pencil } from "lucide-react";
+import { ChartNoAxesColumn, GripVertical, MoreHorizontal, Pencil } from "lucide-react";
 import { DndContext, PointerSensor, TouchSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -54,7 +54,8 @@ function SortableTemplate({ item }: { item: WorkoutListItem }) {
 }
 
 /**
- * The "Séances" page lists. The "⋯" menu switches to edit mode: templates
+ * The "Séances" page lists. The "⋯" menu opens the week simulation, or
+ * switches to edit mode: templates
  * can be dragged into a new order (saved for this account, also used on the
  * home page) and every row shows its delete button, hidden otherwise.
  */
@@ -141,6 +142,9 @@ export function WorkoutsView({
               <DropdownMenuContent align="end">
                 <DropdownMenuItem onSelect={() => setEditing(true)}>
                   <Pencil /> Modifier
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => router.push("/workouts/simulation")}>
+                  <ChartNoAxesColumn /> Simuler ma semaine
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
