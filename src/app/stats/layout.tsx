@@ -15,12 +15,12 @@ export default async function StatsLayout({ children }: LayoutProps<"/stats">) {
   if (!userId) redirect("/login");
 
   return (
-    <div className="mx-auto max-w-lg px-4 pb-8">
+    <div className="mx-auto max-w-lg px-4 pb-8 lg:max-w-6xl">
       <h1 className="pt-4 text-xl font-heading font-bold">Stats</h1>
       <StatsDataProvider userId={userId}>
         {/* The tabs, the period and the pages read ?periode= on the client. */}
         <Suspense fallback={<div className="mt-4 h-[86px]" />}>
-          <div className="mt-4 space-y-3">
+          <div className="mt-4 space-y-3 lg:flex lg:items-center lg:justify-between lg:gap-4 lg:space-y-0">
             <StatsTabs />
             <PeriodSelector />
           </div>

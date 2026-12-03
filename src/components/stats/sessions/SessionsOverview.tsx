@@ -15,6 +15,7 @@ import {
   type GoalWeek,
 } from "@/lib/stats";
 import { useStatsView } from "../StatsDataProvider";
+import { STATS_GRID } from "../grid";
 import { StatCard } from "../StatCard";
 import { EmptyState } from "../EmptyState";
 import { StatsRadialChart } from "../charts/StatsRadialChart";
@@ -105,7 +106,7 @@ export function SessionsOverview() {
   const totalSets = data.equipment.reduce((s, e) => s + e.sets, 0);
 
   return (
-    <div className="space-y-3">
+    <div className={STATS_GRID}>
       {goalCard}
 
       <StatCard title="Semaines">
@@ -171,7 +172,7 @@ export function SessionsOverview() {
         />
       </StatCard>
 
-      <StatCard title="Historique">
+      <StatCard title="Historique" className="lg:col-span-2">
         <ul className="divide-y divide-border">
           {data.sessions.map((s) => (
             <li key={s.workoutId} className="flex items-start justify-between gap-3 py-2.5">

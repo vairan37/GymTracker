@@ -14,7 +14,7 @@ const TABS = [
 export function StatsTabs() {
   const pathname = usePathname();
   return (
-    <nav aria-label="Sections des stats" className="flex gap-1 rounded-btn bg-surface p-1">
+    <nav aria-label="Sections des stats" className="flex gap-1 rounded-btn bg-surface p-1 lg:w-full lg:max-w-xl">
       {TABS.map((tab) => {
         const active = tab.exact ? pathname === tab.href : pathname.startsWith(tab.href);
         return (

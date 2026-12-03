@@ -111,7 +111,7 @@ export function WorkoutsView({
   }
 
   return (
-    <div className="mx-auto max-w-lg px-4 pb-8">
+    <div className="mx-auto max-w-lg px-4 lg:max-w-2xl pb-8">
       <div className="flex items-center justify-between gap-2 pt-4">
         <h1 className="text-xl font-heading font-bold">Séances</h1>
         {editing ? (

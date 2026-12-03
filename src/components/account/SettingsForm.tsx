@@ -40,7 +40,7 @@ export function SettingsForm({ initial }: { initial: Prefs }) {
   }
 
   return (
-    <div className="mx-auto max-w-lg px-4 pb-8">
+    <div className="mx-auto max-w-lg px-4 lg:max-w-2xl pb-8">
       <div className="flex items-center gap-3 pt-4">
         <Link
           href="/account"

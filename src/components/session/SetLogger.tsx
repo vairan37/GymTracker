@@ -262,7 +262,7 @@ export function SetLogger({
 
       <div
         ref={composerRef}
-        className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-0 right-0 z-30 mx-auto max-w-lg px-4"
+        className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-0 right-0 z-30 mx-auto max-w-lg px-4 lg:bottom-4 lg:left-[calc(14rem+2rem)] lg:right-4"
       >
         <div className="rounded-2xl border border-border bg-surface p-4 shadow-lg">
           <div className="mb-2 flex items-center gap-2">

@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>GymTracker — exercices desktop</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{--page:#f1ebe9;--panel:#fdfaf9;--surface:#f7f3f2;--border:#ece3e1;--fg:#2b2024;--muted:#8a7d79;--accent:#f2711f;--accent-100:#fde7d5;--accent-700:#b3480a;--good:#1baf7a;--bad:#d55181}
+  .dark{--page:#0c090a;--panel:#1a1517;--surface:#2a2325;--border:#3a2f32;--fg:#f5eeee;--muted:#b3a5a2;--accent-100:#3a2510;--accent-700:#f8b884;--good:#199e70}
+  *{box-sizing:border-box;margin:0}
+  body{font-family:Poppins,sans-serif;background:#ddd;padding:24px;color:#333}
+  .intro{max-width:1240px;margin:0 auto 16px;font-size:14px}
+  .intro h2{font-family:'JetBrains Mono';font-size:18px;margin-bottom:6px}
+  .intro ul{margin:8px 0 0 18px;line-height:1.6}
+  .ctl{display:flex;gap:16px;margin-top:10px;flex-wrap:wrap}
+  .toggle{display:inline-flex;gap:4px}
+  .toggle button{font:inherit;font-size:13px;padding:6px 14px;border-radius:999px;border:1px solid #bbb;background:#fff;cursor:pointer}
+  .toggle button.on{background:#2b2024;color:#fff;border-color:#2b2024}
+  .app{max-width:1240px;margin:0 auto;background:var(--page);color:var(--fg);border-radius:20px;padding:16px;display:grid;grid-template-columns:220px minmax(0,1fr);gap:16px;min-height:800px}
+  .side{background:var(--panel);border-radius:18px;padding:20px 14px;display:flex;flex-direction:column}
+  .logo{display:flex;align-items:center;gap:10px;font-family:'JetBrains Mono';font-weight:800;font-size:16px;padding:0 8px}
+  .logo i{width:30px;height:30px;border-radius:9px;background:var(--accent);display:grid;place-items:center;color:#fff;font-style:normal}
+  .nav{margin-top:28px;display:flex;flex-direction:column;gap:4px}
+  .nav a{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;font-size:14px;font-weight:500;color:var(--muted)}
+  .nav a.on{background:var(--surface);color:var(--accent)}
+  .nav a span{width:18px;text-align:center}
+  .side .bottom{margin-top:auto}
+  .main{display:flex;flex-direction:column;gap:16px;min-width:0}
+  .top{display:flex;align-items:center;gap:12px}
+  .top h1{font-family:'JetBrains Mono';font-size:22px;white-space:nowrap}
+  .sub{font-size:13px;color:var(--muted)}
+  .grow{flex:1}
+  .search{flex:1;max-width:420px;background:var(--panel);border-radius:12px;padding:10px 14px;font-size:13px;color:var(--muted)}
+  .btn{background:var(--accent);color:#fff;font-weight:600;font-size:13px;padding:10px 16px;border-radius:12px;white-space:nowrap}
+  .btn2{background:var(--surface);color:var(--fg);font-weight:600;font-size:13px;padding:10px 16px;border-radius:12px;white-space:nowrap;text-align:center}
+  .avatar{width:38px;height:38px;border-radius:50%;background:var(--panel);display:grid;place-items:center;font-weight:700;font-size:13px}
+  .card{background:var(--panel);border-radius:18px;padding:18px;min-width:0}
+  .card h3{font-size:14px;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .card h3 small{font-size:12px;font-weight:500;color:var(--muted)}
+  .chip{font-size:11px;padding:3px 9px;border-radius:999px;background:var(--surface);color:var(--muted);font-weight:600;white-space:nowrap}
+  .chip.on{background:var(--accent);color:#fff}
+  .lay{display:grid;grid-template-columns:190px minmax(0,1fr) 300px;gap:16px;align-items:start}
+  .filt h4{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:16px 0 8px}
+  .filt h4:first-child{margin-top:0}
+  .filt .opt{display:flex;justify-content:space-between;font-size:13px;padding:5px 8px;border-radius:8px}
+  .filt .opt.on{background:var(--accent-100);color:var(--accent-700);font-weight:600}
+  .filt .opt small{color:var(--muted)}
+  .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}
+  .ex{background:var(--surface);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:6px;font-size:13px;cursor:pointer}
+  .ex .img{aspect-ratio:4/3;border-radius:10px;background:#fff;display:grid;place-items:center;font-size:34px}
+  .dark .ex .img{background:#efe8e6}
+  .ex b{font-size:13px;line-height:1.3}
+  .ex small{font-size:11px;color:var(--muted)}
+  .ex.sel{outline:2px solid var(--accent)}
+  .det .img{aspect-ratio:1;border-radius:14px;background:#fff;display:grid;place-items:center;font-size:90px;margin-top:12px}
+  .det h2{font-family:'JetBrains Mono';font-size:18px;margin-top:12px}
+  .det .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .det ol{margin:10px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px;font-size:12px}
+  .det ol li{display:flex;gap:8px} .det ol li span{width:20px;height:20px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:10px;font-weight:700;flex-shrink:0}
+  .mini{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px}
+  .mini div{background:var(--surface);border-radius:10px;padding:8px;font-size:10px;color:var(--muted)} .mini b{display:block;font-family:'JetBrains Mono';font-size:14px;color:var(--fg)}
+  .acts{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+  .form{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}
+  .fld{display:flex;flex-direction:column;gap:6px;margin-top:14px;font-size:13px;font-weight:600}
+  .fld:first-of-type{margin-top:12px}
+  .fld .in{background:var(--surface);border-radius:12px;padding:10px 14px;font-weight:400;color:var(--muted)}
+  .fld .in.ta{min-height:110px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .seg{display:inline-flex;background:var(--surface);border-radius:12px;padding:3px;font-size:12px;font-weight:600}
+  .seg span{padding:6px 12px;border-radius:9px;color:var(--muted)} .seg span.on{background:var(--panel);color:var(--fg)}
+  .drop{border:2px dashed var(--border);border-radius:14px;padding:24px;text-align:center;font-size:12px;color:var(--muted);font-weight:400}
+  .view{display:none} .view.on{display:flex;flex-direction:column;gap:16px}
+
+  .tb{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px}
+  .tb thead th{background:var(--surface);text-align:left;font-size:11px;font-weight:600;color:var(--muted);padding:8px 10px;text-transform:uppercase;letter-spacing:.03em;white-space:nowrap}
+  .tb thead th:first-child{border-radius:10px 0 0 10px} .tb thead th:last-child{border-radius:0 10px 10px 0}
+  .tb td{padding:7px 10px;border-bottom:1px solid var(--border)} .tb tr:last-child td{border:0}
+  .tb td.n{text-align:right;font-family:'JetBrains Mono'} .tb th.n{text-align:right}
+  .tb td.mu{color:var(--muted);font-size:12px}
+  .tb tr.sel td{background:var(--accent-100)} .tb tr.sel td:first-child{border-radius:10px 0 0 10px} .tb tr.sel td:last-child{border-radius:0 10px 10px 0}
+  .th{width:34px;height:34px;border-radius:9px;background:#fff;display:grid;place-items:center;font-size:18px;flex-shrink:0}
+  .pl{width:26px;height:26px;border-radius:8px;background:var(--surface);color:var(--accent);display:grid;place-items:center;font-weight:700}
+  .chip.mine{background:var(--accent-100);color:var(--accent-700);margin-left:6px}
+  .grp{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:14px 0 6px;font-weight:600}
+  .li{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:12px;font-size:13px}
+  .li:hover{background:var(--surface)} .li.sel{background:var(--accent-100)}
+  .li .t{flex:1;min-width:0} .li .t small{display:block;font-size:11px;color:var(--muted)}
+  .li .r{font-family:'JetBrains Mono';font-weight:700;text-align:right} .li .r small{display:block;font-family:Poppins;font-weight:400;font-size:10px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="intro">
+  <h2>Étape 5 : les exercices, v2 de la liste</h2><p>La grille d'images est remplacée. Deux variantes à comparer avec les boutons A et B. Les filtres à gauche et la fiche à droite ne changent pas.</p><ul><li><b>A · Tableau</b> : une ligne par exercice avec une petite image, le muscle, ton record si tu l'as déjà fait, et + pour l'ajouter à une séance. Les colonnes sont triables.</li><li><b>B · Liste compacte</b> : une petite image, le nom et le muscle. Les exercices déjà pratiqués sont en tête avec ton record, et + pour l'ajouter.</li></ul><hr style='margin:12px 0;border:0;border-top:1px solid #bbb'>
+  <ul>
+    <li><b>Bibliothèque</b> : 3 colonnes.
+      <ul>
+        <li>À gauche, les filtres toujours visibles : zone du corps, muscle, équipement et « Mes exercices ».</li>
+        <li>Au centre, les exercices en grille avec leur image.</li>
+        <li>À droite, la fiche de l'exercice choisi : image animée, muscles, mes chiffres (record, séances), instructions, et les actions « Ajouter à une séance ▾ » et « Voir mes stats ».</li>
+      </ul>
+    </li>
+    <li>La recherche passe dans la barre du haut, à côté de « + Créer ».</li>
+    <li><b>Créer un exercice</b> : le formulaire à gauche, l'aperçu de la carte à droite, mis à jour pendant qu'on tape.</li>
+  </ul>
+  <div class="ctl">
+    <div class="toggle" id="lv"><button class="on" onclick="lv('A',this)">A · Tableau</button><button onclick="lv('B',this)">B · Liste compacte</button></div>
+    <div class="toggle" id="vt"><button class="on" onclick="show('bi')">Bibliothèque</button><button onclick="show('cr')">Créer</button></div>
+    <div class="toggle" id="tt"><button class="on" onclick="setT(false,this)">Clair</button><button onclick="setT(true,this)">Sombre</button></div>
+  </div>
+</div>
+
+<div class="app" id="app">
+  <aside class="side">
+    <div class="logo"><i>G</i>GymTracker</div>
+    <nav class="nav"><a><span>⌂</span>Accueil</a><a><span>🏋</span>Séances</a><a class="on"><span>📖</span>Exercices</a><a><span>📈</span>Stats</a></nav>
+    <nav class="nav bottom"><a><span>👤</span>Profil</a><a><span>⚙</span>Réglages</a></nav>
+  </aside>
+
+  <section class="main">
+    <!-- BIBLIOTHÈQUE -->
+    <div class="view on" id="bi">
+      <header class="top">
+        <h1>Exercices</h1>
+        <div class="search">🔍 Rechercher parmi 1 324 exercices…</div>
+        <div class="grow"></div>
+        <div class="btn">+ Créer</div>
+        <div class="avatar">V</div>
+      </header>
+      <div class="lay">
+        <div class="card filt">
+          <h4>Zone</h4>
+          <div class="opt">Toutes <small>1324</small></div>
+          <div class="opt on">Pectoraux <small>163</small></div>
+          <div class="opt">Dos <small>203</small></div>
+          <div class="opt">Épaules <small>143</small></div>
+          <div class="opt">Bras <small>292</small></div>
+          <div class="opt">Jambes <small>385</small></div>
+          <div class="opt">Abdos <small>169</small></div>
+          <div class="opt">Cardio <small>29</small></div>
+          <h4>Équipement</h4>
+          <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip on">Barre</span><span class="chip">Haltères</span><span class="chip">Machine</span><span class="chip">Poulie</span><span class="chip">Poids du corps</span><span class="chip">Kettlebell</span></div>
+          <h4>Source</h4>
+          <div class="opt on">Tous</div><div class="opt">Mes exercices <small>3</small></div>
+        </div>
+        <div class="card va" data-v="A">
+          <h3>Pectoraux · barre <small>24 exercices</small></h3>
+          <table class="tb"><thead><tr><th></th><th>Exercice ▾</th><th class="n">Mon record</th><th></th></tr></thead><tbody><tr class="sel"><td><span class="th">🏋️</span></td><td style='white-space:nowrap'><b>Développé couché</b><br><small style='color:var(--muted);font-size:11px'>pectoraux</small></td><td class="n">85 kg</td><td style="width:36px"><span class="pl">+</span></td></tr><tr class=""><td><span class="th">🏋️</span></td><td style='white-space:nowrap'><b>Développé incliné</b><br><small style='color:var(--muted);font-size:11px'>pectoraux</small></td><td class="n">60 kg</td><td style="width:36px"><span class="pl">+</span></td></tr><tr class=""><td><span class="th">🏋️</span></td><td style='white-space:nowrap'><b>Développé décliné</b><br><small style='color:var(--muted);font-size:11px'>pectoraux</small></td><td class="n">—</td><td style="width:36px"><span class="pl">+</span></td></tr><tr class=""><td><span class="th">🏋️</span></td><td style='white-space:nowrap'><b>Développé prise serrée</b><br><small style='color:var(--muted);font-size:11px'>triceps</small></td><td class="n">70 kg</td><td style="width:36px"><span class="pl">+</span></td></tr><tr class=""><td><span class="th">🏋️</span></td><td style='white-space:nowrap'><b>Pull-over barre</b><br><small style='color:var(--muted);font-size:11px'>pectoraux</small></td><td class="n">—</td><td style="width:36px"><span class="pl">+</span></td></tr><tr class=""><td><span class="th">🏋️</span></td><td style='white-space:nowrap'><b>Développé guillotine</b><br><small style='color:var(--muted);font-size:11px'>pectoraux</small></td><td class="n">—</td><td style="width:36px"><span class="pl">+</span></td></tr><tr class=""><td><span class="th">🏋️</span></td><td style='white-space:nowrap'><b>Floor press</b><br><small style='color:var(--muted);font-size:11px'>pectoraux</small></td><td class="n">—</td><td style="width:36px"><span class="pl">+</span></td></tr><tr class=""><td><span class="th">🏋️</span></td><td style='white-space:nowrap'><b>Développé incliné large</b><br><small style='color:var(--muted);font-size:11px'>pectoraux</small></td><td class="n">—</td><td style="width:36px"><span class="pl">+</span></td></tr><tr class=""><td><span class="th">🏋️</span></td><td style='white-space:nowrap'><b>Pompes barre</b><br><small style='color:var(--muted);font-size:11px'>pectoraux</small></td><td class="n">—</td><td style="width:36px"><span class="pl">+</span></td></tr></tbody></table>
+        </div>
+        <div class="card va" data-v="B" style="display:none">
+          <h3>Pectoraux · barre <small>24 exercices</small></h3>
+          <div class="grp">Déjà pratiqués · 3</div><div class="li sel"><span class="th">🏋️</span><div class="t"><b>Développé couché</b><small>pectoraux · barre</small></div><span class=r>85 kg<small>il y a 3 j</small></span><span class="pl">+</span></div><div class="li"><span class="th">🏋️</span><div class="t"><b>Développé incliné</b><small>pectoraux · barre</small></div><span class=r>60 kg<small>il y a 3 j</small></span><span class="pl">+</span></div><div class="li"><span class="th">🏋️</span><div class="t"><b>Développé prise serrée</b><small>triceps · barre</small></div><span class=r>70 kg<small>il y a 10 j</small></span><span class="pl">+</span></div>
+          <div class="grp">Autres · 21</div><div class="li"><span class="th">🏋️</span><div class="t"><b>Développé décliné</b><small>pectoraux · barre</small></div><span class="pl">+</span></div><div class="li"><span class="th">🏋️</span><div class="t"><b>Pull-over barre</b><small>pectoraux · barre</small></div><span class="pl">+</span></div><div class="li"><span class="th">🏋️</span><div class="t"><b>Développé guillotine</b><small>pectoraux · barre</small></div><span class="pl">+</span></div><div class="li"><span class="th">🏋️</span><div class="t"><b>Floor press</b><small>pectoraux · barre</small></div><span class="pl">+</span></div><div class="li"><span class="th">🏋️</span><div class="t"><b>Développé incliné large</b><small>pectoraux · barre</small></div><span class="pl">+</span></div><div class="li"><span class="th">🏋️</span><div class="t"><b>Pompes barre</b><small>pectoraux · barre</small></div><span class="pl">+</span></div>
+        </div>
+        <div class="card det">
+          <h3>Fiche <small>✕</small></h3>
+          <div class="img">🏋️</div>
+          <h2>Développé couché</h2>
+          <div class="chips"><span class="chip">🎯 pectoraux</span><span class="chip">barre</span><span class="chip">poitrine</span></div>
+          <p class="sub" style="margin-top:8px;font-size:12px">Secondaires : triceps, épaules</p>
+          <div class="mini"><div>Record<b>85 kg</b></div><div>Séances<b>12</b></div><div>Dernière<b>3 j</b></div></div>
+          <ol><li><span>1</span>Allonge-toi sur le banc, pieds au sol.</li><li><span>2</span>Saisis la barre un peu plus large que les épaules.</li><li><span>3</span>Descends la barre jusqu'à la poitrine, puis pousse.</li></ol>
+          <div class="acts"><span class="btn" style="text-align:center">+ Ajouter à une séance ▾</span><span class="btn2">Voir mes stats →</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CRÉER -->
+    <div class="view" id="cr">
+      <header class="top">
+        <div><h1>Créer un exercice</h1><div class="sub">Il n'apparaîtra que pour toi</div></div>
+        <div class="grow"></div>
+        <div class="btn2" style="background:var(--panel)">Annuler</div>
+        <div class="btn">Enregistrer</div>
+        <div class="avatar">V</div>
+      </header>
+      <div class="form">
+        <div class="card">
+          <h3>Informations</h3>
+          <div class="fld">Nom<div class="in">Ex. : Pompes diamant</div></div>
+          <div class="two">
+            <div class="fld">Muscle principal<div class="in" style="color:var(--fg)">Pectoraux ▾</div></div>
+            <div class="fld">Équipement<div class="in" style="color:var(--fg)">Poids du corps ▾</div></div>
+          </div>
+          <div class="fld">Instructions<div class="in ta">Une étape par ligne<br>Ex. : Mains rapprochées sous la poitrine</div></div>
+          <div class="fld">Image <span class="seg"><span>Aucune</span><span class="on">Fichier</span><span>URL</span></span>
+            <div class="drop">Glisse une image ici ou clique pour choisir un fichier</div></div>
+        </div>
+        <div class="card">
+          <h3>Aperçu</h3>
+          <div class="ex" style="margin-top:12px;cursor:default"><div class="img">🙌</div><b>Pompes diamant</b><small>pectoraux · poids du corps</small></div>
+          <p class="sub" style="margin-top:12px;font-size:12px">C'est ainsi qu'il apparaîtra dans la bibliothèque et dans le catalogue de l'éditeur de séance.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+<script>
+function lv(v,b){document.querySelectorAll('.va').forEach(c=>c.style.display=c.dataset.v===v?'':'none');document.querySelectorAll('#lv button').forEach(x=>x.classList.toggle('on',x===b))}
+function show(id){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id===id));const i={bi:0,cr:1}[id];document.querySelectorAll('#vt button').forEach((b,j)=>b.classList.toggle('on',j===i))}
+function setT(d,b){document.getElementById('app').classList.toggle('dark',d);document.querySelectorAll('#tt button').forEach(x=>x.classList.toggle('on',x===b))}
+</script>
+</body>
+</html>

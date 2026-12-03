@@ -9,8 +9,8 @@ export const COLOR_PRESETS = {
 export type SecondaryColor = keyof typeof COLOR_PRESETS;
 export type ThemeMode = "light" | "dark" | "system";
 
-export const DARK_NEUTRALS = { bg: "#141012", text: "#f5eeee", n100: "#2a2325", n200: "#34292c", n300: "#453a3d", n600: "#b3a5a2", divider: "#3a2f32" };
-export const LIGHT_NEUTRALS = { bg: "#fdfaf9", text: "#2b2024", n100: "#f7f3f2", n200: "#efe8e6", n300: "#e2d8d5", n600: "#8a7d79", divider: "#ece3e1" };
+export const DARK_NEUTRALS = { bg: "#141012", text: "#f5eeee", n100: "#2a2325", n200: "#34292c", n300: "#453a3d", n600: "#b3a5a2", divider: "#3a2f32", page: "#0c090a", panel: "#1a1517" };
+export const LIGHT_NEUTRALS = { bg: "#fdfaf9", text: "#2b2024", n100: "#f7f3f2", n200: "#efe8e6", n300: "#e2d8d5", n600: "#8a7d79", divider: "#ece3e1", page: "#f1ebe9", panel: "#fdfaf9" };
 
 /**
  * Chart series colors (--chart-1…5), per accent preset and mode. Slot 1 is
@@ -74,8 +74,8 @@ export function buildThemeCss(secondaryColor: string, theme: string): string {
   const presetKey: SecondaryColor = isSecondaryColor(secondaryColor) ? secondaryColor : "amber";
   const preset = COLOR_PRESETS[presetKey];
 
-  const lightVars = `--accent:${preset[500]};--accent-100:${preset[100]};--accent-200:${preset[200]};--accent-600:${preset[600]};--accent-700:${preset[700]};--background:${LIGHT_NEUTRALS.bg};--foreground:${LIGHT_NEUTRALS.text};--surface:${LIGHT_NEUTRALS.n100};--neutral-200:${LIGHT_NEUTRALS.n200};--neutral-300:${LIGHT_NEUTRALS.n300};--muted:${LIGHT_NEUTRALS.n600};--border:${LIGHT_NEUTRALS.divider};${chartVars(presetKey, "light")}${ringVars(presetKey)}`;
-  const darkVars = `--accent:${preset[500]};--accent-100:${preset.d100};--accent-200:${preset.d200};--accent-600:${preset[600]};--accent-700:${preset.dtext};--background:${DARK_NEUTRALS.bg};--foreground:${DARK_NEUTRALS.text};--surface:${DARK_NEUTRALS.n100};--neutral-200:${DARK_NEUTRALS.n200};--neutral-300:${DARK_NEUTRALS.n300};--muted:${DARK_NEUTRALS.n600};--border:${DARK_NEUTRALS.divider};${chartVars(presetKey, "dark")}${ringVars(presetKey)}`;
+  const lightVars = `--accent:${preset[500]};--accent-100:${preset[100]};--accent-200:${preset[200]};--accent-600:${preset[600]};--accent-700:${preset[700]};--background:${LIGHT_NEUTRALS.bg};--foreground:${LIGHT_NEUTRALS.text};--surface:${LIGHT_NEUTRALS.n100};--neutral-200:${LIGHT_NEUTRALS.n200};--neutral-300:${LIGHT_NEUTRALS.n300};--muted:${LIGHT_NEUTRALS.n600};--border:${LIGHT_NEUTRALS.divider};--page:${LIGHT_NEUTRALS.page};--panel:${LIGHT_NEUTRALS.panel};${chartVars(presetKey, "light")}--trend-up:${CHART_HUES.aqua.light};--trend-down:${CHART_HUES.magenta.light};${ringVars(presetKey)}`;
+  const darkVars = `--accent:${preset[500]};--accent-100:${preset.d100};--accent-200:${preset.d200};--accent-600:${preset[600]};--accent-700:${preset.dtext};--background:${DARK_NEUTRALS.bg};--foreground:${DARK_NEUTRALS.text};--surface:${DARK_NEUTRALS.n100};--neutral-200:${DARK_NEUTRALS.n200};--neutral-300:${DARK_NEUTRALS.n300};--muted:${DARK_NEUTRALS.n600};--border:${DARK_NEUTRALS.divider};--page:${DARK_NEUTRALS.page};--panel:${DARK_NEUTRALS.panel};${chartVars(presetKey, "dark")}--trend-up:${CHART_HUES.aqua.dark};--trend-down:${CHART_HUES.magenta.dark};${ringVars(presetKey)}`;
 
   if (theme === "dark") return `:root{${darkVars}}`;
   if (theme === "light") return `:root{${lightVars}}`;

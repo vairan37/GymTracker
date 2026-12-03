@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>GymTracker — profil, réglages, changelog desktop</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{--page:#f1ebe9;--panel:#fdfaf9;--surface:#f7f3f2;--border:#ece3e1;--fg:#2b2024;--muted:#8a7d79;--accent:#f2711f;--accent-100:#fde7d5;--accent-200:#fbceac;--accent-700:#b3480a;--good:#1baf7a;--bad:#d55181;--h0:#efe8e6}
+  .dark{--page:#0c090a;--panel:#1a1517;--surface:#2a2325;--border:#3a2f32;--fg:#f5eeee;--muted:#b3a5a2;--accent-100:#3a2510;--accent-200:#4a2f13;--accent-700:#f8b884;--good:#199e70;--h0:#2a2325}
+  *{box-sizing:border-box;margin:0}
+  body{font-family:Poppins,sans-serif;background:#ddd;padding:24px;color:#333}
+  .intro{max-width:1240px;margin:0 auto 16px;font-size:14px}
+  .intro h2{font-family:'JetBrains Mono';font-size:18px;margin-bottom:6px}
+  .intro ul{margin:8px 0 0 18px;line-height:1.6}
+  .ctl{display:flex;gap:16px;margin-top:10px;flex-wrap:wrap}
+  .toggle{display:inline-flex;gap:4px}
+  .toggle button{font:inherit;font-size:13px;padding:6px 14px;border-radius:999px;border:1px solid #bbb;background:#fff;cursor:pointer}
+  .toggle button.on{background:#2b2024;color:#fff;border-color:#2b2024}
+  .app{max-width:1240px;margin:0 auto;background:var(--page);color:var(--fg);border-radius:20px;padding:16px;display:grid;grid-template-columns:220px minmax(0,1fr);gap:16px;min-height:780px}
+  .side{background:var(--panel);border-radius:18px;padding:20px 14px;display:flex;flex-direction:column}
+  .logo{display:flex;align-items:center;gap:10px;font-family:'JetBrains Mono';font-weight:800;font-size:16px;padding:0 8px}
+  .logo i{width:30px;height:30px;border-radius:9px;background:var(--accent);display:grid;place-items:center;color:#fff;font-style:normal}
+  .nav{margin-top:28px;display:flex;flex-direction:column;gap:4px}
+  .nav a{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;font-size:14px;font-weight:500;color:var(--muted)}
+  .nav a.on{background:var(--surface);color:var(--accent)}
+  .nav a span{width:18px;text-align:center}
+  .side .bottom{margin-top:auto}
+  .main{display:flex;flex-direction:column;gap:16px;min-width:0}
+  .top{display:flex;align-items:center;gap:12px}
+  .top h1{font-family:'JetBrains Mono';font-size:22px}
+  .sub{font-size:13px;color:var(--muted)}
+  .grow{flex:1}
+  .btn{background:var(--accent);color:#fff;font-weight:600;font-size:13px;padding:10px 16px;border-radius:12px;white-space:nowrap}
+  .btn2{background:var(--panel);color:var(--fg);font-weight:600;font-size:13px;padding:10px 16px;border-radius:12px;white-space:nowrap}
+  .avatar{width:38px;height:38px;border-radius:50%;background:var(--panel);display:grid;place-items:center;font-weight:700;font-size:13px}
+  .card{background:var(--panel);border-radius:18px;padding:18px;min-width:0}
+  .card h3{font-size:14px;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .card h3 small{font-size:12px;font-weight:500;color:var(--muted)}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+  .kpi h3{font-size:13px;color:var(--muted)}
+  .kpi .v{font-family:'JetBrains Mono';font-size:26px;font-weight:800;margin-top:8px}
+  .kpi .f{font-size:11px;color:var(--muted);margin-top:8px}
+  .hero{display:flex;align-items:center;gap:16px}
+  .ava{width:64px;height:64px;border-radius:16px;background:var(--accent);color:#fff;display:grid;place-items:center;font-family:'JetBrains Mono';font-weight:800;font-size:22px}
+  .hero b{font-family:'JetBrains Mono';font-size:20px;display:block}
+  .contrib{display:grid;grid-template-rows:repeat(7,12px);grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px;margin-top:14px}
+  .contrib i{border-radius:3px;background:var(--h0)}
+  .months{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:8px;}
+  .leg{display:flex;gap:4px;align-items:center;justify-content:flex-end;font-size:10px;color:var(--muted);margin-top:8px}
+  .leg i{width:12px;height:12px;border-radius:3px;display:inline-block}
+  .habits{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .hab{background:var(--accent-100);border-radius:18px;padding:18px}
+  .hab span{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--accent-700)}
+  .hab b{display:block;font-family:'JetBrains Mono';font-size:17px;margin-top:6px}
+  .hab em{display:block;font-style:normal;font-family:'JetBrains Mono';font-weight:800;font-size:22px;color:var(--accent);margin-top:10px}
+  /* settings */
+  .set{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
+  .toc a{display:block;font-size:13px;padding:8px 12px;border-radius:10px;color:var(--muted)}
+  .toc a.on{background:var(--surface);color:var(--fg);font-weight:600}
+  .sec{display:flex;flex-direction:column;gap:16px}
+  .rowk{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 0;border-bottom:1px solid var(--border)}
+  .rowk:last-child{border:0;padding-bottom:0}
+  .rowk b{font-size:13px;display:block} .rowk small{font-size:11px;color:var(--muted)}
+  .seg{display:inline-flex;background:var(--surface);border-radius:12px;padding:3px;font-size:12px;font-weight:600}
+  .seg span{padding:6px 14px;border-radius:9px;color:var(--muted)} .seg span.on{background:var(--accent);color:#fff}
+  .stp{display:flex;align-items:center;gap:6px;font-family:'JetBrains Mono';font-weight:700}
+  .stp span{width:30px;height:30px;border-radius:50%;background:var(--surface);display:grid;place-items:center}
+  .stp em{font-style:normal;min-width:48px;text-align:center}
+  .sw{width:40px;height:22px;border-radius:999px;background:var(--surface);position:relative}
+  .sw::after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:var(--panel);box-shadow:0 1px 2px #0003}
+  .dots{display:flex;gap:8px} .dots i{width:24px;height:24px;border-radius:50%} .dots i.on{outline:2px solid var(--fg);outline-offset:2px}
+  .g2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .lnk{display:flex;justify-content:space-between;background:var(--surface);border-radius:12px;padding:12px 14px;font-size:13px;font-weight:600;margin-top:10px}
+  /* changelog */
+  .cl{display:grid;grid-template-columns:240px minmax(0,1fr);gap:16px;align-items:start}
+  .ver{display:flex;justify-content:space-between;padding:10px 12px;border-radius:10px;font-size:13px}
+  .ver.on{background:var(--accent-100);color:var(--accent-700);font-weight:600}
+  .ver small{color:var(--muted)}
+  .note h2{font-family:'JetBrains Mono';font-size:20px}
+  .note ul{margin:12px 0 0 18px;font-size:13px;line-height:1.8}
+  .tag{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--surface);color:var(--muted)}
+  .view{display:none} .view.on{display:flex;flex-direction:column;gap:16px}
+</style>
+</head>
+<body>
+<div class="intro">
+  <h2>Étape 6 : profil, réglages et changelog sur PC</h2>
+  <ul>
+    <li><b>Profil</b> : en haut l'avatar, ton nom et « membre depuis ». En dessous, 4 chiffres clés (séances au total, objectif, meilleure série, semaines actives), puis le graphique d'activité sur toute l'année, en entier, sans défilement. Enfin, les 3 habitudes côte à côte.</li>
+    <li><b>Réglages</b> : les sections en cartes, toutes visibles d'un coup (Unités, Séance, Notifications, Apparence, Objectif et corps, Compte). Les sections ne changent pas, seule la disposition change.</li>
+    <li><b>Changelog</b> : la liste des versions à gauche, les notes de la version choisie à droite.</li>
+  </ul>
+  <div class="ctl">
+    <div class="toggle" id="vt"><button class="on" onclick="show('pr')">Profil</button><button onclick="show('re')">Réglages</button><button onclick="show('ch')">Changelog</button></div>
+    <div class="toggle" id="tt"><button class="on" onclick="setT(false,this)">Clair</button><button onclick="setT(true,this)">Sombre</button></div>
+  </div>
+</div>
+
+<div class="app" id="app">
+  <aside class="side">
+    <div class="logo"><i>G</i>GymTracker</div>
+    <nav class="nav"><a><span>⌂</span>Accueil</a><a><span>🏋</span>Séances</a><a><span>📖</span>Exercices</a><a><span>📈</span>Stats</a></nav>
+    <nav class="nav bottom"><a id="np" class="on"><span>👤</span>Profil</a><a id="nr"><span>⚙</span>Réglages</a></nav>
+  </aside>
+
+  <section class="main">
+    <!-- PROFIL -->
+    <div class="view on" id="pr">
+      <header class="top">
+        <div class="hero"><div class="ava">VR</div><div><b>Victor</b><span class="sub">Membre depuis août 2026</span></div></div>
+        <div class="grow"></div>
+      </header>
+      <div class="kpis">
+        <div class="card kpi"><h3>Séances</h3><div class="v">47</div><div class="f">depuis le début</div></div>
+        <div class="card kpi"><h3>Objectif</h3><div class="v">3 / sem</div><div class="f">modifiable dans Réglages</div></div>
+        <div class="card kpi"><h3>Meilleure série</h3><div class="v">6 sem</div><div class="f">série actuelle : 4</div></div>
+        <div class="card kpi"><h3>Semaines actives</h3><div class="v">14 / 15</div><div class="f">depuis ton inscription</div></div>
+      </div>
+      <div class="card">
+        <h3>Activité <small>47 séances sur 12 mois</small></h3>
+        <div class="contrib" id="contrib"></div>
+        <div class="months"><span>déc.</span><span>janv.</span><span>févr.</span><span>mars</span><span>avr.</span><span>mai</span><span>juin</span><span>juil.</span><span>août</span><span>sept.</span><span>oct.</span><span>nov.</span></div>
+        <div class="leg">Moins <i style="background:var(--h0)"></i><i style="background:var(--accent-200)"></i><i style="background:var(--accent)"></i><i style="background:var(--accent-700)"></i> Plus</div>
+      </div>
+      <div class="habits">
+        <div class="hab"><span>Séance favorite</span><b>Push</b><em>16×</em></div>
+        <div class="hab"><span>Exercice favori</span><b>Développé couché</b><em>48 séries</em></div>
+        <div class="hab"><span>Muscle favori</span><b>Pectoraux</b><em>24 %</em></div>
+      </div>
+    </div>
+
+    <!-- RÉGLAGES -->
+    <div class="view" id="re">
+      <header class="top"><div><h1>Réglages</h1><div class="sub">Enregistrés automatiquement</div></div><div class="grow"></div><div class="avatar">V</div></header>
+      <div class="set">
+                <div class="sec">
+          <div class="g2">
+            <div class="card"><h3>Unités</h3>
+              <div class="rowk"><div><b>Unité de poids</b><small>Les poids déjà saisis ne sont pas convertis</small></div><span class="seg"><span class="on">kg</span><span>lb</span></span></div>
+            </div>
+            <div class="card"><h3>Notifications</h3>
+              <div class="rowk"><div><b>Fin de repos</b><small>Réglé pour cet appareil</small></div><span class="sw"></span></div>
+            </div>
+          </div>
+          <div class="card"><h3>Séance</h3>
+            <div class="rowk"><div><b>Écart des boutons +/−</b><small>Incrément du poids pendant une séance</small></div><div class="stp"><span>−</span><em>2,5 kg</em><span>+</span></div></div>
+            <div class="rowk"><div><b>Temps de repos</b><small>Chrono lancé après chaque série · 0 pour désactiver</small></div><div class="stp"><span>−</span><em>1:30</em><span>+</span></div></div>
+          </div>
+          <div class="card"><h3>Apparence</h3>
+            <div class="rowk"><div><b>Couleur secondaire</b></div><div class="dots"><i style="background:#e84f8a"></i><i style="background:#2a78d6"></i><i style="background:#1baf7a"></i><i class="on" style="background:#f2711f"></i><i style="background:#8b5cf6"></i></div></div>
+            <div class="rowk"><div><b>Thème</b></div><span class="seg"><span>Clair</span><span>Sombre</span><span class="on">Système</span></span></div>
+          </div>
+          <div class="g2">
+            <div class="card"><h3>Objectif et corps</h3>
+              <div class="rowk"><div><b>Objectif hebdomadaire</b></div><div class="stp"><span>−</span><em>3</em><span>+</span></div></div>
+              <div class="rowk"><div><b>Poids du corps</b><small>Base des exos au poids du corps</small></div><div class="stp"><span>−</span><em>75 kg</em><span>+</span></div></div>
+            </div>
+            <div class="card"><h3>Compte</h3>
+              <div class="lnk">Politique de confidentialité <span>›</span></div>
+              <div class="lnk">Notes de mise à jour <span class="sub">v1.3.0 ›</span></div>
+              <div class="lnk" style="justify-content:center;color:var(--bad)">Se déconnecter</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CHANGELOG -->
+    <div class="view" id="ch">
+      <header class="top"><div><h1>Notes de mise à jour</h1><div class="sub">Ce qui a changé dans GymTracker</div></div><div class="grow"></div><div class="btn2">← Réglages</div><div class="avatar">V</div></header>
+      <div class="cl">
+        <div class="card"><div class="ver on">v1.3.0 <small>3 déc.</small></div><div class="ver">v1.2.0 <small>28 nov.</small></div><div class="ver">v1.1.1 <small>30 nov.</small></div><div class="ver">v1.1.0 <small>20 nov.</small></div><div class="ver">v1.0.0 <small>1 nov.</small></div></div>
+        <div class="card note"><span class="tag">3 décembre 2026</span><h2 style="margin-top:10px">Version 1.3.0</h2>
+          <ul><li>Exemple de note : simulation de semaine depuis le menu Séances.</li><li>Exemple de note : stats par côté pour les exercices unilatéraux.</li><li>Exemple de note : corrections sur les séries mixtes.</li></ul>
+          <p class="sub" style="margin-top:12px;font-size:12px">(Le vrai contenu vient de changelog.ts, inchangé.)</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+<script>
+let h='';for(let i=0;i<52*7;i++){const r=(i*37)%11;const c=r<6?'var(--h0)':r<8?'var(--accent-200)':r<10?'var(--accent)':'var(--accent-700)';h+=`<i style="background:${i>290?c:(i%9===0?'var(--accent-200)':'var(--h0)')}"></i>`}
+document.getElementById('contrib').innerHTML=h;
+function show(id){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id===id));const i={pr:0,re:1,ch:2}[id];document.querySelectorAll('#vt button').forEach((b,j)=>b.classList.toggle('on',j===i));document.getElementById('np').classList.toggle('on',id==='pr');document.getElementById('nr').classList.toggle('on',id!=='pr')}
+function setT(d,b){document.getElementById('app').classList.toggle('dark',d);document.querySelectorAll('#tt button').forEach(x=>x.classList.toggle('on',x===b))}
+</script>
+</body>
+</html>

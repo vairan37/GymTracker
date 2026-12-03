@@ -94,7 +94,7 @@ export function MuscleSuggestForm({
 
   if (step === "muscles") {
     return (
-      <div className="mx-auto max-w-lg px-4 pb-8">
+      <div className="mx-auto max-w-lg px-4 lg:max-w-2xl pb-8">
         <h1 className="pt-4 text-xl font-heading font-bold">{workoutName}</h1>
         <p className="mt-1 text-sm text-muted">
           Choisis les muscles à travailler, tu verras ensuite tous les
@@ -143,7 +143,7 @@ export function MuscleSuggestForm({
   }
 
   return (
-    <div className="mx-auto max-w-lg px-4 pb-28">
+    <div className="mx-auto max-w-lg px-4 lg:max-w-2xl pb-28">
       <div className="flex items-center justify-between pt-4">
         <button
           onClick={() => setStep("muscles")}
@@ -219,7 +219,7 @@ export function MuscleSuggestForm({
 
       {error && <p className="mt-3 text-sm text-red-500">{error}</p>}
 
-      <div className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-0 right-0 z-30 mx-auto max-w-lg px-4">
+      <div className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-0 right-0 z-30 mx-auto max-w-lg px-4 lg:bottom-4 lg:left-[calc(14rem+2rem)] lg:right-4 lg:max-w-2xl">
         <button
           onClick={handleAdd}
           disabled={checked.size === 0 || busy}
