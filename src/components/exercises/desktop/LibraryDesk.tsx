@@ -14,6 +14,8 @@ import {
 } from "@/lib/server/exerciseLibrary";
 import { LibraryFilters } from "./LibraryFilters";
 import { LibrarySearch } from "./LibrarySearch";
+import { ExerciseSheet } from "./ExerciseSheet";
+import { AddToTemplateMenu } from "./AddToTemplateMenu";
 
 function Row({
   item,
@@ -79,12 +81,10 @@ function Row({
 /** Desktop library: filters (left), the compact list (centre), the selected exercise's sheet (right). */
 export function LibraryDesk({
   data,
-  sheet,
-  rowAction,
+  userId,
 }: {
   data: ExerciseLibrary;
-  sheet?: React.ReactNode;
-  rowAction?: (item: LibraryItem) => React.ReactNode;
+  userId: string | null;
 }) {
   const now = new Date();
   const count = data.practised.length + data.othersTotal;
@@ -102,7 +102,14 @@ export function LibraryDesk({
       selected={item.id === selectedId}
       unit={data.unit}
       now={now}
-      action={rowAction?.(item)}
+      action={
+        <AddToTemplateMenu
+          exerciseId={item.id}
+          exerciseName={item.name}
+          templates={data.templates}
+          variant="icon"
+        />
+      }
     />
   );
 
@@ -171,7 +178,15 @@ export function LibraryDesk({
             </>
           )}
         </DeskCard>
-        <div className="sticky top-4">{sheet}</div>
+        <div className="sticky top-4">
+          <ExerciseSheet
+            detail={data.selected}
+            templates={data.templates}
+            unit={data.unit}
+            closeHref={libraryHref(null, data.params)}
+            userId={userId}
+          />
+        </div>
       </div>
     </div>
   );

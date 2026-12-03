@@ -106,7 +106,7 @@ export default async function ExercisesPage({
         </div>
       </div>
       <div className="hidden lg:block">
-        <LibraryDesk data={library} />
+        <LibraryDesk data={library} userId={userId} />
       </div>
     </>
   );
