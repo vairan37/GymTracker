@@ -4,6 +4,8 @@ import { Poppins, JetBrains_Mono } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { BottomNav } from "@/components/ui/BottomNav";
+import { SideNav } from "@/components/ui/SideNav";
+import { MainShell } from "@/components/ui/MainShell";
 import { SyncEngine } from "@/components/system/SyncEngine";
 import { RegisterServiceWorker } from "@/components/system/RegisterServiceWorker";
 import { AuthSessionProvider } from "@/components/system/AuthSessionProvider";
@@ -106,9 +108,8 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
               aria-hidden
               className="pointer-events-none fixed inset-x-0 top-0 z-40 h-[env(safe-area-inset-top)] bg-background"
             />
-            <main className="flex-1 pt-[env(safe-area-inset-top)] pb-[calc(5rem+env(safe-area-inset-bottom))]">
-              {children}
-            </main>
+            <MainShell>{children}</MainShell>
+            <SideNav />
             <BottomNav />
           </ToastProvider>
         </AuthSessionProvider>
