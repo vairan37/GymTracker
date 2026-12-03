@@ -1,7 +1,7 @@
 "use client";
 
-import { useRouter, useSearchParams, usePathname } from "next/navigation";
-import { useState, useTransition, useEffect } from "react";
+import { useState, useEffect } from "react";
+import { useUrlParams } from "./useUrlParams";
 import clsx from "clsx";
 
 type FilterBarProps = {
@@ -41,23 +41,8 @@ function FilterSelect({
 }
 
 export function FilterBar({ categories, equipments, targets }: FilterBarProps) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const [, startTransition] = useTransition();
+  const { set: updateParam, searchParams, pathname, router } = useUrlParams();
   const [q, setQ] = useState(searchParams.get("q") ?? "");
-
-  function updateParam(key: string, value: string) {
-    const next = new URLSearchParams(searchParams.toString());
-    if (value) {
-      next.set(key, value);
-    } else {
-      next.delete(key);
-    }
-    startTransition(() => {
-      router.push(`${pathname}?${next.toString()}`);
-    });
-  }
 
   // Debounce the free-text search so we don't push a nav on every keystroke.
   useEffect(() => {

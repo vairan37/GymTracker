@@ -7,81 +7,104 @@ import { visibleExercises } from "@/lib/server/customExercises";
 import { ExerciseImage } from "@/components/exercises/ExerciseImage";
 import { CustomBadge } from "@/components/exercises/CustomBadge";
 import { CustomExerciseActions } from "@/components/exercises/CustomExerciseActions";
+import { LibraryDesk } from "@/components/exercises/desktop/LibraryDesk";
+import { loadExerciseLibrary } from "@/lib/server/exerciseLibrary";
+import { isPhoneUserAgent } from "@/lib/server/device";
+import { headers } from "next/headers";
 
 export default async function ExerciseDetailPage({
   params,
+  searchParams,
 }: PageProps<"/exercises/[id]">) {
   const { id } = await params;
   const userId = await requireUserId();
   if (!userId) redirect("/login");
 
-  const exercise = await prisma.exercise.findFirst({ where: { id, ...visibleExercises(userId) } });
+  const exercise = await prisma.exercise.findFirst({
+    where: { id, ...visibleExercises(userId) },
+  });
 
   if (!exercise) notFound();
 
   const secondaryMuscles = exercise.secondaryMuscles as string[];
   const steps = exercise.instructionStepsFr as string[];
+  // A phone never shows the desktop library: skip its catalogue and set-log scan.
+  const library = isPhoneUserAgent((await headers()).get("user-agent"))
+    ? null
+    : await loadExerciseLibrary(userId, await searchParams, id);
 
   return (
-    <div className="mx-auto max-w-lg px-4 lg:max-w-2xl pb-8">
-      <div className="flex items-center gap-3 pt-4">
-        <Link
-          href="/exercises"
-          className="flex items-center gap-1 rounded-full border border-border px-3 py-1.5 text-sm text-muted"
-        >
-          <ArrowLeft className="h-4 w-4" /> Retour
-        </Link>
-      </div>
+    <>
+      <div className="lg:hidden">
+        <div className="mx-auto max-w-lg px-4 lg:max-w-2xl pb-8">
+          <div className="flex items-center gap-3 pt-4">
+            <Link
+              href="/exercises"
+              className="flex items-center gap-1 rounded-full border border-border px-3 py-1.5 text-sm text-muted"
+            >
+              <ArrowLeft className="h-4 w-4" /> Retour
+            </Link>
+          </div>
 
-      <ExerciseImage
-        src={exercise.gifUrl}
-        alt={exercise.name}
-        size={360}
-        className="mx-auto mt-3 aspect-square w-full max-w-80 rounded-2xl object-cover"
-      />
+          <ExerciseImage
+            src={exercise.gifUrl}
+            alt={exercise.name}
+            size={360}
+            className="mx-auto mt-3 aspect-square w-full max-w-80 rounded-2xl object-cover"
+          />
 
-      <h1 className="mt-4 flex items-center gap-2 text-xl font-heading font-bold">
-        {exercise.name}
-        {exercise.ownerId && <CustomBadge />}
-      </h1>
+          <h1 className="mt-4 flex items-center gap-2 text-xl font-heading font-bold">
+            {exercise.name}
+            {exercise.ownerId && <CustomBadge />}
+          </h1>
 
-      {exercise.ownerId === userId && <CustomExerciseActions exerciseId={exercise.id} name={exercise.name} />}
+          {exercise.ownerId === userId && (
+            <CustomExerciseActions
+              exerciseId={exercise.id}
+              name={exercise.name}
+            />
+          )}
 
-      <div className="mt-2 flex flex-wrap gap-2 text-sm">
-        <span className="flex items-center gap-1 rounded-full bg-surface border border-border px-3 py-1 capitalize">
-          <Target className="h-4 w-4" /> {exercise.target}
-        </span>
-        <span className="flex items-center gap-1 rounded-full bg-surface border border-border px-3 py-1 capitalize">
-          <Dumbbell className="h-4 w-4" /> {exercise.equipment}
-        </span>
-        <span className="rounded-full bg-surface border border-border px-3 py-1 capitalize">
-          {exercise.bodyPart}
-        </span>
-      </div>
+          <div className="mt-2 flex flex-wrap gap-2 text-sm">
+            <span className="flex items-center gap-1 rounded-full bg-surface border border-border px-3 py-1 capitalize">
+              <Target className="h-4 w-4" /> {exercise.target}
+            </span>
+            <span className="flex items-center gap-1 rounded-full bg-surface border border-border px-3 py-1 capitalize">
+              <Dumbbell className="h-4 w-4" /> {exercise.equipment}
+            </span>
+            <span className="rounded-full bg-surface border border-border px-3 py-1 capitalize">
+              {exercise.bodyPart}
+            </span>
+          </div>
 
-      {secondaryMuscles.length > 0 && (
-        <p className="mt-3 text-sm text-muted">
-          Muscles secondaires : {secondaryMuscles.join(", ")}
-        </p>
-      )}
+          {secondaryMuscles.length > 0 && (
+            <p className="mt-3 text-sm text-muted">
+              Muscles secondaires : {secondaryMuscles.join(", ")}
+            </p>
+          )}
 
-      {steps.length > 0 && (
-        <div className="mt-5">
-          <h2 className="font-medium">Instructions</h2>
-          <ol className="mt-2 space-y-2">
-            {steps.map((step, i) => (
-              <li key={i} className="flex gap-3 text-sm">
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground text-xs font-semibold">
-                  {i + 1}
-                </span>
-                <span className="pt-0.5">{step}</span>
-              </li>
-            ))}
-          </ol>
+          {steps.length > 0 && (
+            <div className="mt-5">
+              <h2 className="font-medium">Instructions</h2>
+              <ol className="mt-2 space-y-2">
+                {steps.map((step, i) => (
+                  <li key={i} className="flex gap-3 text-sm">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground text-xs font-semibold">
+                      {i + 1}
+                    </span>
+                    <span className="pt-0.5">{step}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+
+          <p className="mt-6 text-xs text-muted">{exercise.attribution}</p>
         </div>
-      )}
-
-      <p className="mt-6 text-xs text-muted">{exercise.attribution}</p>
-    </div>
+      </div>
+      <div className="hidden lg:block">
+        {library && <LibraryDesk data={library} userId={userId} />}
+      </div>
+    </>
   );
 }
