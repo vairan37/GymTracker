@@ -18,6 +18,7 @@ import {
 } from "@/lib/stats";
 import { useStatsView } from "../StatsDataProvider";
 import { StatsLink } from "../StatsLink";
+import { STATS_GRID } from "../grid";
 import { StatCard } from "../StatCard";
 import { KeyFigure } from "../KeyFigure";
 import { EmptyState } from "../EmptyState";
@@ -74,14 +75,16 @@ export function MuscleDetail({ muscle }: { muscle: MuscleSlug }) {
   const totalSessions = stats.sessions.reduce((s, b) => s + b.value, 0);
 
   return (
-    <div className="space-y-3">
-      {back}
-      {heading}
+    <div className={STATS_GRID}>
+      <div className="space-y-3 lg:col-span-2">
+        {back}
+        {heading}
 
-      <div className="grid grid-cols-3 gap-2">
-        <KeyFigure label="Séries" value={String(stats.sets)} detail="sur la période" />
-        <KeyFigure label="Fréquence" value={`${formatNumber(Math.round(stats.perWeek * 10) / 10)}×`} detail="séance par semaine" />
-        <KeyFigure label="Dernière séance" value={last ? formatShortDate(last.day) : "–"} detail="tous temps" />
+        <div className="grid grid-cols-3 gap-2">
+          <KeyFigure label="Séries" value={String(stats.sets)} detail="sur la période" />
+          <KeyFigure label="Fréquence" value={`${formatNumber(Math.round(stats.perWeek * 10) / 10)}×`} detail="séance par semaine" />
+          <KeyFigure label="Dernière séance" value={last ? formatShortDate(last.day) : "–"} detail="tous temps" />
+        </div>
       </div>
 
       <StatCard title="Volume">

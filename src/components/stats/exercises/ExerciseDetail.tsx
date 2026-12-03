@@ -24,6 +24,7 @@ import {
 import { SIDE_LABELS } from "@/lib/sets";
 import { useStatsView } from "../StatsDataProvider";
 import { StatsLink } from "../StatsLink";
+import { STATS_GRID } from "../grid";
 import { StatCard } from "../StatCard";
 import { KeyFigure } from "../KeyFigure";
 import { ToggleGroup } from "../ToggleGroup";
@@ -74,20 +75,22 @@ export function ExerciseDetail({ exerciseId }: { exerciseId: string }) {
 
   const { sessions, mode, record } = stats;
   return (
-    <div className="space-y-3">
-      {back}
-      <div>
-        <h2 className="text-xl font-heading font-bold capitalize">{exercise.name}</h2>
-        <p className="text-sm capitalize text-muted">
-          {muscleLabel(muscleGroupOf(exercise))} · {exercise.equipment}
-          {mode === "unilateral" && " · unilatéral"}
-        </p>
-      </div>
+    <div className={STATS_GRID}>
+      <div className="space-y-3 lg:col-span-2">
+        {back}
+        <div>
+          <h2 className="text-xl font-heading font-bold capitalize">{exercise.name}</h2>
+          <p className="text-sm capitalize text-muted">
+            {muscleLabel(muscleGroupOf(exercise))} · {exercise.equipment}
+            {mode === "unilateral" && " · unilatéral"}
+          </p>
+        </div>
 
-      <div className="grid grid-cols-3 gap-2">
-        <KeyFigure label="Record" value={formatLoad(record?.weight ?? null, unit)} detail={record ? recordDetail(record) : undefined} />
-        <KeyFigure label="1RM estimé" value={formatLoad(stats.oneRepMax == null ? null : Math.round(stats.oneRepMax * 2) / 2, unit)} detail="Epley, sur la période" />
-        <KeyFigure label="Séances" value={String(sessions.length)} detail="sur la période" />
+        <div className="grid grid-cols-3 gap-2">
+          <KeyFigure label="Record" value={formatLoad(record?.weight ?? null, unit)} detail={record ? recordDetail(record) : undefined} />
+          <KeyFigure label="1RM estimé" value={formatLoad(stats.oneRepMax == null ? null : Math.round(stats.oneRepMax * 2) / 2, unit)} detail="Epley, sur la période" />
+          <KeyFigure label="Séances" value={String(sessions.length)} detail="sur la période" />
+        </div>
       </div>
 
       <StatCard title="Progression">

@@ -15,6 +15,7 @@ import {
   totalVolume,
   volumeByBucket,
 } from "@/lib/stats";
+import { useIsDesktop } from "@/lib/useIsDesktop";
 import { useStatsView } from "../StatsDataProvider";
 import { StatCard } from "../StatCard";
 import { KeyFigure } from "../KeyFigure";
@@ -38,6 +39,7 @@ export function StatsDashboard() {
   const bw = dataset.user.bodyWeightKg;
   const unit = dataset.user.units;
   const goal = dataset.user.weeklyGoal;
+  const chartHeight = useIsDesktop() ? 160 : 112;
 
   const data = useMemo(() => {
     const lastId = lastWorkedExerciseId(allRows);
@@ -87,57 +89,60 @@ export function StatsDashboard() {
         )}
       </div>
 
-      {/* 2. Weekly goal */}
-      <StatCard title="Objectif de la semaine" href="/stats/seances">
-        <div className="flex items-center gap-4">
-          <StatsRadialChart
-            title="Séances cette semaine"
-            summary={`${thisWeek.sessions} séance${thisWeek.sessions > 1 ? "s" : ""} sur ${goal} cette semaine.`}
-            value={thisWeek.sessions}
-            target={goal}
-            mini
-          />
-          <p className="text-sm text-muted">
-            {thisWeek.sessions >= goal
-              ? "Objectif atteint cette semaine."
-              : `Encore ${goal - thisWeek.sessions} séance${goal - thisWeek.sessions > 1 ? "s" : ""} cette semaine.`}
-          </p>
+      {/* 2–4. Goal, muscles, volume: stacked on phones, one row on desktop. */}
+      <div className="space-y-3 lg:grid lg:grid-cols-3 lg:gap-3 lg:space-y-0">
+        {/* 2. Weekly goal */}
+        <StatCard title="Objectif de la semaine" href="/stats/seances">
+          <div className="flex items-center gap-4">
+            <StatsRadialChart
+              title="Séances cette semaine"
+              summary={`${thisWeek.sessions} séance${thisWeek.sessions > 1 ? "s" : ""} sur ${goal} cette semaine.`}
+              value={thisWeek.sessions}
+              target={goal}
+              mini
+            />
+            <p className="text-sm text-muted">
+              {thisWeek.sessions >= goal
+                ? "Objectif atteint cette semaine."
+                : `Encore ${goal - thisWeek.sessions} séance${goal - thisWeek.sessions > 1 ? "s" : ""} cette semaine.`}
+            </p>
+          </div>
+        </StatCard>
+
+        <div className="grid grid-cols-2 gap-3 lg:col-span-2">
+          {/* 3. Muscles */}
+          <StatCard title="Muscles" href="/stats/muscles">
+            <StatsRadarChart
+              title="Séries par zone"
+              summary={
+                zoneSets === 0
+                  ? "Aucune série sur la période."
+                  : `${zoneSets} séries sur la période, surtout ${topZone.label.toLowerCase()} (${topZone.current}).`
+              }
+              data={zones}
+              angleKey="label"
+              series={[{ key: "current", label: "Séries" }]}
+              mini
+              height={chartHeight}
+              isEmpty={zoneSets === 0}
+              emptyMessage={PERIOD_EMPTY}
+            />
+          </StatCard>
+
+          {/* 4. Volume */}
+          <StatCard title="Volume" href="/stats/seances">
+            <StatsAreaChart
+              title={`Volume ${unitLabel}`}
+              summary={`Volume de ${formatVolume(data.volume, unit)} sur la période, ${unitLabel}.`}
+              data={data.volumeSeries}
+              xKey="label"
+              series={[{ key: "value", label: "Volume" }]}
+              mini
+              height={chartHeight}
+              emptyMessage={PERIOD_EMPTY}
+            />
+          </StatCard>
         </div>
-      </StatCard>
-
-      <div className="grid grid-cols-2 gap-3">
-        {/* 3. Muscles */}
-        <StatCard title="Muscles" href="/stats/muscles">
-          <StatsRadarChart
-            title="Séries par zone"
-            summary={
-              zoneSets === 0
-                ? "Aucune série sur la période."
-                : `${zoneSets} séries sur la période, surtout ${topZone.label.toLowerCase()} (${topZone.current}).`
-            }
-            data={zones}
-            angleKey="label"
-            series={[{ key: "current", label: "Séries" }]}
-            mini
-            height={112}
-            isEmpty={zoneSets === 0}
-            emptyMessage={PERIOD_EMPTY}
-          />
-        </StatCard>
-
-        {/* 4. Volume */}
-        <StatCard title="Volume" href="/stats/seances">
-          <StatsAreaChart
-            title={`Volume ${unitLabel}`}
-            summary={`Volume de ${formatVolume(data.volume, unit)} sur la période, ${unitLabel}.`}
-            data={data.volumeSeries}
-            xKey="label"
-            series={[{ key: "value", label: "Volume" }]}
-            mini
-            height={112}
-            emptyMessage={PERIOD_EMPTY}
-          />
-        </StatCard>
       </div>
 
       {/* 5. Last exercise worked, all time */}

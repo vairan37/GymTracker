@@ -9,6 +9,7 @@ import {
   volumeByStackByBucket,
 } from "@/lib/stats";
 import { useStatsView } from "../StatsDataProvider";
+import { STATS_GRID } from "../grid";
 import { StatCard } from "../StatCard";
 import { EmptyState } from "../EmptyState";
 import { StatsRadarChart } from "../charts/StatsRadarChart";
@@ -46,7 +47,7 @@ export function MusclesOverview() {
     .join(", ");
 
   return (
-    <div className="space-y-3">
+    <div className={STATS_GRID}>
       <StatCard title="Répartition">
         <StatsRadarChart
           title={compare ? "Séries par zone, comparées à la période précédente" : "Séries par zone"}
