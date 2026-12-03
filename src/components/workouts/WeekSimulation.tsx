@@ -308,6 +308,79 @@ export function BalanceList({
 }
 
 /**
+ * Desktop balance as a versus bar: each side fills from its outer edge toward
+ * the centre mark, scaled on the bigger side of the pair, so a balanced pair
+ * nearly meets in the middle and a weak side leaves a gap.
+ */
+export function BalanceVersus({
+  balance,
+}: {
+  balance: ReturnType<typeof muscleBalance>;
+}) {
+  return (
+    <ul className="mt-3 flex flex-col gap-4 text-sm">
+      {balance.map((b) => {
+        const max = Math.max(b.left.sets, b.right.sets, 1);
+        const weak = b.ok
+          ? null
+          : b.left.sets < b.right.sets
+            ? "left"
+            : "right";
+        const side = (s: "left" | "right") =>
+          weak === s ? "bg-amber-500" : "bg-accent";
+        return (
+          <li key={b.left.label}>
+            <div className="grid grid-cols-[1fr_auto_1fr] items-baseline gap-3">
+              <span className="truncate">
+                {b.left.label}{" "}
+                <span className="font-semibold tabular-nums">
+                  {sets.format(b.left.sets)}
+                </span>
+              </span>
+              <span
+                className={clsx(
+                  "text-xs",
+                  b.ok ? "text-emerald-600" : "text-amber-600",
+                )}
+              >
+                {b.ok
+                  ? "Équilibré"
+                  : `Plus de ${weak === "left" ? b.left.label.toLowerCase() : b.right.label.toLowerCase()}`}
+              </span>
+              <span className="truncate text-right">
+                <span className="font-semibold tabular-nums">
+                  {sets.format(b.right.sets)}
+                </span>{" "}
+                {b.right.label}
+              </span>
+            </div>
+            <div
+              className="relative mt-1.5 flex h-2.5 gap-1.5"
+              role="img"
+              aria-label={`${b.left.label} ${sets.format(b.left.sets)} contre ${b.right.label} ${sets.format(b.right.sets)}`}
+            >
+              <div className="h-full flex-1 overflow-hidden rounded-full bg-surface">
+                <div
+                  className={clsx("h-full rounded-full", side("left"))}
+                  style={{ width: `${(b.left.sets / max) * 100}%` }}
+                />
+              </div>
+              <div className="flex h-full flex-1 justify-end overflow-hidden rounded-full bg-surface">
+                <div
+                  className={clsx("h-full rounded-full", side("right"))}
+                  style={{ width: `${(b.right.sets / max) * 100}%` }}
+                />
+              </div>
+              <span className="absolute top-1/2 left-1/2 h-4 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground" />
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/**
  * "Simuler ma semaine": pick templates and how many times each one comes in
  * a week, see the weekly sets per muscle (secondary muscles at half),
  * opposite groups' balance, each session's length and the weekly goal.
