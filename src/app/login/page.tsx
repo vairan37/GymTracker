@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
+import { AuthLayout } from "@/components/auth/AuthLayout";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -35,8 +36,12 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="mx-auto max-w-lg px-4 pb-8">
-      <h1 className="pt-4 text-xl font-heading font-bold">Connexion</h1>
+    <AuthLayout mode="login">
+    <div className="mx-auto max-w-lg px-4 pb-8 lg:max-w-none lg:px-0">
+      <h1 className="pt-4 text-xl font-heading font-bold">
+        <span className="lg:hidden">Connexion</span>
+        <span className="hidden lg:inline">Content de te revoir</span>
+      </h1>
 
       <form onSubmit={handleSubmit} className="mt-5 space-y-4">
         <div>
@@ -86,5 +91,6 @@ export default function LoginPage() {
         </Link>
       </p>
     </div>
+    </AuthLayout>
   );
 }

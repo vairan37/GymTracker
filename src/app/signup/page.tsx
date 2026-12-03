@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
+import { AuthLayout } from "@/components/auth/AuthLayout";
 import { PrivacyDialog } from "@/components/legal/PrivacyDialog";
 
 export default function SignupPage() {
@@ -54,8 +55,12 @@ export default function SignupPage() {
   }
 
   return (
-    <div className="mx-auto max-w-lg px-4 pb-8">
-      <h1 className="pt-4 text-xl font-heading font-bold">Créer un compte</h1>
+    <AuthLayout mode="signup">
+    <div className="mx-auto max-w-lg px-4 pb-8 lg:max-w-none lg:px-0">
+      <h1 className="pt-4 text-xl font-heading font-bold">
+        <span className="lg:hidden">Créer un compte</span>
+        <span className="hidden lg:inline">Crée ton compte</span>
+      </h1>
 
       <form onSubmit={handleSubmit} className="mt-5 space-y-4">
         <div>
@@ -131,5 +136,6 @@ export default function SignupPage() {
 
       <PrivacyDialog open={privacyOpen} onClose={() => setPrivacyOpen(false)} />
     </div>
+    </AuthLayout>
   );
 }
