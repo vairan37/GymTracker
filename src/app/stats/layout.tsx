@@ -6,6 +6,7 @@ import { StatsTabs } from "@/components/stats/StatsTabs";
 import { PeriodSelector } from "@/components/stats/PeriodSelector";
 import { StatsGate, StatsSkeleton } from "@/components/stats/StatsGate";
 import { DesktopTopBar } from "@/components/desktop/DesktopTopBar";
+import { ExerciseTableStateProvider } from "@/components/stats/desktop/ExerciseTableState";
 
 // The pages under /stats are client shells: the numbers are computed on the
 // device from the IndexedDB snapshot, so the HTML holds no user data and a
@@ -39,7 +40,9 @@ export default async function StatsLayout({ children }: LayoutProps<"/stats">) {
         </Suspense>
         <Suspense fallback={<StatsSkeleton />}>
           <StatsGate>
-            <div className="mt-4">{children}</div>
+            <div className="mt-4">
+              <ExerciseTableStateProvider>{children}</ExerciseTableStateProvider>
+            </div>
           </StatsGate>
         </Suspense>
       </StatsDataProvider>
