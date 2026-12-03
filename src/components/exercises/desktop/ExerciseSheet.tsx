@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { X } from "lucide-react";
+import { ArrowRight, X } from "lucide-react";
 import { DeskCard } from "@/components/desktop/DeskCard";
 import { ExerciseImage } from "@/components/exercises/ExerciseImage";
 import { CustomBadge } from "@/components/exercises/CustomBadge";
@@ -124,9 +124,9 @@ export function ExerciseSheet({
       {p && (
         <Link
           href={`/stats/exercices/${detail.id}`}
-          className="mt-1 block text-center text-sm font-semibold text-accent-700"
+          className="mt-1 flex items-center justify-center gap-1 text-sm font-semibold text-accent-700"
         >
-          Voir mes stats →
+          Voir mes stats <ArrowRight className="h-4 w-4" />
         </Link>
       )}
       {detail.ownerId != null && detail.ownerId === userId && (

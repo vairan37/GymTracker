@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import { useMemo } from "react";
 import { DeskCard } from "@/components/desktop/DeskCard";
 import { useStatsView } from "@/components/stats/StatsDataProvider";
@@ -22,8 +23,8 @@ export function RecentSessions() {
     <DeskCard
       title="Dernières séances"
       aside={
-        <Link href="/stats/seances" className="font-semibold text-accent">
-          Voir tout →
+        <Link href="/stats/seances" className="inline-flex items-center gap-1 font-semibold text-accent">
+          Voir tout <ArrowRight className="h-3.5 w-3.5" />
         </Link>
       }
       className="h-full"

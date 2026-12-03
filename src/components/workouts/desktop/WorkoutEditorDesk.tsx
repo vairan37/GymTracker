@@ -194,7 +194,7 @@ export function WorkoutEditorDesk({
         onDragEnd={handleDragEnd}
         onDragCancel={() => setDragged(null)}
       >
-        <div className="grid grid-cols-[240px_minmax(0,1fr)] items-start gap-4 xl:grid-cols-[260px_minmax(0,1fr)_240px]">
+        <div className="grid grid-cols-[300px_minmax(0,1fr)] items-start gap-4 xl:grid-cols-[340px_minmax(0,1fr)_320px] 2xl:grid-cols-[380px_minmax(0,1fr)_360px]">
           <div className="flex flex-col gap-4">
             <CatalogPanel presentIds={presentIds} bodyParts={bodyParts} onAdd={add} />
             {/* Below xl the summary sits under the catalogue, so the exercises keep room. */}

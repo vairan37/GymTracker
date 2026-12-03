@@ -120,9 +120,6 @@ export function WorkoutsDesk({
 
       <DeskCard
         title="Séances passées"
-        aside={
-          sessions.length > 0 ? "clique une ligne pour l'ouvrir" : undefined
-        }
       >
         {sessions.length === 0 ? (
           <p className="mt-3 text-sm text-muted">
