@@ -39,8 +39,7 @@ export function UnitsControl({ prefs, patch }: Props) {
         ))}
       </div>
       <p className="mt-1 text-xs text-muted">
-        Change seulement l&apos;unité affichée — les poids déjà enregistrés ne
-        sont pas convertis.
+        Les poids déjà saisis ne sont pas convertis.
       </p>
     </>
   );
@@ -52,9 +51,6 @@ export function StepControl({ prefs, patch }: Props) {
       <div className="mt-4 flex items-center justify-between">
         <div>
           <span className="text-sm font-semibold">Écart des boutons +/-</span>
-          <p className="mt-0.5 text-xs text-muted">
-            Incrément utilisé pour ajuster le poids pendant une séance.
-          </p>
         </div>
         <div className="flex items-center gap-2">
           <Stepper
@@ -79,7 +75,7 @@ export function RestControl({ prefs, patch }: Props) {
         <div>
           <span className="text-sm font-semibold">Temps de repos</span>
           <p className="mt-0.5 text-xs text-muted">
-            Chrono lancé après chaque série validée. 0 pour le désactiver.
+            0 pour désactiver
           </p>
         </div>
         <div className="flex flex-col items-end gap-0.5">
@@ -196,9 +192,6 @@ export function BodyControl({ prefs, patch }: Props) {
         <div className="flex items-center justify-between">
           <div>
             <span className="text-sm font-semibold">Poids du corps</span>
-            <p className="mt-0.5 text-xs text-muted">
-              Utilisé comme base pour les exercices au poids du corps.
-            </p>
           </div>
           <div className="flex items-center gap-2">
             <Stepper

@@ -62,21 +62,21 @@ export function SettingsForm({ initial }: { initial: Prefs }) {
           {prefs.restSeconds > 0 ? (
             <RestPushToggle />
           ) : (
-            <p className="mt-3 text-sm text-muted">Choisis un temps de repos pour être prévenu à la fin.</p>
+            <p className="mt-3 text-sm text-muted">Active d&apos;abord un temps de repos.</p>
           )}
         </DeskCard>
       </div>
-      <DeskCard title="Séance">
-        <div className="grid grid-cols-2 gap-x-8">
+      <div className="grid grid-cols-2 items-start gap-4">
+        <DeskCard title="Séance">
           <StepControl {...controls} />
           <RestControl {...controls} />
-        </div>
-      </DeskCard>
-      <DeskCard title="Apparence">
-        <div className="mt-3 max-w-xl">
-          <AppearanceControls {...controls} />
-        </div>
-      </DeskCard>
+        </DeskCard>
+        <DeskCard title="Apparence">
+          <div className="mt-3">
+            <AppearanceControls {...controls} />
+          </div>
+        </DeskCard>
+      </div>
       <div className="grid grid-cols-2 items-start gap-4">
         <DeskCard title="Objectif et corps">
           <div className="mt-3 flex flex-col gap-4">

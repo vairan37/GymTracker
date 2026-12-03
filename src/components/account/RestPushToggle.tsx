@@ -49,7 +49,7 @@ export function RestPushToggle() {
         <div>
           <span className="text-sm font-semibold">Notification de fin de repos</span>
           <p className="mt-0.5 text-xs text-muted">
-            Prévient quand le chrono est fini, même écran éteint ou dans une autre app. Réglé pour cet appareil.
+            Pour cet appareil
           </p>
         </div>
         <button
