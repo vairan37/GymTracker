@@ -274,16 +274,62 @@ describe("one exercise", () => {
     expect(sessions[1].sets).toBe(2);
   });
 
-  it("follows bilateral sets when an exercise has any, never mixing sides in", () => {
+  it("reads each session in its own mode, PRs judged within a mode", () => {
     const curl = of("curl");
     expect(progressionModeOf(curl)).toBe("bilateral");
-    expect(exerciseSessions(curl, bw).map((s) => s.load)).toEqual([null, null, 30]);
+    // Unilateral 12 then 14 (a PR), then a first bilateral session: a baseline.
+    expect(exerciseSessions(curl, bw).map((s) => [s.mode, s.load, s.isPr])).toEqual([
+      ["unilateral", 12, false],
+      ["unilateral", 14, true],
+      ["bilateral", 30, false],
+    ]);
     // Only unilateral sets: the heavier side is followed.
     const uniOnly = curl.filter((r) => r.unilateral);
     expect(progressionModeOf(uniOnly)).toBe("unilateral");
     expect(exerciseSessions(uniOnly, bw).map((s) => [s.load, s.isPr])).toEqual([
       [12, false],
       [14, true],
+    ]);
+  });
+
+  it("keeps unilateral sessions after an older bilateral one (front raise case)", () => {
+    // Sept: both arms at 12 kg; then three sessions side by side.
+    const raise = toStatRows(
+      dataset(
+        {
+          a: { day: day(21, 9), exercises: ["curl"] },
+          b: { day: day(5), exercises: ["curl"] },
+          c: { day: day(12), exercises: ["curl"] },
+          d: { day: day(19), exercises: ["curl"] },
+        },
+        [
+          set({ we: "a:curl", n: 1, w: 12, r: 10 }),
+          set({ we: "b:curl", n: 1, w: 8, r: 12, right: [8, 12] }),
+          set({ we: "c:curl", n: 1, w: 10, r: 10, right: [9, 10] }),
+          set({ we: "d:curl", n: 1, w: 9, r: 12, right: [10, 12] }),
+        ]
+      )
+    );
+    const sessions = exerciseSessions(raise, bw);
+    // Each session in its own mode; PRs judged within a mode, the first of each a baseline.
+    expect(sessions.map((s) => [s.mode, s.load, s.isPr])).toEqual([
+      ["bilateral", 12, false],
+      ["unilateral", 8, false],
+      ["unilateral", 10, true],
+      ["unilateral", 10, false],
+    ]);
+    expect(sessions.every((s) => s.oneRepMax != null)).toBe(true);
+    expect(repRangeSeries(sessions, "9-14")).toEqual([
+      { day: new Date(day(21, 9)), bilateral: 12, left: null, right: null },
+      { day: new Date(day(5)), bilateral: null, left: 8, right: 8 },
+      { day: new Date(day(12)), bilateral: null, left: 10, right: 9 },
+      { day: new Date(day(19)), bilateral: null, left: 9, right: 10 },
+    ]);
+    expect(progressionSeries(sessions, "load").map((p) => [p.mode, p.value])).toEqual([
+      ["bilateral", 12],
+      ["unilateral", 8],
+      ["unilateral", 10],
+      ["unilateral", 10],
     ]);
   });
 
@@ -305,10 +351,12 @@ describe("one exercise", () => {
     expect(orm.every((p) => !p.isPr && p.reps === null)).toBe(true);
   });
 
-  it("follows the same bilateral / unilateral rule for the 1RM", () => {
-    // curl has bilateral sets: only the bilateral session gives a 1RM.
-    expect(progressionSeries(exerciseSessions(of("curl"), bw), "oneRepMax").map((p) => p.value)).toEqual([
-      expect.closeTo(30 * (1 + 8 / 30)),
+  it("follows the same per-session mode for the 1RM", () => {
+    // Every curl session gives a 1RM, in its own mode (better side, then both arms).
+    expect(progressionSeries(exerciseSessions(of("curl"), bw), "oneRepMax").map((p) => [p.mode, p.value])).toEqual([
+      ["unilateral", expect.closeTo(12 * (1 + 10 / 30))],
+      ["unilateral", expect.closeTo(14 * (1 + 8 / 30))],
+      ["bilateral", expect.closeTo(30 * (1 + 8 / 30))],
     ]);
     // Unilateral only: the better side's 1RM, even when it isn't the heavier side.
     const uni = toStatRows(
@@ -373,15 +421,16 @@ describe("one exercise", () => {
 
 describe("dashboard", () => {
   it("finds the latest PR of the period, judged against all history", () => {
-    // Bench PR on 7 Oct (72.5 > 70); curl's bilateral 30 kg on 19 Oct is its
-    // first bilateral session: a baseline, not a PR.
+    // Bench PR on 7 Oct (72.5 > 70), then curl's left side on 12 Oct (14 >
+    // 12, unilateral); curl's bilateral 30 kg on 19 Oct is its first
+    // bilateral session: a baseline, not a PR.
     expect(latestPrInRange(rows, periodRange("30j", today), bw)).toEqual({
-      exerciseId: "bench",
-      name: "Développé couché",
-      weight: 72.5,
-      reps: 3,
-      day: new Date(day(7)),
-      side: "both",
+      exerciseId: "curl",
+      name: "Curl haltère",
+      weight: 14,
+      reps: 8,
+      day: new Date(day(12)),
+      side: "left",
     });
     // 7 days: no PR in 13 → 19 Oct, even though rows exist.
     expect(latestPrInRange(rows, periodRange("7j", today), bw)).toBeNull();
