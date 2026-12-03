@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { activityGridWeeks, civilKey, formatDaysAgo, formatDaysAgoShort, formatParisDate, parisTodayIso, weekStrip } from "./dates";
+import { spreadMonthLabels } from "./dates";
 
 // The suite runs with TZ=UTC, like the server on Vercel.
 const paris = (iso: string, offset = "+02:00") => new Date(`${iso}${offset}`);
@@ -74,5 +75,16 @@ describe("formatDaysAgoShort — the template cards' « Dernière »", () => {
     expect(formatDaysAgoShort(new Date("2026-12-03T06:00:00Z"), now)).toBe("auj.");
     expect(formatDaysAgoShort(new Date("2026-12-02T20:00:00Z"), now)).toBe("hier");
     expect(formatDaysAgoShort(new Date("2026-11-30T12:00:00Z"), now)).toBe("3 j");
+  });
+});
+
+describe("spreadMonthLabels — desktop activity grid", () => {
+  it("drops the first column's month when the next month starts within 2 columns", () => {
+    const labels = [{ key: 0, label: "déc." }, { key: 1, label: "janv." }, { key: 2, label: "" }];
+    expect(spreadMonthLabels(labels).map((l) => l.label)).toEqual(["", "janv.", ""]);
+  });
+  it("keeps the first column's month when there is room", () => {
+    const labels = [{ key: 0, label: "déc." }, { key: 1, label: "" }, { key: 2, label: "" }, { key: 3, label: "janv." }];
+    expect(spreadMonthLabels(labels).map((l) => l.label)).toEqual(["déc.", "", "", "janv."]);
   });
 });

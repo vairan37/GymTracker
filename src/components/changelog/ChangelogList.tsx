@@ -1,9 +1,15 @@
 import type { ChangelogEntry } from "@/lib/changelog";
 
-function formatDate(iso: string): string {
+/** « 3 décembre 2026 » (Paris); `short`: « 3 déc. ». */
+export function formatDate(iso: string, short = false): string {
   const d = new Date(`${iso}T12:00:00Z`);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Paris" });
+  return d.toLocaleDateString(
+    "fr-FR",
+    short
+      ? { day: "numeric", month: "short", timeZone: "Europe/Paris" }
+      : { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Paris" }
+  );
 }
 
 export function ChangelogList({ entries }: { entries: ChangelogEntry[] }) {

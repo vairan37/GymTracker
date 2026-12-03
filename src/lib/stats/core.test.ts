@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { REP_RANGES, repRangeOf, summarizeSets, computeStreakWeeks } from "./core";
+import { REP_RANGES, repRangeOf, summarizeSets, computeStreakWeeks, bestStreakWeeks, activeWeeks } from "./core";
 
 const r = (setNumber: number, dropIndex: number, weight: number, reps: number, setType = dropIndex > 0 ? "drop" : "normal") => ({
   workoutExerciseId: "we",
@@ -160,5 +160,26 @@ describe("computeStreakWeeks — the week in progress", () => {
 
   it("is 0 with no session at all", () => {
     expect(computeStreakWeeks([], 2, wednesday)).toBe(0);
+  });
+});
+
+describe("bestStreakWeeks / activeWeeks — profile key figures", () => {
+  // Paris Mondays: 2026-11-02, 11-09, 11-16, 11-23, 11-30; today = 2026-12-03
+  const d = (s: string) => new Date(`${s}T10:00:00Z`);
+  const today = d("2026-12-03");
+  const days = ["2026-11-03", "2026-11-05", "2026-11-10", "2026-11-12", "2026-11-17", "2026-11-19", "2026-11-30", "2026-12-02"].map(d);
+
+  it("bestStreakWeeks keeps the longest run, not the current one", () => {
+    expect(bestStreakWeeks(days, 2, today)).toBe(3);
+    expect(computeStreakWeeks(days, 2, today)).toBe(1);
+  });
+  it("bestStreakWeeks is 0 with no session", () => {
+    expect(bestStreakWeeks([], 3, today)).toBe(0);
+  });
+  it("activeWeeks counts weeks with a session since sign-up", () => {
+    expect(activeWeeks(days, d("2026-11-04"), today)).toEqual({ active: 4, total: 5 });
+  });
+  it("activeWeeks counts the sign-up week even with no session", () => {
+    expect(activeWeeks([], d("2026-12-02"), today)).toEqual({ active: 0, total: 1 });
   });
 });

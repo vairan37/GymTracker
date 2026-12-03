@@ -87,4 +87,14 @@ export function activityGridWeeks(now: Date, weeks: number): CivilDate[][] {
   return Array.from({ length: weeks }, (_, w) => Array.from({ length: 7 }, (_, d) => addDays(first, w * 7 + d)));
 }
 
+/**
+ * Month labels over the desktop activity grid, where a column is too narrow
+ * for a label: the first column's month is dropped when the next month's
+ * label starts within two columns, so they never overlap.
+ */
+export function spreadMonthLabels<T extends { label: string }>(labels: readonly T[]): T[] {
+  const crowded = labels.slice(1, 3).some((l) => l.label);
+  return labels.map((l, i) => (i === 0 && crowded ? { ...l, label: "" } : l));
+}
+
 export { addDays, civilDate, civilKey, dayKeyOf, type CivilDate };
