@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { CHANGELOG } from "@/lib/changelog";
 import { ChangelogList } from "@/components/changelog/ChangelogList";
+import { ChangelogDesk } from "@/components/changelog/ChangelogDesk";
 
 export const metadata: Metadata = {
   title: "Notes de mise à jour — GymTracker",
@@ -10,6 +11,11 @@ export const metadata: Metadata = {
 
 export default function ChangelogPage() {
   return (
+    <>
+    <div className="hidden lg:block">
+      <ChangelogDesk entries={CHANGELOG} />
+    </div>
+    <div className="lg:hidden">
     <div className="mx-auto max-w-lg px-4 pb-8">
       <div className="flex items-center gap-3 pt-4">
         <Link
@@ -24,5 +30,7 @@ export default function ChangelogPage() {
         <ChangelogList entries={CHANGELOG} />
       </div>
     </div>
+    </div>
+    </>
   );
 }
