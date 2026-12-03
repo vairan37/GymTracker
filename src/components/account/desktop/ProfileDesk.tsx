@@ -2,6 +2,7 @@ import { DeskCard } from "@/components/desktop/DeskCard";
 import { KpiCard } from "@/components/desktop/KpiCard";
 import { UserAvatar } from "@/components/desktop/UserAvatar";
 import { ActivityGrid } from "@/components/account/ActivityGrid";
+import { spreadMonthLabels } from "@/lib/dates";
 
 export type ProfileData = {
   name: string;
@@ -71,7 +72,7 @@ export function ProfileDesk({ data }: { data: ProfileData }) {
           style={{ gridTemplateColumns: `repeat(${weeks}, minmax(0, 1fr))` }}
           aria-hidden
         >
-          {data.weekLabels.map((w) => (
+          {spreadMonthLabels(data.weekLabels).map((w) => (
             <div
               key={w.key}
               className="overflow-visible whitespace-nowrap text-[10px] text-muted"
