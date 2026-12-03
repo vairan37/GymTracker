@@ -24,7 +24,6 @@ import {
 import { SIDE_LABELS } from "@/lib/sets";
 import { useStatsView } from "../StatsDataProvider";
 import { StatsLink } from "../StatsLink";
-import { STATS_GRID } from "../grid";
 import { StatCard } from "../StatCard";
 import { KeyFigure } from "../KeyFigure";
 import { ToggleGroup } from "../ToggleGroup";
@@ -36,7 +35,8 @@ import { formatLoad, formatNumber, formatShortDate, formatVolume, volumeAxis } f
 
 const PERIOD_EMPTY = "Pas de séance de cet exo sur cette période";
 
-export function ExerciseDetail({ exerciseId }: { exerciseId: string }) {
+/** `embedded`: shown beside the desktop table, which replaces the back link. */
+export function ExerciseDetail({ exerciseId, embedded = false }: { exerciseId: string; embedded?: boolean }) {
   const { allRows, range, dataset } = useStatsView();
   const bw = dataset.user.bodyWeightKg;
   const unit = dataset.user.units;
@@ -67,7 +67,7 @@ export function ExerciseDetail({ exerciseId }: { exerciseId: string }) {
   if (!exercise || stats.exRows.length === 0) {
     return (
       <div className="space-y-4">
-        {back}
+        {!embedded && back}
         <EmptyState message="Pas encore de données pour cet exo" detail="Fais-le pendant une séance pour suivre ta progression." />
       </div>
     );
@@ -75,22 +75,20 @@ export function ExerciseDetail({ exerciseId }: { exerciseId: string }) {
 
   const { sessions, mode, record } = stats;
   return (
-    <div className={STATS_GRID}>
-      <div className="space-y-3 lg:col-span-2">
-        {back}
-        <div>
-          <h2 className="text-xl font-heading font-bold capitalize">{exercise.name}</h2>
-          <p className="text-sm capitalize text-muted">
-            {muscleLabel(muscleGroupOf(exercise))} · {exercise.equipment}
-            {mode === "unilateral" && " · unilatéral"}
-          </p>
-        </div>
+    <div className="space-y-3">
+      {!embedded && back}
+      <div>
+        <h2 className="text-xl font-heading font-bold capitalize">{exercise.name}</h2>
+        <p className="text-sm capitalize text-muted">
+          {muscleLabel(muscleGroupOf(exercise))} · {exercise.equipment}
+          {mode === "unilateral" && " · unilatéral"}
+        </p>
+      </div>
 
-        <div className="grid grid-cols-3 gap-2">
-          <KeyFigure label="Record" value={formatLoad(record?.weight ?? null, unit)} detail={record ? recordDetail(record) : undefined} />
-          <KeyFigure label="1RM estimé" value={formatLoad(stats.oneRepMax == null ? null : Math.round(stats.oneRepMax * 2) / 2, unit)} detail="Epley, sur la période" />
-          <KeyFigure label="Séances" value={String(sessions.length)} detail="sur la période" />
-        </div>
+      <div className="grid grid-cols-3 gap-2">
+        <KeyFigure label="Record" value={formatLoad(record?.weight ?? null, unit)} detail={record ? recordDetail(record) : undefined} />
+        <KeyFigure label="1RM estimé" value={formatLoad(stats.oneRepMax == null ? null : Math.round(stats.oneRepMax * 2) / 2, unit)} detail="Epley, sur la période" />
+        <KeyFigure label="Séances" value={String(sessions.length)} detail="sur la période" />
       </div>
 
       <StatCard title="Progression">

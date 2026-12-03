@@ -7,9 +7,10 @@ import {
   setsByMuscle,
   setsByZoneComparison,
   volumeByStackByBucket,
+  type MuscleSlug,
+  type ZoneComparison,
 } from "@/lib/stats";
 import { useStatsView } from "../StatsDataProvider";
-import { STATS_GRID } from "../grid";
 import { StatCard } from "../StatCard";
 import { EmptyState } from "../EmptyState";
 import { StatsRadarChart } from "../charts/StatsRadarChart";
@@ -38,51 +39,17 @@ export function MusclesOverview() {
   }
 
   const compare = previous != null;
-  const totalSets = ranking.reduce((s, m) => s + m.sets, 0);
-  const top = ranking[0];
   const maxVolume = Math.max(0, ...stacked.map((b) => VOLUME_STACK.reduce((s, z) => s + b[z.key], 0)));
   const axis = volumeAxis(maxVolume, unit);
-  const zoneSummary = zones
-    .map((z) => `${z.label} ${z.current}` + (z.previous != null ? ` (avant ${z.previous})` : ""))
-    .join(", ");
 
   return (
-    <div className={STATS_GRID}>
+    <div className="space-y-3">
       <StatCard title="Répartition">
-        <StatsRadarChart
-          title={compare ? "Séries par zone, comparées à la période précédente" : "Séries par zone"}
-          summary={`Séries par zone : ${zoneSummary}.`}
-          data={zones}
-          angleKey="label"
-          series={
-            compare
-              ? [
-                  { key: "current", label: "Cette période", color: chartColor(1) },
-                  { key: "previous", label: "Période précédente", color: NEUTRAL_SERIES_COLOR },
-                ]
-              : [{ key: "current", label: "Séries", color: chartColor(1) }]
-          }
-          isEmpty={zones.every((z) => z.current === 0 && !z.previous)}
-          emptyMessage="Aucune série sur cette période"
-        />
-        {compare && zones.every((z) => !z.previous) && (
-          <p className="mt-1 text-center text-[11px] text-muted">Aucune série sur la période précédente.</p>
-        )}
+        <ZonesRadar zones={zones} compare={compare} />
       </StatCard>
 
       <StatCard title="Classement">
-        <RankedBars
-          title="Séries par muscle"
-          summary={`${totalSets} séries sur la période, ${top.label} en tête avec ${top.sets}.`}
-          items={ranking.map((m) => ({
-            key: m.slug,
-            label: m.label,
-            value: m.sets,
-            valueLabel: `${m.sets} sér.`,
-            spokenValue: `${m.sets} série${m.sets > 1 ? "s" : ""}`,
-            href: `/stats/muscles/${m.slug}`,
-          }))}
-        />
+        <MuscleRanking ranking={ranking} />
       </StatCard>
 
       <StatCard title="Volume">
@@ -106,5 +73,55 @@ export function MusclesOverview() {
         <p className="mt-2 text-[11px] text-muted">Autres : abdos et cardio, surtout sans charge.</p>
       </StatCard>
     </div>
+  );
+}
+
+/** Sets per radar zone, against the previous period when there is one. */
+export function ZonesRadar({ zones, compare }: { zones: ZoneComparison[]; compare: boolean }) {
+  const zoneSummary = zones
+    .map((z) => `${z.label} ${z.current}` + (z.previous != null ? ` (avant ${z.previous})` : ""))
+    .join(", ");
+  return (
+    <>
+      <StatsRadarChart
+        title={compare ? "Séries par zone, comparées à la période précédente" : "Séries par zone"}
+        summary={`Séries par zone : ${zoneSummary}.`}
+        data={zones}
+        angleKey="label"
+        series={
+          compare
+            ? [
+                { key: "current", label: "Cette période", color: chartColor(1) },
+                { key: "previous", label: "Période précédente", color: NEUTRAL_SERIES_COLOR },
+              ]
+            : [{ key: "current", label: "Séries", color: chartColor(1) }]
+        }
+        isEmpty={zones.every((z) => z.current === 0 && !z.previous)}
+        emptyMessage="Aucune série sur cette période"
+      />
+      {compare && zones.every((z) => !z.previous) && (
+        <p className="mt-1 text-center text-[11px] text-muted">Aucune série sur la période précédente.</p>
+      )}
+    </>
+  );
+}
+
+/** Muscle groups by sets, each a link to its sheet. */
+export function MuscleRanking({ ranking }: { ranking: { slug: MuscleSlug; label: string; sets: number }[] }) {
+  const totalSets = ranking.reduce((s, m) => s + m.sets, 0);
+  const top = ranking[0];
+  return (
+    <RankedBars
+      title="Séries par muscle"
+      summary={`${totalSets} séries sur la période, ${top.label} en tête avec ${top.sets}.`}
+      items={ranking.map((m) => ({
+        key: m.slug,
+        label: m.label,
+        value: m.sets,
+        valueLabel: `${m.sets} sér.`,
+        spokenValue: `${m.sets} série${m.sets > 1 ? "s" : ""}`,
+        href: `/stats/muscles/${m.slug}`,
+      }))}
+    />
   );
 }
