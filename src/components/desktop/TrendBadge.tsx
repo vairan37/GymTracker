@@ -9,9 +9,9 @@ export function TrendBadge({ pct }: { pct: number | null }) {
     <span
       className={clsx(
         "shrink-0 rounded-lg bg-surface px-2 py-0.5 text-[11px] font-semibold tabular-nums",
-        // Chart greens and pinks follow the theme preset (forced light/dark included).
-        direction === "up" && "text-[var(--chart-3)]",
-        direction === "down" && "text-[var(--chart-5)]",
+        // Fixed green/pink whatever the color preset; follows the forced light/dark setting.
+        direction === "up" && "text-[var(--trend-up)]",
+        direction === "down" && "text-[var(--trend-down)]",
         direction === "flat" && "text-muted"
       )}
     >

@@ -23,6 +23,8 @@
   --chart-3: #1baf7a;
   --chart-4: #eda100;
   --chart-5: #e87ba4;
+  --trend-up: #1baf7a;
+  --trend-down: #e87ba4;
   /* Donut order of the chart colors, amber preset (see RING_ORDERS in src/lib/theme.ts). */
   --ring-1: var(--chart-1);
   --ring-2: var(--chart-2);
@@ -94,6 +96,8 @@
     --chart-3: #199e70;
     --chart-4: #c98500;
     --chart-5: #d55181;
+    --trend-up: #199e70;
+    --trend-down: #d55181;
   }
 }
 

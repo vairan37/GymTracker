@@ -28,3 +28,16 @@ describe("page and panel tones", () => {
     expect(css).toContain("--panel:#fdfaf9");
   });
 });
+
+describe("trend tones", () => {
+  it("are green up and pink down for every preset and mode", () => {
+    for (const color of Object.keys(COLOR_PRESETS) as SecondaryColor[]) {
+      const light = buildThemeCss(color, "light");
+      expect(light).toContain("--trend-up:#1baf7a");
+      expect(light).toContain("--trend-down:#e87ba4");
+      const dark = buildThemeCss(color, "dark");
+      expect(dark).toContain("--trend-up:#199e70");
+      expect(dark).toContain("--trend-down:#d55181");
+    }
+  });
+});
