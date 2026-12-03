@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activityGridWeeks, civilKey, formatDaysAgo, formatParisDate, parisTodayIso, weekStrip } from "./dates";
+import { activityGridWeeks, civilKey, formatDaysAgo, formatDaysAgoShort, formatParisDate, parisTodayIso, weekStrip } from "./dates";
 
 // The suite runs with TZ=UTC, like the server on Vercel.
 const paris = (iso: string, offset = "+02:00") => new Date(`${iso}${offset}`);
@@ -64,5 +64,15 @@ describe("formatDaysAgo", () => {
     expect(formatDaysAgo(new Date("2026-12-03T07:00:00+01:00"), now)).toBe("aujourd'hui");
     expect(formatDaysAgo(new Date("2026-12-02T23:30:00+01:00"), now)).toBe("hier");
     expect(formatDaysAgo(new Date("2026-11-30T18:00:00+01:00"), now)).toBe("il y a 3 j");
+  });
+});
+
+describe("formatDaysAgoShort — the template cards' « Dernière »", () => {
+  it("is short enough for a mini figure", () => {
+    const now = new Date("2026-12-03T10:00:00Z");
+    expect(formatDaysAgoShort(undefined, now)).toBe("jamais");
+    expect(formatDaysAgoShort(new Date("2026-12-03T06:00:00Z"), now)).toBe("auj.");
+    expect(formatDaysAgoShort(new Date("2026-12-02T20:00:00Z"), now)).toBe("hier");
+    expect(formatDaysAgoShort(new Date("2026-11-30T12:00:00Z"), now)).toBe("3 j");
   });
 });

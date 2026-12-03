@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ArrowLeft, Pencil, Trash2 } from "lucide-react";
 import {
   DndContext,
@@ -14,14 +13,14 @@ import {
 } from "@dnd-kit/core";
 import {
   SortableContext,
-  arrayMove,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { ExercisePicker } from "./ExercisePicker";
 import { SortableExerciseItem } from "./SortableExerciseItem";
 import type { ExerciseSummary } from "@/lib/types";
-import { pickSetPlan, type SetPlan } from "@/lib/sets";
+import type { SetPlan } from "@/lib/sets";
 import { formatParisDate } from "@/lib/dates";
+import { useWorkoutEditor } from "./useWorkoutEditor";
 
 export type WorkoutExerciseItem = SetPlan & {
   id: string;
@@ -35,17 +34,16 @@ export type WorkoutEditorData = {
   date: string | null;
   isTemplate: boolean;
   exercises: WorkoutExerciseItem[];
+  /** Rest between sets, for the estimated duration. */
+  restSeconds: number;
 };
 
 export function WorkoutEditor({ workout }: { workout: WorkoutEditorData }) {
-  const router = useRouter();
-  const [items, setItems] = useState(workout.exercises);
+  const editor = useWorkoutEditor(workout);
+  const { items, name, busy, deleting, removeExercise, updatePlan, startFromTemplate } = editor;
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [name, setName] = useState(workout.name);
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState(workout.name);
-  const [deleting, setDeleting] = useState(false);
 
   async function saveName() {
     const trimmed = nameDraft.trim();
@@ -54,67 +52,15 @@ export function WorkoutEditor({ workout }: { workout: WorkoutEditorData }) {
       setNameDraft(name);
       return;
     }
-    setName(trimmed);
-    await fetch(`/api/workouts/${workout.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: trimmed }),
-    });
+    await editor.rename(trimmed);
   }
 
-  async function deleteWorkout() {
-    const label = workout.isTemplate ? "ce template" : "cette séance";
-    if (!window.confirm(`Supprimer ${label} "${name}" ? C'est définitif.`)) return;
-    setDeleting(true);
-    const res = await fetch(`/api/workouts/${workout.id}`, { method: "DELETE" });
-    if (res.ok) {
-      router.push("/workouts");
-    } else {
-      setDeleting(false);
-    }
-  }
+  const deleteWorkout = editor.deleteWorkout;
+  const duplicateAsTemplate = editor.duplicate;
 
   async function addExercise(exercise: ExerciseSummary) {
     setPickerOpen(false);
-    setBusy(true);
-    const res = await fetch("/api/workout-exercises", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        workoutId: workout.id,
-        exerciseId: exercise.id,
-        plannedSets: 3,
-      }),
-    });
-    setBusy(false);
-    if (res.ok) {
-      const { workoutExercise } = await res.json();
-      setItems((prev) => [
-        ...prev,
-        {
-          id: workoutExercise.id,
-          order: workoutExercise.order,
-          ...pickSetPlan(workoutExercise),
-          exercise,
-        },
-      ]);
-    }
-  }
-
-  async function removeExercise(id: string) {
-    setItems((prev) => prev.filter((i) => i.id !== id));
-    await fetch(`/api/workout-exercises/${id}`, { method: "DELETE" });
-  }
-
-  async function updatePlan(id: string, patch: Partial<SetPlan>) {
-    setItems((prev) =>
-      prev.map((i) => (i.id === id ? { ...i, ...patch } : i))
-    );
-    await fetch(`/api/workout-exercises/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(patch),
-    });
+    await editor.addExercise(exercise);
   }
 
   const sensors = useSensors(
@@ -124,58 +70,12 @@ export function WorkoutEditor({ workout }: { workout: WorkoutEditorData }) {
 
   async function handleDragEnd(event: DragEndEvent) {
     const { active, over } = event;
-    if (!over || active.id === over.id) return;
-
-    const oldIndex = items.findIndex((i) => i.id === active.id);
-    const newIndex = items.findIndex((i) => i.id === over.id);
-    if (oldIndex === -1 || newIndex === -1) return;
-
-    const reordered = arrayMove(items, oldIndex, newIndex);
-    setItems(reordered);
-    await Promise.all(
-      reordered.map((item, i) =>
-        item.order === i
-          ? Promise.resolve()
-          : fetch(`/api/workout-exercises/${item.id}`, {
-              method: "PATCH",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ order: i }),
-            })
-      )
-    );
-    setItems((prev) => prev.map((item, i) => ({ ...item, order: i })));
-  }
-
-  async function duplicateAsTemplate() {
-    setBusy(true);
-    const res = await fetch(`/api/workouts/${workout.id}/duplicate`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ asTemplate: true }),
-    });
-    setBusy(false);
-    if (res.ok) {
-      const { workout: copy } = await res.json();
-      router.push(`/workouts/${copy.id}`);
-    }
-  }
-
-  async function startFromTemplate() {
-    setBusy(true);
-    const res = await fetch(`/api/workouts/${workout.id}/duplicate`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ asTemplate: false, date: new Date().toISOString() }),
-    });
-    setBusy(false);
-    if (res.ok) {
-      const { workout: session } = await res.json();
-      router.push(`/workouts/${session.id}/active`);
-    }
+    if (!over) return;
+    await editor.reorder(String(active.id), String(over.id));
   }
 
   return (
-    <div className="mx-auto max-w-lg px-4 lg:max-w-2xl pb-24">
+    <div className="mx-auto max-w-lg px-4 pb-24">
       <div className="flex items-center justify-between pt-4">
         <div className="min-w-0 flex-1">
           {editingName ? (
@@ -229,7 +129,7 @@ export function WorkoutEditor({ workout }: { workout: WorkoutEditorData }) {
         </div>
       </div>
 
-      <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
+      <DndContext id="workout-editor" sensors={sensors} onDragEnd={handleDragEnd}>
         <SortableContext
           items={items.map((i) => i.id)}
           strategy={verticalListSortingStrategy}
@@ -262,7 +162,7 @@ export function WorkoutEditor({ workout }: { workout: WorkoutEditorData }) {
         </Link>
       </div>
 
-      <div className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-0 right-0 z-30 mx-auto max-w-lg px-4 lg:bottom-4 lg:left-[calc(14rem+2rem)] lg:right-4 lg:max-w-2xl">
+      <div className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-0 right-0 z-30 mx-auto max-w-lg px-4">
         <div className="flex gap-2">
           {workout.isTemplate ? (
             <button

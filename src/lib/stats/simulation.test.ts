@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { muscleBalance, sessionMinutes, sessionsPerWeekOf, volumeStatus, weeklyMuscleSets, type SimExercise } from "./simulation";
+import { muscleBalance, sessionMinutes, sessionsPerWeekOf, templateSummary, volumeStatus, weeklyMinutes, weeklyMuscleSets, type SimExercise } from "./simulation";
 
 const ex = (over: Partial<SimExercise>): SimExercise => ({
   target: "pectorals",
@@ -69,5 +69,29 @@ describe("simulation de la semaine", () => {
 
   it("compte les séances de la semaine", () => {
     expect(sessionsPerWeekOf({ push: 2, pull: 1, legs: 0 })).toBe(3);
+  });
+});
+
+describe("templateSummary — the editor's « Résumé »", () => {
+  it("counts sets and exercises, muscles sorted without zeros", () => {
+    const t = { id: "t", name: "Push", exercises: [
+      ex({ plannedSets: 4, secondaryMuscles: ["triceps"] }),
+      ex({ target: "triceps", bodyPart: "upper arms", plannedSets: 3 }),
+    ] };
+    const s = templateSummary(t, 90);
+    expect(s).toMatchObject({ sets: 7, exercises: 2, minutes: sessionMinutes(t, 90) });
+    expect(s.muscles.map((m) => [m.slug, m.sets])).toEqual([["triceps", 5], ["pectoraux", 4]]);
+  });
+  it("an empty template has no muscle and no time", () => {
+    expect(templateSummary({ id: "t", name: "Vide", exercises: [] }, 90)).toEqual({ minutes: 0, sets: 0, exercises: 0, muscles: [] });
+  });
+});
+
+describe("weeklyMinutes — the simulation's « Temps »", () => {
+  it("sums each session's minutes times its weekly count", () => {
+    const a = { id: "a", name: "A", exercises: [ex({})] };
+    const b = { id: "b", name: "B", exercises: [ex({ plannedSets: 5 })] };
+    expect(weeklyMinutes([a, b], { a: 2, b: 0 }, 90)).toBe(2 * sessionMinutes(a, 90));
+    expect(weeklyMinutes([a, b], { a: 1, b: 1 }, 90)).toBe(sessionMinutes(a, 90) + sessionMinutes(b, 90));
   });
 });

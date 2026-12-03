@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lastDoneByTemplate, templateMuscles } from "./templates";
+import { lastDoneByTemplate, templateMuscles, toSimTemplate } from "./templates";
 
 describe("lastDoneByTemplate", () => {
   it("keeps the latest session per template and ignores the rest", () => {
@@ -26,5 +26,18 @@ describe("templateMuscles", () => {
       ])
     ).toEqual(["Pectoraux", "Triceps", "Épaules"]);
     expect(templateMuscles([])).toEqual([]);
+  });
+});
+
+describe("toSimTemplate", () => {
+  const ex = { plannedSets: 3, plannedSetType: "normal", dropSteps: 2, dropScope: "last" };
+  it("keeps string secondary muscles only", () => {
+    const t = toSimTemplate({ id: "t", name: "Push", exercises: [{ ...ex, exercise: { target: "pectorals", bodyPart: "chest", secondaryMuscles: ["triceps", 4, null] } }] });
+    expect(t).toMatchObject({ id: "t", name: "Push" });
+    expect(t.exercises[0]).toMatchObject({ target: "pectorals", bodyPart: "chest", plannedSets: 3, secondaryMuscles: ["triceps"] });
+  });
+  it("treats a non-array as no secondary muscle", () => {
+    const t = toSimTemplate({ id: "t", name: "Push", exercises: [{ ...ex, exercise: { target: "pectorals", bodyPart: "chest", secondaryMuscles: null } }] });
+    expect(t.exercises[0].secondaryMuscles).toEqual([]);
   });
 });

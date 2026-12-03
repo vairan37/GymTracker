@@ -1,6 +1,6 @@
 // Helpers for the template ("séance type") tiles.
 
-import { muscleGroupOf, muscleLabel } from "@/lib/stats";
+import { muscleGroupOf, muscleLabel, type SimTemplate } from "@/lib/stats";
 
 /** The latest session day (date, else creation) of each template, from the sessions duplicated from it. */
 export function lastDoneByTemplate(
@@ -28,4 +28,38 @@ export function templateMuscles(exercises: readonly { target: string; bodyPart: 
     .sort((a, b) => b[1] - a[1])
     .slice(0, max)
     .map(([label]) => label);
+}
+
+/** A JSON `secondaryMuscles` column as a list of muscle names (anything else dropped). */
+export function secondaryMusclesOf(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((m): m is string => typeof m === "string") : [];
+}
+
+type TemplateRow = {
+  id: string;
+  name: string;
+  exercises: readonly {
+    plannedSets: number;
+    plannedSetType: string;
+    dropSteps: number;
+    dropScope: string;
+    exercise: { target: string; bodyPart: string; secondaryMuscles: unknown };
+  }[];
+};
+
+/** A template as loaded by Prisma, in the shape the week simulation computes on. */
+export function toSimTemplate(t: TemplateRow): SimTemplate {
+  return {
+    id: t.id,
+    name: t.name,
+    exercises: t.exercises.map((we) => ({
+      target: we.exercise.target,
+      bodyPart: we.exercise.bodyPart,
+      secondaryMuscles: secondaryMusclesOf(we.exercise.secondaryMuscles),
+      plannedSets: we.plannedSets,
+      plannedSetType: we.plannedSetType,
+      dropSteps: we.dropSteps,
+      dropScope: we.dropScope,
+    })),
+  };
 }

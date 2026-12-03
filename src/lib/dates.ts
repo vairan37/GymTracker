@@ -55,6 +55,13 @@ export function formatDaysAgo(day: Date | undefined, now: Date): string {
   return `il y a ${days} j`;
 }
 
+/** `formatDaysAgo` for a mini figure: « auj. », « hier », « 3 j », « jamais ». */
+export function formatDaysAgoShort(day: Date | undefined, now: Date): string {
+  const long = formatDaysAgo(day, now);
+  if (long === "aujourd'hui") return "auj.";
+  return long.replace(/^il y a /, "");
+}
+
 export type WeekStripDay = { key: string; num: number; isToday: boolean; has: boolean };
 
 /** Monday to Sunday of the current Paris week, flagging today and the days with a session. */

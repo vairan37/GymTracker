@@ -12,6 +12,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { useToast } from "@/components/system/ToastProvider";
 import { DeleteWorkoutButton } from "./DeleteWorkoutButton";
 import { StartWorkoutButton } from "./StartWorkoutButton";
+import { saveTemplateOrder } from "@/lib/workoutActions";
 
 export type WorkoutListItem = {
   id: string;
@@ -91,14 +92,7 @@ export function WorkoutsView({
       templates.findIndex((t) => t.id === over.id)
     );
     setTemplates(reordered);
-    try {
-      const res = await fetch("/api/workouts/order", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ids: reordered.map((t) => t.id) }),
-      });
-      if (!res.ok) throw new Error();
-    } catch {
+    if (!(await saveTemplateOrder(reordered.map((t) => t.id)))) {
       setTemplates(previous);
       showToast("L'ordre n'a pas pu être enregistré");
     }
@@ -111,7 +105,7 @@ export function WorkoutsView({
   }
 
   return (
-    <div className="mx-auto max-w-lg px-4 lg:max-w-2xl pb-8">
+    <div className="mx-auto max-w-lg px-4 pb-8">
       <div className="flex items-center justify-between gap-2 pt-4">
         <h1 className="text-xl font-heading font-bold">Séances</h1>
         {editing ? (
