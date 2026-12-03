@@ -180,7 +180,7 @@ export function Legend({ color, label }: { color: string; label: string }) {
 }
 
 /** Sessions per week against the goal, colored reached / missed / in progress. */
-export function GoalWeeksChart({ goalWeeks, goal }: { goalWeeks: GoalWeek[]; goal: number }) {
+export function GoalWeeksChart({ goalWeeks, goal, height }: { goalWeeks: GoalWeek[]; goal: number; height?: number }) {
   const finished = goalWeeks.filter((w) => !w.inProgress);
   const reached = finished.filter((w) => w.reached).length;
   return (
@@ -198,6 +198,7 @@ export function GoalWeeksChart({ goalWeeks, goal }: { goalWeeks: GoalWeek[]; goa
         reference={{ value: goal, label: `objectif ${goal}` }}
         format={(v) => `${v} séance${v > 1 ? "s" : ""}`}
         integer
+        height={height}
       />
       <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
         <Legend color={GOAL_COLORS.reached} label="Atteinte" />
