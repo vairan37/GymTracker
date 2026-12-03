@@ -91,6 +91,8 @@ model Workout {
   name       String
   date       DateTime?
   isTemplate Boolean   @default(false)
+  // Templates' order on the "Séances" page (edit mode); ties: newest first.
+  sortOrder  Int       @default(0)
   sourceId   String?
   source     Workout?  @relation("Duplicates", fields: [sourceId], references: [id])
   duplicates Workout[] @relation("Duplicates")

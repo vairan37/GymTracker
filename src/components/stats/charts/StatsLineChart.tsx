@@ -78,7 +78,10 @@ export function StatsLineChart({
             />
           )}
           {!mini && series.length > 1 && <ChartLegend itemSorter={null} content={<ChartLegendContent className="flex-wrap gap-x-3 gap-y-1" />} />}
-          {series.map((s) => (
+          {series.map((s) => {
+            // A series with a single value draws no line: show it as a dot.
+            const lone = !mini && data.filter((d) => typeof d[s.key] === "number").length === 1;
+            return (
             <Line
               key={s.key}
               dataKey={s.key}
@@ -89,9 +92,9 @@ export function StatsLineChart({
               isAnimationActive={false}
               activeDot={mini ? false : { r: 5, strokeWidth: 2, stroke: "var(--background)" }}
               dot={
-                markKey && !mini
+                (markKey || lone) && !mini
                   ? ({ cx, cy, payload, index }: DotProps) =>
-                      payload?.[markKey] === true && cx != null && cy != null ? (
+                      (lone ? typeof payload?.[s.key] === "number" : payload?.[markKey!] === true) && cx != null && cy != null ? (
                         <circle
                           key={index}
                           cx={cx}
@@ -107,7 +110,8 @@ export function StatsLineChart({
                   : false
               }
             />
-          ))}
+            );
+          })}
         </LineChart>
       </ChartContainer>
     </ChartFrame>

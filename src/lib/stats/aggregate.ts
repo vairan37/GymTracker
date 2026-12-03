@@ -292,12 +292,14 @@ export function latestSession(rows: readonly StatRow[]): MuscleSession | null {
  * The per-exercise functions below read only what the server's set rows
  * (UserSetLogRow) also carry, so the home page can use them too.
  *
- * Which records the progression follows: bilateral sets when the exercise
- * has any, otherwise the heavier side of unilateral sets. Never both, so a
- * switch between modes can't fake a PR.
+ * Each session is read in its own mode: bilateral when it has a bilateral
+ * main set, otherwise the heavier side of its unilateral sets. PRs are only
+ * judged against earlier sessions of the same mode, so a switch between
+ * modes can't fake a record, and switching never hides a session.
  */
 export type ProgressionMode = "bilateral" | "unilateral";
 
+/** The mode of some rows: one session's, or a whole exercise's ("unilateral" only if it never had a bilateral set). */
 export function progressionModeOf(rows: readonly UserSetLogRow[]): ProgressionMode {
   return rows.some((r) => isMainStep(r) && !r.unilateral) ? "bilateral" : "unilateral";
 }
@@ -320,13 +322,15 @@ export type ExerciseSession = SetsSummary & {
   workoutId: string;
   name: string;
   day: Date;
-  /** Heaviest main step in the progression mode; null if the session has none. */
+  /** How this session is read: its bilateral sets, or its better side. */
+  mode: ProgressionMode;
+  /** Heaviest main step in the session's mode; null if the session has none. */
   load: number | null;
   /** Most reps done at that load. */
   loadReps: number | null;
-  /** Best Epley estimate in the progression mode. */
+  /** Best Epley estimate in the session's mode. */
   oneRepMax: number | null;
-  /** The load beats every earlier session's. The first session is a baseline, not a PR. */
+  /** The load beats every earlier session's of the same mode. The first one of a mode is a baseline, not a PR. */
   isPr: boolean;
 };
 
@@ -337,10 +341,10 @@ function weightResolver(rows: readonly UserSetLogRow[], bodyWeightKg: number | n
 
 /** One entry per session of the exercise, oldest first. */
 export function exerciseSessions(rows: readonly UserSetLogRow[], bodyWeightKg: number | null): ExerciseSession[] {
-  const mode = progressionModeOf(rows);
   const resolve = weightResolver(rows, bodyWeightKg);
-  let best: number | null = null;
+  const best: Record<ProgressionMode, number | null> = { bilateral: null, unilateral: null };
   return Array.from(groupBy(rows, (r) => r.workoutId).values(), (sessionRows) => {
+    const mode = progressionModeOf(sessionRows);
     const summary = summarizeSets(sessionRows, resolve);
     const stats = modeStats(summary, mode);
     const load = stats?.maxWeight ?? null;
@@ -358,6 +362,7 @@ export function exerciseSessions(rows: readonly UserSetLogRow[], bodyWeightKg: n
       workoutId: sessionRows[0].workoutId,
       name: sessionRows[0].workoutName,
       day: sessionRows[0].day,
+      mode,
       load,
       loadReps,
       oneRepMax: modeOneRepMax(summary, mode),
@@ -367,15 +372,16 @@ export function exerciseSessions(rows: readonly UserSetLogRow[], bodyWeightKg: n
     .sort((a, b) => a.day.getTime() - b.day.getTime())
     .map((s) => {
       if (s.load == null) return s;
-      const isPr = best != null && s.load > best;
-      best = Math.max(best ?? -Infinity, s.load);
+      const previous = best[s.mode];
+      const isPr = previous != null && s.load > previous;
+      best[s.mode] = Math.max(previous ?? -Infinity, s.load);
       return { ...s, isPr };
     });
 }
 
 /** Which side a session's load was lifted on: "both" in bilateral mode, else the heavier side. */
-function sideOfLoad(s: ExerciseSession, mode: ProgressionMode): Side {
-  if (mode === "bilateral") return "both";
+function sideOfLoad(s: ExerciseSession): Side {
+  if (s.mode === "bilateral") return "both";
   return s.left && s.left.maxWeight === s.load ? "left" : "right";
 }
 
@@ -383,6 +389,7 @@ export type ProgressionMetric = "load" | "oneRepMax";
 
 export type ProgressionPoint = {
   day: Date;
+  mode: ProgressionMode;
   value: number;
   /** A new all-time record load; only marked on the load metric. */
   isPr: boolean;
@@ -393,20 +400,20 @@ export type ProgressionPoint = {
 
 /**
  * One point per session for the progression chart: the max load, or the
- * Epley estimated 1RM (weight × (1 + reps / 30), best main step), with the
- * same bilateral / unilateral rule (bilateral sets if the exercise has any,
- * else the better side). Sessions without a value in that mode are skipped.
+ * Epley estimated 1RM (weight × (1 + reps / 30), best main step), each in
+ * the session's mode (bilateral sets, else the better side). Sessions
+ * without a value are skipped.
  */
 export function progressionSeries(sessions: readonly ExerciseSession[], metric: ProgressionMetric): ProgressionPoint[] {
   return sessions.flatMap((s) => {
     const value = metric === "load" ? s.load : s.oneRepMax;
     if (value == null) return [];
-    return [{ day: s.day, value, isPr: metric === "load" && s.isPr, reps: metric === "load" ? s.loadReps : null, sets: s.sets }];
+    return [{ day: s.day, mode: s.mode, value, isPr: metric === "load" && s.isPr, reps: metric === "load" ? s.loadReps : null, sets: s.sets }];
   });
 }
 
 export type ExerciseKeyStats = {
-  /** Heaviest load in the progression mode, and the first session it was reached. */
+  /** Heaviest load (either mode, its side given), and the first session it was reached. */
   pr: { weight: number; day: Date; side: Side } | null;
   oneRepMax: number | null;
   sessions: number;
@@ -414,13 +421,12 @@ export type ExerciseKeyStats = {
 
 export function exerciseKeyStats(rows: readonly StatRow[], bodyWeightKg: number | null): ExerciseKeyStats {
   const sessions = exerciseSessions(rows, bodyWeightKg);
-  const mode = progressionModeOf(rows);
   let pr: ExerciseKeyStats["pr"] = null;
   let oneRepMax: number | null = null;
   for (const s of sessions) {
     if (s.oneRepMax != null) oneRepMax = Math.max(oneRepMax ?? 0, s.oneRepMax);
     if (s.load == null || (pr && s.load <= pr.weight)) continue;
-    pr = { weight: s.load, day: s.day, side: sideOfLoad(s, mode) };
+    pr = { weight: s.load, day: s.day, side: sideOfLoad(s) };
   }
   return { pr, oneRepMax, sessions: sessions.length };
 }
@@ -444,25 +450,32 @@ export type PeriodPr = {
 export function latestPrInRange(allRows: readonly UserSetLogRow[], range: DateRange, bodyWeightKg: number | null): PeriodPr | null {
   let latest: PeriodPr | null = null;
   for (const exRows of groupBy(allRows, (r) => r.exerciseId).values()) {
-    const mode = progressionModeOf(exRows);
     for (const s of exerciseSessions(exRows, bodyWeightKg)) {
       if (!s.isPr || s.load == null || !inRange(s.day, range)) continue;
       const newer = !latest || s.day > latest.day || (s.day.getTime() === latest.day.getTime() && s.load > latest.weight);
       if (newer) {
-        latest = { exerciseId: exRows[0].exerciseId, name: exRows[0].exerciseName, weight: s.load, reps: s.loadReps, day: s.day, side: sideOfLoad(s, mode) };
+        latest = { exerciseId: exRows[0].exerciseId, name: exRows[0].exerciseName, weight: s.load, reps: s.loadReps, day: s.day, side: sideOfLoad(s) };
       }
     }
   }
   return latest;
 }
 
-/** Best weight per session in one rep range, per side; null where the session had no set in that range. */
+/**
+ * Best weight per session in one rep range, in the session's mode: the
+ * bilateral value, or each side's; null where the session had no set in
+ * that range.
+ */
 export function repRangeSeries(
   sessions: readonly ExerciseSession[],
   range: RepRangeKey
 ): { day: Date; bilateral: number | null; left: number | null; right: number | null }[] {
   const pick = (s: LiftStats | null) => s?.prByRange[range] ?? null;
-  return sessions.map((s) => ({ day: s.day, bilateral: pick(s.bilateral), left: pick(s.left), right: pick(s.right) }));
+  return sessions.map((s) =>
+    s.mode === "bilateral"
+      ? { day: s.day, bilateral: pick(s.bilateral), left: null, right: null }
+      : { day: s.day, bilateral: null, left: pick(s.left), right: pick(s.right) }
+  );
 }
 
 /** Max load per side, for the sessions that had unilateral sets. */
@@ -523,7 +536,7 @@ export type ExerciseSummary = {
   sessions: number;
   lastDay: Date;
   lastLoad: number | null;
-  /** Load per session, oldest first (sessions without a load skipped), for the sparkline. */
+  /** Load per session in the latest session's mode, oldest first (sessions without a load skipped), for the sparkline. */
   trend: number[];
   /** Relative change from the first to the last load; null with fewer than two loads. */
   progression: number | null;
@@ -532,7 +545,9 @@ export type ExerciseSummary = {
 export function exerciseSummaries(rows: readonly StatRow[], bodyWeightKg: number | null): ExerciseSummary[] {
   return Array.from(groupBy(rows, (r) => r.exerciseId).values(), (exRows) => {
     const sessions = exerciseSessions(exRows, bodyWeightKg);
-    const trend = sessions.flatMap((s) => (s.load == null ? [] : [s.load]));
+    // One mode in the sparkline, the current one: a side alone vs. both arms isn't progress.
+    const mode = sessions[sessions.length - 1].mode;
+    const trend = sessions.flatMap((s) => (s.load == null || s.mode !== mode ? [] : [s.load]));
     const first = trend[0];
     const last = trend[trend.length - 1];
     return {

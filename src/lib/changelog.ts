@@ -19,6 +19,16 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.3.0",
+    date: "2026-12-03",
+    changes: [
+      "Simuler ma semaine : les muscles travaillés par tes modèles, l'équilibre, la durée et l'objectif",
+      "Menu ⋯ de la page Séances : réordonner les modèles et supprimer des séances",
+      "Stats d'un exercice fait tantôt à deux bras, tantôt un côté à la fois : plus aucune séance ignorée",
+      "Ouverture et fermeture plus fluides de la barre du haut pendant la séance",
+    ],
+  },
+  {
     version: "1.2.0",
     date: "2026-12-02",
     changes: [

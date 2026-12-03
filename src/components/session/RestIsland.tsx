@@ -102,7 +102,19 @@ export function RestIsland() {
   const session = useSessionProgress();
   const [now, setNow] = useState(() => Date.now());
   const [expanded, setExpanded] = useState(false);
+  // Collapsed width in px when it follows the beads: an "auto" width can't
+  // be animated, so the expand/collapse would jump instead of growing.
+  const collapsedRef = useRef<HTMLDivElement>(null);
+  const [collapsedWidth, setCollapsedWidth] = useState<number | null>(null);
   const notifiedFor = useRef<number | null>(null);
+
+  useEffect(() => {
+    const el = collapsedRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => setCollapsedWidth(el.offsetWidth));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [expanded, timer, session]);
 
   // The island can now outlive a rest (beads): fold it when the timer goes,
   // so the next rest doesn't open already expanded.
@@ -165,18 +177,26 @@ export function RestIsland() {
     <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+0.5rem)] z-[55] flex justify-center">
       <div
         onClick={timer ? () => setExpanded((e) => !e) : undefined}
+        style={!isExpanded && beads && collapsedWidth != null ? { width: collapsedWidth } : undefined}
         className={clsx(
           "animate-island-in pointer-events-auto overflow-hidden bg-black text-white shadow-lg shadow-black/30",
           "transition-[width,height,border-radius] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]",
           timer && "cursor-pointer",
+          // Radii in px both ways (not rounded-full, an "infinite" radius that
+          // only snaps to 28 px at the very end of the transition).
           isExpanded
             ? "h-[7.5rem] w-[min(20rem,calc(100vw-2rem))] rounded-[1.75rem]"
-            : clsx("h-9 rounded-full", beads ? "max-w-[calc(100vw-2rem)]" : "w-36"),
+            : clsx("h-9 rounded-[18px]", !beads && "w-36"),
           done && "text-accent"
         )}
       >
         {isExpanded && timer ? (
-          <div role="timer" aria-live="off" aria-label={label} className="flex h-full flex-col justify-between px-4 py-3">
+          <div
+            role="timer"
+            aria-live="off"
+            aria-label={label}
+            className="animate-island-content flex h-full flex-col justify-between px-4 py-3"
+          >
             <div className="flex items-center gap-3">
               <span className="text-accent">
                 <Ring value={value} size={40} stroke={4} />
@@ -235,7 +255,13 @@ export function RestIsland() {
             </div>
           </div>
         ) : (
-          <div className={clsx("flex h-full items-center", beads ? "px-2.5" : "justify-between gap-2 pl-2.5 pr-3.5")}>
+          <div
+            ref={collapsedRef}
+            className={clsx(
+              "animate-island-content flex h-full items-center",
+              beads ? "w-max max-w-[calc(100vw-2rem)] px-2.5" : "justify-between gap-2 pl-2.5 pr-3.5"
+            )}
+          >
             {timer && (
               <div
                 role="timer"
