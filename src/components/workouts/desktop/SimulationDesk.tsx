@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo } from "react";
+import Link from "next/link";
 import clsx from "clsx";
-import { Check, Minus, Plus } from "lucide-react";
+import { Check, Minus, Plus, X } from "lucide-react";
 import { DesktopTopBar } from "@/components/desktop/DesktopTopBar";
 import { DeskCard } from "@/components/desktop/DeskCard";
 import {
@@ -61,7 +62,18 @@ export function SimulationDesk({
       <DesktopTopBar
         title="Simuler ma semaine"
         subtitle="Choisis tes séances et leur fréquence"
-        actions={<SimulationHelp restSeconds={restSeconds} />}
+        actions={
+          <div className="flex items-center gap-2">
+            <SimulationHelp restSeconds={restSeconds} />
+            <Link
+              href="/workouts"
+              className="flex items-center gap-1.5 rounded-full border border-border px-3 py-2 text-sm font-semibold text-muted hover:bg-surface hover:text-foreground"
+            >
+              <X className="h-4 w-4" />
+              Quitter la simulation
+            </Link>
+          </div>
+        }
       />
       {templates.length === 0 ? (
         <DeskCard>
@@ -99,9 +111,6 @@ export function SimulationDesk({
                             )}
                           >
                             {t.name}
-                          </span>
-                          <span className="block text-[11px] text-muted">
-                            ~{formatMinutes(sessionMinutes(t, restSeconds))}
                           </span>
                         </span>
                         <span
