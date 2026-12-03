@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
 import { WeekSimulation } from "@/components/workouts/WeekSimulation";
+import { SimulationDesk } from "@/components/workouts/desktop/SimulationDesk";
 import { toSimTemplate } from "@/lib/templates";
 
 export const dynamic = "force-dynamic";
@@ -26,11 +27,19 @@ export default async function WeekSimulationPage() {
 
   const simTemplates = templates.map(toSimTemplate);
 
+  const props = {
+    templates: simTemplates,
+    restSeconds: user?.restSeconds ?? 90,
+    weeklyGoal: user?.weeklyGoal ?? 4,
+  };
   return (
-    <WeekSimulation
-      templates={simTemplates}
-      restSeconds={user?.restSeconds ?? 90}
-      weeklyGoal={user?.weeklyGoal ?? 4}
-    />
+    <>
+      <div className="lg:hidden">
+        <WeekSimulation {...props} />
+      </div>
+      <div className="hidden lg:block">
+        <SimulationDesk {...props} />
+      </div>
+    </>
   );
 }
