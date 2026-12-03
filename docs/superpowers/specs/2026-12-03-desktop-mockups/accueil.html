@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>GymTracker — accueil desktop</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{--page:#f1ebe9;--panel:#fdfaf9;--surface:#f7f3f2;--border:#ece3e1;--fg:#2b2024;--muted:#8a7d79;--accent:#f2711f;--accent-100:#fde7d5;--accent-700:#b3480a;--c2:#2a78d6;--good:#1baf7a;--bad:#d55181;--h0:#efe8e6}
+  .dark{--page:#0c090a;--panel:#1a1517;--surface:#2a2325;--border:#3a2f32;--fg:#f5eeee;--muted:#b3a5a2;--accent-100:#3a2510;--accent-700:#f8b884;--c2:#3987e5;--good:#199e70;--h0:#2a2325}
+  *{box-sizing:border-box;margin:0}
+  body{font-family:Poppins,sans-serif;background:#ddd;padding:24px;color:#333}
+  .intro{max-width:1240px;margin:0 auto 16px;font-size:14px}
+  .intro h2{font-family:'JetBrains Mono';font-size:18px;margin-bottom:6px}
+  .intro ol{margin:8px 0 0 18px;line-height:1.6}
+  .toggle{display:inline-flex;gap:4px;margin-top:10px}
+  .toggle button{font:inherit;font-size:13px;padding:6px 14px;border-radius:999px;border:1px solid #bbb;background:#fff;cursor:pointer}
+  .toggle button.on{background:#2b2024;color:#fff;border-color:#2b2024}
+  .app{max-width:1240px;margin:0 auto;background:var(--page);color:var(--fg);border-radius:20px;padding:16px;display:grid;grid-template-columns:220px 1fr;gap:16px}
+  .side{background:var(--panel);border-radius:18px;padding:20px 14px;display:flex;flex-direction:column}
+  .logo{display:flex;align-items:center;gap:10px;font-family:'JetBrains Mono';font-weight:800;font-size:16px;padding:0 8px}
+  .logo i{width:30px;height:30px;border-radius:9px;background:var(--accent);display:grid;place-items:center;color:#fff;font-style:normal}
+  .nav{margin-top:28px;display:flex;flex-direction:column;gap:4px}
+  .nav a{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;font-size:14px;font-weight:500;color:var(--muted)}
+  .nav a.on{background:var(--surface);color:var(--accent)}
+  .nav a span{width:18px;text-align:center}
+  .side .bottom{margin-top:auto}
+  .main{display:flex;flex-direction:column;gap:16px;min-width:0}
+  .top{display:flex;align-items:center;gap:12px}
+  .top h1{font-family:'JetBrains Mono';font-size:22px}
+  .sub{font-size:13px;color:var(--muted)}
+  .grow{flex:1}
+  .period{display:flex;background:var(--panel);border-radius:999px;padding:4px}
+  .period b{font-size:12px;font-weight:600;padding:6px 12px;border-radius:999px;color:var(--muted)}
+  .period b.on{background:var(--accent);color:#fff}
+  .btn{background:var(--accent);color:#fff;font-weight:600;font-size:13px;padding:10px 16px;border-radius:12px}
+  .avatar{width:38px;height:38px;border-radius:50%;background:var(--panel);display:grid;place-items:center;font-weight:700;font-size:13px}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+  .card{background:var(--panel);border-radius:18px;padding:18px;min-width:0}
+  .card h3{font-size:14px;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .card h3 small{font-size:12px;font-weight:500;color:var(--muted)}
+  .kpi h3{font-size:13px;color:var(--muted)}
+  .kpi .v{font-family:'JetBrains Mono';font-size:28px;font-weight:800;margin-top:10px}
+  .kpi .f{font-size:11px;color:var(--muted);margin-top:10px}
+  .trend{font-size:11px;font-weight:600;padding:3px 8px;border-radius:8px;background:var(--surface)}
+  .up{color:var(--good)} .down{color:var(--bad)}
+  .row{display:grid;grid-template-columns:5fr 7fr;gap:16px}
+  /* week strip */
+  .week{display:flex;gap:6px;align-items:center}
+  .week span{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;background:var(--panel);color:var(--muted)}
+  .week span.has{border:1.5px solid var(--accent);color:var(--accent)}
+  .week span.today{background:var(--accent);color:#fff}
+  /* heatmap */
+  .hm{display:grid;grid-template-columns:64px repeat(8,1fr);gap:5px;margin-top:14px;font-size:11px;color:var(--muted);align-items:center}
+  .hm i{height:24px;border-radius:6px;background:var(--h0)}
+  .hm .x{text-align:center}
+  .legend{display:flex;gap:12px;font-size:11px;color:var(--muted);margin-top:10px;align-items:center}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+  /* chart */
+  svg{width:100%;display:block;margin-top:10px}
+  .lg{display:flex;gap:12px;font-size:11px;color:var(--muted)}
+  .lg i{display:inline-block;width:14px;height:2px;margin-right:4px;vertical-align:3px}
+  /* tiles */
+  .tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:14px}
+  .tile{background:var(--surface);border-radius:14px;padding:12px}
+  .tile b{font-size:14px;display:block}
+  .tile .m{font-size:11px;color:var(--muted);margin-top:2px}
+  .tile .a{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:11px;color:var(--muted)}
+  .tile .go{background:var(--accent);color:#fff;font-weight:600;padding:4px 10px;border-radius:8px}
+  .tile.next{outline:2px solid var(--accent)}
+  /* table */
+  table{width:100%;border-collapse:collapse;margin-top:14px;font-size:13px}
+  thead th{background:var(--surface);text-align:left;font-size:11px;font-weight:600;color:var(--muted);padding:8px 10px;text-transform:uppercase;letter-spacing:.03em}
+  thead th:first-child{border-radius:10px 0 0 10px} thead th:last-child{border-radius:0 10px 10px 0}
+  td{padding:10px;border-bottom:1px solid var(--border)}
+  td.n{font-family:'JetBrains Mono';text-align:right} th.n{text-align:right}
+  tr:last-child td{border-bottom:0}
+  .chip{font-size:11px;padding:2px 8px;border-radius:999px;background:var(--accent-100);color:var(--accent-700);font-weight:600}
+  .link{font-size:12px;color:var(--muted);font-weight:500}
+</style>
+</head>
+<body>
+<div class="intro">
+  <h2>Étape 2 : l'accueil sur PC</h2>
+  <p>Sur la même base que l'image 2 :</p>
+  <ol>
+    <li><b>Barre du haut</b> : la salutation et les jours de la semaine (les ronds orange sont les jours où tu t'es entraîné).</li>
+    <li><b>4 chiffres clés</b> avec leur tendance par rapport à la période précédente.</li>
+    <li><b>Heatmap « séries par muscle et par semaine »</b> sur les 8 dernières semaines, l'équivalent de « Orders by time ». Les couleurs reprennent les seuils de la simulation : moins de 10, de 10 à 20, plus de 20 séries par semaine.</li>
+    <li><b>Courbe du volume par semaine</b>, comparée à la période précédente, à la manière de « Sales vs Target ».</li>
+    <li><b>Séances types</b> en tuiles : la prochaine est entourée, avec un bouton Démarrer.</li>
+    <li><b>Dernières séances</b> en tableau, avec un lien « Voir tout » vers Stats › Séances.</li>
+  </ol>
+  <div class="toggle"><button class="on" onclick="setT(false,this)">Clair</button><button onclick="setT(true,this)">Sombre</button></div>
+</div>
+
+<div class="app" id="app">
+  <aside class="side">
+    <div class="logo"><i>G</i>GymTracker</div>
+    <nav class="nav">
+      <a class="on"><span>⌂</span>Accueil</a><a><span>🏋</span>Séances</a><a><span>📖</span>Exercices</a><a><span>📈</span>Stats</a>
+    </nav>
+    <nav class="nav bottom"><a><span>👤</span>Profil</a><a><span>⚙</span>Réglages</a></nav>
+  </aside>
+
+  <section class="main">
+    <header class="top">
+      <div>
+        <h1>Salut, Victor</h1>
+        <div class="week" style="margin-top:8px"><span class="has">L</span><span>M</span><span class="has">M</span><span class="today">J</span><span>V</span><span>S</span><span>D</span><small class="sub" style="margin-left:6px">2 / 3 cette semaine</small></div>
+      </div>
+      <div class="grow"></div>
+      <div class="period"><b>7j</b><b class="on">30j</b><b>3 mois</b><b>Tout</b></div>
+      <div class="btn">+ Nouvelle séance</div>
+      <div class="avatar">V</div>
+    </header>
+
+    <div class="kpis">
+      <div class="card kpi"><h3>Séances <span class="trend up">↗ +25 %</span></h3><div class="v">10</div><div class="f">sur 30 jours · 8 la période d'avant</div></div>
+      <div class="card kpi"><h3>Volume <span class="trend up">↗ +12 %</span></h3><div class="v">70,5 t</div><div class="f">sur 30 jours</div></div>
+      <div class="card kpi"><h3>Série <span class="trend">semaines</span></h3><div class="v">4</div><div class="f">objectif atteint 4 semaines d'affilée</div></div>
+      <div class="card kpi"><h3>Dernier PR <span class="trend">tous temps</span></h3><div class="v">82,5 kg</div><div class="f">Pull-up · 27 nov.</div></div>
+    </div>
+
+    <div class="row">
+      <div class="card">
+        <h3>Séries par muscle <small>8 dernières semaines</small></h3>
+        <div class="hm" id="hm"></div>
+        <div class="legend"><span><i style="background:var(--h0)"></i>0</span><span><i style="background:#f2711f55"></i>&lt; 10</span><span><i style="background:#f2711fbb"></i>10–20</span><span><i style="background:#f2711f"></i>&gt; 20</span></div>
+      </div>
+      <div class="card">
+        <h3>Volume par semaine <span class="lg"><span><i style="background:var(--accent)"></i>30 derniers jours</span><span><i style="background:var(--muted);opacity:.6"></i>période d'avant</span></span></h3>
+        <svg viewBox="0 0 600 220" preserveAspectRatio="none">
+          <g stroke="var(--border)" stroke-width="1"><line x1="40" y1="20" x2="600" y2="20"/><line x1="40" y1="70" x2="600" y2="70"/><line x1="40" y1="120" x2="600" y2="120"/><line x1="40" y1="170" x2="600" y2="170"/></g>
+          <g fill="var(--muted)" font-size="11" font-family="Poppins"><text x="0" y="24">24 t</text><text x="0" y="74">18 t</text><text x="0" y="124">12 t</text><text x="0" y="174">6 t</text>
+          <text x="40" y="212">2 nov.</text><text x="175" y="212">9 nov.</text><text x="310" y="212">16 nov.</text><text x="445" y="212">23 nov.</text><text x="560" y="212">30 nov.</text></g>
+          <path d="M40,120 C110,110 140,90 175,95 S260,140 310,135 S400,60 445,55 S540,80 590,70" fill="none" stroke="var(--muted)" stroke-opacity=".6" stroke-width="2" stroke-dasharray="5 4"/>
+          <path d="M40,100 C110,40 140,35 175,40 S260,120 310,110 S400,30 445,32 S540,110 590,150 L590,180 L40,180Z" fill="var(--accent)" fill-opacity=".12"/>
+          <path d="M40,100 C110,40 140,35 175,40 S260,120 310,110 S400,30 445,32 S540,110 590,150" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
+          <line x1="445" y1="20" x2="445" y2="180" stroke="var(--muted)" stroke-dasharray="3 3"/><circle cx="445" cy="32" r="5" fill="var(--accent)" stroke="var(--panel)" stroke-width="2"/>
+          <g><rect x="455" y="40" width="130" height="50" rx="8" fill="var(--surface)"/><text x="465" y="58" font-size="11" fill="var(--muted)" font-family="Poppins">Sem. du 23 nov.</text><text x="465" y="78" font-size="13" font-weight="700" fill="var(--fg)" font-family="JetBrains Mono">22,1 t  ↗ +9 %</text></g>
+        </svg>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="card">
+        <h3>Séances types <span class="link">Gérer →</span></h3>
+        <div class="tiles">
+          <div class="tile next"><b>Push</b><div class="m">Pecs · Épaules · Triceps</div><div class="a">5 exos · il y a 3 j<span class="go">Démarrer</span></div></div>
+          <div class="tile"><b>Pull</b><div class="m">Dos · Biceps</div><div class="a">5 exos · aujourd'hui<span class="link">Modifier</span></div></div>
+          <div class="tile"><b>Jambes</b><div class="m">Quadriceps · Ischios · Fessiers</div><div class="a">6 exos · il y a 6 j<span class="link">Modifier</span></div></div>
+          <div class="tile"><b>Full body</b><div class="m">Tout le corps</div><div class="a">7 exos · jamais<span class="link">Modifier</span></div></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Dernières séances <span class="link">Voir tout →</span></h3>
+        <table>
+          <thead><tr><th>Date</th><th>Séance</th><th>Muscles</th><th class="n">Séries</th><th class="n">Volume</th></tr></thead>
+          <tbody>
+            <tr><td>Jeu. 3 déc.</td><td><b>Pull</b></td><td><span class="chip">Dos</span></td><td class="n">2</td><td class="n">1,2 t</td></tr>
+            <tr><td>Ven. 27 nov.</td><td><b>Jambes</b></td><td><span class="chip">Fessiers</span> <span class="chip">Quadri</span></td><td class="n">11</td><td class="n">8,5 t</td></tr>
+            <tr><td>Mer. 25 nov.</td><td><b>Pull</b></td><td><span class="chip">Dos</span> <span class="chip">Biceps</span></td><td class="n">11</td><td class="n">5,2 t</td></tr>
+            <tr><td>Lun. 23 nov.</td><td><b>Push</b></td><td><span class="chip">Pecs</span> <span class="chip">Triceps</span></td><td class="n">16</td><td class="n">9,6 t</td></tr>
+            <tr><td>Lun. 16 nov.</td><td><b>Push</b></td><td><span class="chip">Pecs</span> <span class="chip">Épaules</span></td><td class="n">16</td><td class="n">9,5 t</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</div>
+<script>
+const rows=["Pecs","Dos","Épaules","Bras","Abdos","Jambes"],weeks=["12/10","19/10","26/10","2/11","9/11","16/11","23/11","30/11"];
+const data=[[12,14,0,13,15,16,14,0],[18,22,12,20,21,9,24,2],[6,8,4,9,10,12,11,0],[14,16,8,15,18,10,20,2],[0,3,0,4,2,0,6,0],[12,13,0,14,11,12,15,0]];
+const col=v=>v===0?'var(--h0)':v<10?'#f2711f55':v<=20?'#f2711fbb':'#f2711f';
+let h='<span></span>'+weeks.map(w=>`<span class="x">${w}</span>`).join('');
+rows.forEach((r,i)=>{h+=`<span>${r}</span>`+data[i].map(v=>`<i title="${r} · ${v} séries" style="background:${col(v)}"></i>`).join('')});
+document.getElementById('hm').innerHTML=h;
+function setT(d,b){document.getElementById('app').classList.toggle('dark',d);document.querySelectorAll('.toggle button').forEach(x=>x.classList.toggle('on',x===b))}
+</script>
+</body>
+</html>
