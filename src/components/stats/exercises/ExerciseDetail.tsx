@@ -91,11 +91,11 @@ export function ExerciseDetail({ exerciseId }: { exerciseId: string }) {
       </div>
 
       <StatCard title="Progression">
-        <LoadProgression sessions={sessions} unit={unit} unilateral={mode === "unilateral"} />
+        <LoadProgression sessions={sessions} unit={unit} />
       </StatCard>
 
       <StatCard title="Records par tranche de reps">
-        <RepRangeRecords sessions={sessions} unit={unit} unilateral={mode === "unilateral"} />
+        <RepRangeRecords sessions={sessions} unit={unit} />
       </StatCard>
 
       <StatCard title="Volume">
@@ -136,38 +136,51 @@ const PROGRESSION_METRICS = [
   { key: "oneRepMax", label: "1RM estimé" },
 ] as const satisfies readonly { key: ProgressionMetric; label: string }[];
 
-function LoadProgression({ sessions, unit, unilateral }: { sessions: ExerciseSession[]; unit: string; unilateral: boolean }) {
+const MODE_SERIES = [
+  { key: "bilateral", label: "Deux côtés" },
+  { key: "unilateral", label: "Meilleur côté" },
+] as const;
+
+function LoadProgression({ sessions, unit }: { sessions: ExerciseSession[]; unit: string }) {
   const [metric, setMetric] = useState<ProgressionMetric>("load");
   const isLoad = metric === "load";
   const points = progressionSeries(sessions, metric);
   // The estimate is shown as the key figure is: to the nearest 0.5.
   const shown = (v: number) => (isLoad ? v : Math.round(v * 2) / 2);
   const prs = points.filter((p) => p.isPr).length;
+  // Each session sits on its mode's line: a side alone is never joined to both arms.
   const data = points.map((p) => ({
     label: formatShortDate(p.day),
     date: formatShortDate(p.day),
     value: shown(p.value),
+    [p.mode]: shown(p.value),
+    mode: p.mode,
     reps: p.reps,
     sets: p.sets,
     isPr: p.isPr,
   }));
+  const modes = MODE_SERIES.filter((m) => points.some((p) => p.mode === m.key));
+  const mixed = modes.length > 1;
   const name = isLoad ? "Charge max" : "1RM estimé";
   const first = data[0]?.value ?? null;
   const last = data[data.length - 1]?.value ?? null;
+  const onlyUnilateral = modes.length === 1 && modes[0].key === "unilateral";
   return (
     <>
       <ToggleGroup label="Mesure de la progression" options={PROGRESSION_METRICS} value={metric} onChange={setMetric} />
       <StatsLineChart
-        title={`${isLoad ? "Charge max" : "1RM estimé (Epley)"} par séance${unilateral ? ", meilleur côté" : ""} (${unit})`}
+        title={`${isLoad ? "Charge max" : "1RM estimé (Epley)"} par séance${onlyUnilateral ? ", meilleur côté" : ""} (${unit})`}
         summary={
           data.length === 0
             ? "Aucune charge sur la période."
-            : `${name} de ${formatLoad(first, unit)} à ${formatLoad(last, unit)} sur ${data.length} séances` +
+            : (mixed
+                ? `${name} sur ${data.length} séances, à deux côtés ou un seul`
+                : `${name} de ${formatLoad(first, unit)} à ${formatLoad(last, unit)} sur ${data.length} séances`) +
               (isLoad ? `, ${prs} record${prs > 1 ? "s" : ""} battu${prs > 1 ? "s" : ""}.` : ".")
         }
         data={data}
         xKey="label"
-        series={[{ key: "value", label: name }]}
+        series={mixed ? [...modes] : [{ key: "value", label: name }]}
         // PRs are records of load: marked on that curve only.
         markKey={isLoad ? "isPr" : undefined}
         format={(v) => formatLoad(v, unit)}
@@ -176,7 +189,9 @@ function LoadProgression({ sessions, unit, unilateral }: { sessions: ExerciseSes
           <div className="grid gap-0.5">
             <p className="font-medium text-foreground">{String(d.date)}</p>
             <p>
-              {name} <span className="font-mono font-medium tabular-nums text-foreground">{formatLoad(d.value as number, unit)}</span>
+              {name}
+              {mixed && (d.mode === "unilateral" ? ", meilleur côté" : ", deux côtés")}{" "}
+              <span className="font-mono font-medium tabular-nums text-foreground">{formatLoad(d.value as number, unit)}</span>
               {d.isPr === true && (
                 <span className="ml-1 inline-flex items-center gap-0.5 font-semibold text-foreground">
                   <Trophy aria-hidden className="h-3 w-3" /> PR
@@ -205,27 +220,36 @@ function LoadProgression({ sessions, unit, unilateral }: { sessions: ExerciseSes
   );
 }
 
-function RepRangeRecords({ sessions, unit, unilateral }: { sessions: ExerciseSession[]; unit: string; unilateral: boolean }) {
+const hasValue = (p: { bilateral: number | null; left: number | null; right: number | null }) =>
+  (p.bilateral ?? p.left ?? p.right) != null;
+
+function RepRangeRecords({ sessions, unit }: { sessions: ExerciseSession[]; unit: string }) {
   // Open on the range with the most sessions in the period.
   const [range, setRange] = useState<RepRangeKey>(() => {
     let best: RepRangeKey = "9-14";
     let bestCount = 0;
     for (const r of REP_RANGES) {
-      const count = repRangeSeries(sessions, r.key).filter((p) => (unilateral ? p.left ?? p.right : p.bilateral) != null).length;
+      const count = repRangeSeries(sessions, r.key).filter(hasValue).length;
       if (count > bestCount) [best, bestCount] = [r.key, count];
     }
     return best;
   });
-  const points = repRangeSeries(sessions, range).filter((p) => (unilateral ? p.left ?? p.right : p.bilateral) != null);
+  // Each session in its own mode: both arms on one line, or each side on its own.
+  const points = repRangeSeries(sessions, range).filter(hasValue);
   const data = points.map((p) => ({ label: formatShortDate(p.day), bilateral: p.bilateral, left: p.left, right: p.right }));
-  const series = unilateral
-    ? [
-        { key: "left", label: "Gauche" },
-        { key: "right", label: "Droite" },
-      ]
-    : [{ key: "bilateral", label: "Meilleure charge" }];
+  const sided = points.some((p) => p.left != null || p.right != null);
+  const both = points.some((p) => p.bilateral != null);
+  const series = [
+    ...(both ? [{ key: "bilateral", label: sided ? "Deux côtés" : "Meilleure charge" }] : []),
+    ...(sided
+      ? [
+          { key: "left", label: "Gauche" },
+          { key: "right", label: "Droite" },
+        ]
+      : []),
+  ];
   const label = REP_RANGES.find((r) => r.key === range)!.label;
-  const values = points.map((p) => (unilateral ? Math.max(p.left ?? 0, p.right ?? 0) : p.bilateral ?? 0));
+  const values = points.map((p) => Math.max(p.bilateral ?? 0, p.left ?? 0, p.right ?? 0));
 
   return (
     <>
