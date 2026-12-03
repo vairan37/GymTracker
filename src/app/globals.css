@@ -254,6 +254,19 @@ input[type="search"]::-webkit-search-cancel-button {
   animation: island-in 0.35s cubic-bezier(0.32, 0.72, 0, 1);
   transform-origin: top center;
 }
+/* Island content swapped on expand/collapse: fades in once the shape has
+   started growing, so the old content never shows squeezed. */
+@keyframes island-content-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.animate-island-content {
+  animation: island-content-in 0.2s ease-out 0.08s both;
+}
 
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(*),
@@ -263,6 +276,7 @@ input[type="search"]::-webkit-search-cancel-button {
     animation-delay: 0s !important;
   }
   .animate-island-in,
+  .animate-island-content,
   .animate-cell-pop,
   .animate-celebrate-badge,
   .animate-celebrate-ring,
