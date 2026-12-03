@@ -89,3 +89,17 @@ export function sortExerciseTable(list: readonly ExerciseSummary[], sort: Exerci
     return b.lastDay.getTime() - a.lastDay.getTime();
   });
 }
+
+/**
+ * A filter's options, plus the selected value when the period no longer
+ * offers it: otherwise the select shows its placeholder while the filter
+ * still applies, and picking the placeholder fires no change to clear it.
+ */
+export function keepSelectedOption(
+  options: readonly { value: string; label: string }[],
+  selected: string,
+  labelOf: (value: string) => string
+): { value: string; label: string }[] {
+  if (!selected || options.some((o) => o.value === selected)) return [...options];
+  return [...options, { value: selected, label: labelOf(selected) }];
+}

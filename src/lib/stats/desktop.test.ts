@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { exerciseSummaries } from "./aggregate";
 import {
   exercisesBySession,
+  keepSelectedOption,
   prsBySession,
   sortExerciseTable,
   weeklySetsByMuscle,
@@ -72,5 +73,19 @@ describe("sortExerciseTable", () => {
     expect(ids({ key: "progression", desc: true }).at(-1)).toBe("pullup"); // one session: no progression
     expect(ids({ key: "progression", desc: false }).at(-1)).toBe("pullup");
     expect(ids({ key: "name", desc: false })).toEqual(["curl", "bench", "pullup"]); // Curl, Développé, Traction
+  });
+});
+
+describe("keepSelectedOption", () => {
+  const options = [{ value: "dos", label: "Dos" }];
+  it("keeps a selected value the period no longer offers, so it shows and can be cleared", () => {
+    expect(keepSelectedOption(options, "pectoraux", (v) => `${v} (aucun)`)).toEqual([
+      { value: "dos", label: "Dos" },
+      { value: "pectoraux", label: "pectoraux (aucun)" },
+    ]);
+  });
+  it("changes nothing when the value is offered or empty", () => {
+    expect(keepSelectedOption(options, "dos", (v) => v)).toEqual(options);
+    expect(keepSelectedOption(options, "", (v) => v)).toEqual(options);
   });
 });

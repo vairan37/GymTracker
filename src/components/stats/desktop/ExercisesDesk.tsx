@@ -7,6 +7,8 @@ import { DeskCard } from "@/components/desktop/DeskCard";
 import {
   MUSCLE_GROUPS,
   exerciseSummaries,
+  keepSelectedOption,
+  isMuscleSlug,
   muscleLabel,
   sortExerciseTable,
   type ExerciseSummary,
@@ -74,8 +76,22 @@ export function ExercisesDesk({ selectedId }: { selectedId?: string }) {
                   className="w-full rounded-full bg-surface py-2 pl-9 pr-4 text-sm"
                 />
               </label>
-              <Filter label="Muscle" value={muscle} onChange={setMuscle} options={muscles.map((g) => ({ value: g.slug, label: g.label }))} />
-              <Filter label="Équipement" value={equipment} onChange={setEquipment} options={equipments.map((e) => ({ value: e, label: e }))} />
+              <Filter
+                label="Muscle"
+                value={muscle}
+                onChange={setMuscle}
+                options={keepSelectedOption(
+                  muscles.map((g) => ({ value: g.slug, label: g.label })),
+                  muscle,
+                  (v) => `${isMuscleSlug(v) ? muscleLabel(v) : v} (aucun)`
+                )}
+              />
+              <Filter
+                label="Équipement"
+                value={equipment}
+                onChange={setEquipment}
+                options={keepSelectedOption(equipments.map((e) => ({ value: e, label: e })), equipment, (v) => `${v} (aucun)`)}
+              />
             </div>
             {visible.length === 0 ? (
               <div className="mt-4">
@@ -115,7 +131,7 @@ export function ExercisesDesk({ selectedId }: { selectedId?: string }) {
           </>
         )}
       </DeskCard>
-      <DeskCard className="sticky top-4 col-span-6 xl:col-span-5">
+      <DeskCard className="sticky top-4 col-span-6 max-h-[calc(100dvh-2rem)] overflow-y-auto xl:col-span-5">
         {shownId ? <ExerciseDetail exerciseId={shownId} embedded /> : <EmptyState message="Choisis un exercice" />}
       </DeskCard>
     </div>
