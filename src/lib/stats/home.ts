@@ -19,15 +19,20 @@ export type ZoneWeeks = {
   zones: { key: MuscleZone; label: string; sets: number[] }[];
 };
 
-/** Main-muscle sets per zone (cardio left out) for each of the last `weeks` Paris weeks, oldest first. */
-export function weeklySetsByZone(allRows: readonly StatRow[], today: Date, weeks = 8): ZoneWeeks {
+/** The last `weeks` Paris weeks (Monday to Sunday), oldest first, the one holding `today` last. */
+export function lastWeeks(today: Date, weeks: number): { key: string; start: Date; range: DateRange }[] {
   const thisMonday = startOfWeekCivil(civilDate(today));
-  const spans = Array.from({ length: weeks }, (_, i) => {
+  return Array.from({ length: weeks }, (_, i) => {
     const monday = addDays(thisMonday, 7 * (i - weeks + 1));
     const start = startOfDayInstant(monday);
     const end = new Date(startOfDayInstant(addDays(monday, 7)).getTime() - 1);
     return { key: civilKey(monday), start, range: { start, end } };
   });
+}
+
+/** Main-muscle sets per zone (cardio left out) for each of the last `weeks` Paris weeks, oldest first. */
+export function weeklySetsByZone(allRows: readonly StatRow[], today: Date, weeks = 8): ZoneWeeks {
+  const spans = lastWeeks(today, weeks);
   const perWeek = spans.map((w) => setsByZone(filterRows(allRows, w.range)));
   return {
     weeks: spans.map(({ key, start }) => ({ key, start })),
