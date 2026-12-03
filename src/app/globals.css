@@ -103,6 +103,14 @@ body {
   font-family: var(--font-body), Arial, Helvetica, sans-serif;
 }
 
+/* Desktop: a darker page tone behind the floating panels (side nav, cards).
+   Here and not as a `lg:bg-page` utility: this unlayered body rule would win over it. */
+@media (min-width: 64rem) {
+  body {
+    background: var(--page);
+  }
+}
+
 /* Bigger tap targets everywhere; this is a phone-in-hand, between-sets app. */
 button,
 a {
