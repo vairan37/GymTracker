@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NAV_ITEMS, isNavActive, isNavHidden } from "./nav";
+import { NAV_ITEMS, SIDE_NAV, isNavActive, isNavHidden, isSideNavHidden } from "./nav";
 
 const item = (href: string) => NAV_ITEMS.find((i) => i.href === href)!;
 
@@ -25,10 +25,30 @@ describe("isNavHidden", () => {
   it("hides the nav on auth, settings and privacy pages", () => {
     expect(isNavHidden("/login")).toBe(true);
     expect(isNavHidden("/settings")).toBe(true);
+    expect(isNavHidden("/signup")).toBe(true);
+    expect(isNavHidden("/privacy")).toBe(true);
   });
 
   it("keeps the nav elsewhere, including settings sub-pages", () => {
     expect(isNavHidden("/settings/changelog")).toBe(false);
     expect(isNavHidden("/")).toBe(false);
+  });
+});
+
+describe("SIDE_NAV", () => {
+  it("puts Profil and Réglages at the bottom", () => {
+    expect(SIDE_NAV.main.map((i) => i.label)).toEqual(["Accueil", "Séances", "Exercices", "Stats"]);
+    expect(SIDE_NAV.bottom.map((i) => i.label)).toEqual(["Profil", "Réglages"]);
+  });
+});
+
+describe("isSideNavHidden", () => {
+  it("shows the side nav on settings, unlike the mobile nav", () => {
+    expect(isSideNavHidden("/settings")).toBe(false);
+    expect(isNavHidden("/settings")).toBe(true);
+  });
+
+  it("hides it on auth and privacy pages", () => {
+    for (const p of ["/login", "/signup", "/privacy"]) expect(isSideNavHidden(p)).toBe(true);
   });
 });

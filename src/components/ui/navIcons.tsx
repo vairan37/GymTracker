@@ -1,4 +1,4 @@
-import { Home, Dumbbell, ChartNoAxesCombined, BookOpen, User, type LucideIcon } from "lucide-react";
+import { Home, Dumbbell, ChartNoAxesCombined, BookOpen, User, Settings, type LucideIcon } from "lucide-react";
 import type { NavItem } from "@/lib/nav";
 
 export const NAV_ICONS: Record<NavItem["icon"], LucideIcon> = {
@@ -7,4 +7,5 @@ export const NAV_ICONS: Record<NavItem["icon"], LucideIcon> = {
   exercises: BookOpen,
   stats: ChartNoAxesCombined,
   account: User,
+  settings: Settings,
 };
