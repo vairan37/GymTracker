@@ -9,6 +9,8 @@ export type ExerciseSummary = {
   image: string;
   /** The user's own exercise (CustomExercise), not the catalogue. */
   isCustom?: boolean;
+  /** Muscles also worked, when known (the editor's summary counts them for half). */
+  secondaryMuscles?: string[];
 };
 
 export type ExerciseDetail = ExerciseSummary & {

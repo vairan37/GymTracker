@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
 import { WeekSimulation } from "@/components/workouts/WeekSimulation";
-import type { SimTemplate } from "@/lib/stats";
+import { toSimTemplate } from "@/lib/templates";
 
 export const dynamic = "force-dynamic";
 
@@ -24,21 +24,7 @@ export default async function WeekSimulationPage() {
     }),
   ]);
 
-  const simTemplates: SimTemplate[] = templates.map((t) => ({
-    id: t.id,
-    name: t.name,
-    exercises: t.exercises.map((we) => ({
-      target: we.exercise.target,
-      bodyPart: we.exercise.bodyPart,
-      secondaryMuscles: Array.isArray(we.exercise.secondaryMuscles)
-        ? we.exercise.secondaryMuscles.filter((m): m is string => typeof m === "string")
-        : [],
-      plannedSets: we.plannedSets,
-      plannedSetType: we.plannedSetType,
-      dropSteps: we.dropSteps,
-      dropScope: we.dropScope,
-    })),
-  }));
+  const simTemplates = templates.map(toSimTemplate);
 
   return (
     <WeekSimulation

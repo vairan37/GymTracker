@@ -109,3 +109,22 @@ export function sessionMinutes(template: SimTemplate, restSeconds: number): numb
 export function sessionsPerWeekOf(plan: WeekPlan): number {
   return Object.values(plan).reduce((sum, n) => sum + Math.max(0, n), 0);
 }
+
+export type TemplateSummary = { minutes: number; sets: number; exercises: number; muscles: MuscleVolume[] };
+
+/** One template on its own: estimated time, planned sets, and sets per muscle (most first, worked muscles only). */
+export function templateSummary(template: SimTemplate, restSeconds: number): TemplateSummary {
+  return {
+    minutes: sessionMinutes(template, restSeconds),
+    sets: template.exercises.reduce((n, e) => n + e.plannedSets, 0),
+    exercises: template.exercises.length,
+    muscles: weeklyMuscleSets([template], { [template.id]: 1 })
+      .filter((m) => m.sets > 0)
+      .sort((a, b) => b.sets - a.sets),
+  };
+}
+
+/** Time spent training in the simulated week. */
+export function weeklyMinutes(templates: readonly SimTemplate[], plan: WeekPlan, restSeconds: number): number {
+  return templates.reduce((n, t) => n + sessionMinutes(t, restSeconds) * (plan[t.id] ?? 0), 0);
+}

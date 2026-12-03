@@ -22,6 +22,7 @@ import { SortableExerciseItem } from "./SortableExerciseItem";
 import type { ExerciseSummary } from "@/lib/types";
 import { pickSetPlan, type SetPlan } from "@/lib/sets";
 import { formatParisDate } from "@/lib/dates";
+import { confirmAndDeleteWorkout, duplicateAsTemplate as duplicateWorkout } from "@/lib/workoutActions";
 
 export type WorkoutExerciseItem = SetPlan & {
   id: string;
@@ -63,11 +64,8 @@ export function WorkoutEditor({ workout }: { workout: WorkoutEditorData }) {
   }
 
   async function deleteWorkout() {
-    const label = workout.isTemplate ? "ce template" : "cette séance";
-    if (!window.confirm(`Supprimer ${label} "${name}" ? C'est définitif.`)) return;
     setDeleting(true);
-    const res = await fetch(`/api/workouts/${workout.id}`, { method: "DELETE" });
-    if (res.ok) {
+    if (await confirmAndDeleteWorkout({ id: workout.id, name, isTemplate: workout.isTemplate })) {
       router.push("/workouts");
     } else {
       setDeleting(false);
@@ -148,16 +146,9 @@ export function WorkoutEditor({ workout }: { workout: WorkoutEditorData }) {
 
   async function duplicateAsTemplate() {
     setBusy(true);
-    const res = await fetch(`/api/workouts/${workout.id}/duplicate`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ asTemplate: true }),
-    });
+    const copyId = await duplicateWorkout(workout.id);
     setBusy(false);
-    if (res.ok) {
-      const { workout: copy } = await res.json();
-      router.push(`/workouts/${copy.id}`);
-    }
+    if (copyId) router.push(`/workouts/${copyId}`);
   }
 
   async function startFromTemplate() {
