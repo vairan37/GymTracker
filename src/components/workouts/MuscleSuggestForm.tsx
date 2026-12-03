@@ -219,7 +219,7 @@ export function MuscleSuggestForm({
 
       {error && <p className="mt-3 text-sm text-red-500">{error}</p>}
 
-      <div className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-0 right-0 z-30 mx-auto max-w-lg px-4 lg:bottom-4 lg:left-56 lg:max-w-2xl">
+      <div className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-0 right-0 z-30 mx-auto max-w-lg px-4 lg:bottom-4 lg:left-[calc(14rem+2rem)] lg:right-4 lg:max-w-2xl">
         <button
           onClick={handleAdd}
           disabled={checked.size === 0 || busy}

@@ -11,7 +11,8 @@ export function MainShell({ children }: { children: React.ReactNode }) {
     <main
       className={clsx(
         "flex-1 pt-[env(safe-area-inset-top)] pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-8",
-        !isSideNavHidden(pathname) && "lg:pl-56"
+        // Room for the floating side panel: its width (w-56) plus a 1rem gap on each side.
+        !isSideNavHidden(pathname) && "lg:pl-[calc(14rem+2rem)] lg:pr-4 lg:pt-4 lg:pb-4"
       )}
     >
       {children}

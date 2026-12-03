@@ -95,7 +95,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       className={`${poppins.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <head>{themeCss && <style dangerouslySetInnerHTML={{ __html: themeCss }} />}</head>
-      <body className="min-h-dvh flex flex-col bg-background text-foreground">
+      <body className="min-h-dvh flex flex-col bg-background text-foreground lg:bg-page">
         <AuthSessionProvider>
           <ToastProvider>
             <SyncEngine />

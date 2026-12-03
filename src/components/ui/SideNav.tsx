@@ -3,41 +3,53 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import clsx from "clsx";
-import { NAV_ITEMS, isNavActive, isNavHidden } from "@/lib/nav";
+import { SIDE_NAV, isNavActive, isSideNavHidden, type NavItem } from "@/lib/nav";
 import { NAV_ICONS } from "./navIcons";
 
-/** Desktop navigation (lg and up); the BottomNav takes over below. */
+/** Desktop navigation (lg and up): a floating panel; the BottomNav takes over below. */
 export function SideNav() {
   const pathname = usePathname();
-  if (isNavHidden(pathname)) return null;
+  if (isSideNavHidden(pathname)) return null;
 
   return (
     <nav
-      className="fixed inset-y-0 left-0 z-40 hidden w-56 flex-col border-r border-border bg-background px-3 py-6 lg:flex"
+      className="fixed top-4 bottom-4 left-4 z-40 hidden w-56 flex-col rounded-[18px] bg-panel px-3.5 py-5 lg:flex"
       aria-label="Navigation principale"
     >
-      <span className="px-3 font-heading text-lg font-bold">GymTracker</span>
-      <ul className="mt-6 flex flex-col gap-1">
-        {NAV_ITEMS.map((item) => {
-          const Icon = NAV_ICONS[item.icon];
-          const active = isNavActive(item, pathname);
-          return (
-            <li key={item.href}>
-              <Link
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-                className={clsx(
-                  "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-                  active ? "bg-accent-100 text-accent" : "text-muted hover:bg-surface hover:text-foreground"
-                )}
-              >
-                <Icon className="h-5 w-5" />
-                {item.label}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+      <Link href="/" className="flex items-center gap-2.5 px-2 font-heading text-base font-extrabold">
+        <span aria-hidden className="flex h-[30px] w-[30px] items-center justify-center rounded-[9px] bg-accent text-sm text-accent-foreground">
+          G
+        </span>
+        GymTracker
+      </Link>
+      <NavList items={SIDE_NAV.main} pathname={pathname} className="mt-7" />
+      <NavList items={SIDE_NAV.bottom} pathname={pathname} className="mt-auto" />
     </nav>
+  );
+}
+
+function NavList({ items, pathname, className }: { items: NavItem[]; pathname: string; className: string }) {
+  return (
+    <ul className={clsx("flex flex-col gap-1", className)}>
+      {items.map((item) => {
+        const Icon = NAV_ICONS[item.icon];
+        const active = isNavActive(item, pathname);
+        return (
+          <li key={item.href}>
+            <Link
+              href={item.href}
+              aria-current={active ? "page" : undefined}
+              className={clsx(
+                "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
+                active ? "bg-surface text-accent" : "text-muted hover:text-foreground"
+              )}
+            >
+              <Icon className="h-[18px] w-[18px]" />
+              {item.label}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
