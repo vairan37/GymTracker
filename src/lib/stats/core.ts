@@ -85,6 +85,48 @@ export function computeStreakWeeks(sessionDays: Date[], weeklyGoal: number, toda
   return streak;
 }
 
+/** Longest run of consecutive Paris weeks at `weeklyGoal`, the current week included once reached. */
+export function bestStreakWeeks(sessionDays: Date[], weeklyGoal: number, today: Date): number {
+  const weekCounts = new Map<string, number>();
+  for (const day of sessionDays) {
+    const key = weekKeyOf(day);
+    weekCounts.set(key, (weekCounts.get(key) ?? 0) + 1);
+  }
+  const metWeeks = [...weekCounts].filter(([, n]) => n >= weeklyGoal).map(([k]) => k);
+  if (metWeeks.length === 0) return 0;
+  const thisWeek = civilKey(startOfWeekCivil(civilDate(today)));
+  const met = new Set(metWeeks.filter((k) => k <= thisWeek));
+  let best = 0;
+  for (const key of met) {
+    const [y, m, d] = key.split("-").map(Number);
+    const monday: CivilDate = { y, m, d };
+    // Count each run once, from its first week.
+    if (met.has(civilKey(addDays(monday, -7)))) continue;
+    let run = 1;
+    let cursor = addDays(monday, 7);
+    while (met.has(civilKey(cursor))) {
+      run++;
+      cursor = addDays(cursor, 7);
+    }
+    best = Math.max(best, run);
+  }
+  return best;
+}
+
+/** Paris weeks from the sign-up week to this one (at least 1), and how many had a session. */
+export function activeWeeks(sessionDays: Date[], since: Date, today: Date): { active: number; total: number } {
+  const first = startOfWeekCivil(civilDate(since));
+  const last = civilKey(startOfWeekCivil(civilDate(today)));
+  const withSession = new Set(sessionDays.map((d) => weekKeyOf(d)));
+  let total = 0;
+  let active = 0;
+  for (let cursor = first; civilKey(cursor) <= last; cursor = addDays(cursor, 7)) {
+    total++;
+    if (withSession.has(civilKey(cursor))) active++;
+  }
+  return { active, total: Math.max(1, total) };
+}
+
 /** Estimated one-rep max (Epley): weight × (1 + reps / 30). */
 export function epleyOneRepMax(weight: number, reps: number): number {
   return weight * (1 + reps / 30);
