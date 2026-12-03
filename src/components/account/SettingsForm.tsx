@@ -6,6 +6,8 @@ import { ArrowLeft } from "lucide-react";
 import { useState, useTransition } from "react";
 import { LogoutButton } from "@/components/system/LogoutButton";
 import { RestPushToggle } from "./RestPushToggle";
+import { DesktopTopBar } from "@/components/desktop/DesktopTopBar";
+import { DeskCard } from "@/components/desktop/DeskCard";
 import {
   AccountLinks,
   AppearanceControls,
@@ -43,7 +45,54 @@ export function SettingsForm({ initial }: { initial: Prefs }) {
     });
   }
 
+  const controls = { prefs, patch };
+
   return (
+    <>
+    {/* Desktop: every section as a full-width card, all visible at once (no table of contents). */}
+    <div className="hidden flex-col gap-4 lg:flex">
+      <DesktopTopBar title="Réglages" subtitle="Enregistrés automatiquement" />
+      <div className="grid grid-cols-2 items-start gap-4">
+        <DeskCard title="Unités">
+          <div className="mt-3">
+            <UnitsControl {...controls} />
+          </div>
+        </DeskCard>
+        <DeskCard title="Notifications">
+          {prefs.restSeconds > 0 ? (
+            <RestPushToggle />
+          ) : (
+            <p className="mt-3 text-sm text-muted">Choisis un temps de repos pour être prévenu à la fin.</p>
+          )}
+        </DeskCard>
+      </div>
+      <DeskCard title="Séance">
+        <div className="grid grid-cols-2 gap-x-8">
+          <StepControl {...controls} />
+          <RestControl {...controls} />
+        </div>
+      </DeskCard>
+      <DeskCard title="Apparence">
+        <div className="mt-3 max-w-xl">
+          <AppearanceControls {...controls} />
+        </div>
+      </DeskCard>
+      <div className="grid grid-cols-2 items-start gap-4">
+        <DeskCard title="Objectif et corps">
+          <div className="mt-3 flex flex-col gap-4">
+            <GoalControl {...controls} />
+            <BodyControl {...controls} />
+          </div>
+        </DeskCard>
+        <DeskCard title="Compte">
+          <div className="mt-3">
+            <AccountLinks />
+            <LogoutButton />
+          </div>
+        </DeskCard>
+      </div>
+    </div>
+    <div className="lg:hidden">
     <div className="mx-auto max-w-lg px-4 lg:max-w-2xl pb-8">
       <div className="flex items-center gap-3 pt-4">
         <Link
@@ -86,5 +135,7 @@ export function SettingsForm({ initial }: { initial: Prefs }) {
       <AccountLinks />
       <LogoutButton />
     </div>
+    </div>
+    </>
   );
 }
