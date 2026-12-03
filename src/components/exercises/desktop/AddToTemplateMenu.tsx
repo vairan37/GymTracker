@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useToast } from "@/components/system/ToastProvider";
 import Link from "next/link";
 import clsx from "clsx";
 import { Check, ChevronDown, Plus } from "lucide-react";
@@ -28,6 +29,7 @@ export function AddToTemplateMenu({
 }) {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<Status>(null);
+  const showToast = useToast();
 
   useEffect(() => {
     if (!status) return;
@@ -47,13 +49,14 @@ export function AddToTemplateMenu({
           plannedSets: 3,
         }),
       });
-      setStatus(
-        res.ok
-          ? { kind: "ok", text: `Ajouté à ${template.name}` }
-          : { kind: "error", text: "Impossible d'ajouter l'exercice" },
-      );
+      const next: Status = res.ok
+        ? { kind: "ok", text: `Ajouté à ${template.name}` }
+        : { kind: "error", text: "Impossible d'ajouter l'exercice" };
+      setStatus(next);
+      showToast(next.text);
     } catch {
       setStatus({ kind: "error", text: "Impossible d'ajouter l'exercice" });
+      showToast("Impossible d'ajouter l'exercice");
     } finally {
       setBusy(false);
     }
@@ -91,42 +94,30 @@ export function AddToTemplateMenu({
     );
 
   return (
-    <>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
-        <DropdownMenuContent
-          align="end"
-          className="max-h-72 min-w-52 overflow-y-auto"
-        >
-          <DropdownMenuLabel className="text-xs text-muted">
-            Ajouter à…
-          </DropdownMenuLabel>
-          {templates.length === 0 ? (
-            <>
-              <DropdownMenuItem disabled>Aucune séance type</DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link href="/workouts/new">Créer une séance</Link>
-              </DropdownMenuItem>
-            </>
-          ) : (
-            templates.map((t) => (
-              <DropdownMenuItem key={t.id} onSelect={() => void add(t)}>
-                {t.name}
-              </DropdownMenuItem>
-            ))
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
-      {/* Spoken for both variants; shown under the button only. */}
-      <p
-        role="status"
-        className={clsx(
-          variant === "icon" ? "sr-only" : "mt-1.5 min-h-4 text-center text-xs",
-          status?.kind === "error" ? "text-red-500" : "text-muted",
-        )}
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        className="max-h-72 min-w-52 overflow-y-auto"
       >
-        {status?.text}
-      </p>
-    </>
+        <DropdownMenuLabel className="text-xs text-muted">
+          Ajouter à…
+        </DropdownMenuLabel>
+        {templates.length === 0 ? (
+          <>
+            <DropdownMenuItem disabled>Aucune séance type</DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link href="/workouts/new">Créer une séance</Link>
+            </DropdownMenuItem>
+          </>
+        ) : (
+          templates.map((t) => (
+            <DropdownMenuItem key={t.id} onSelect={() => void add(t)}>
+              {t.name}
+            </DropdownMenuItem>
+          ))
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

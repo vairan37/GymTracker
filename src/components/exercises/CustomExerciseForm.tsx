@@ -7,6 +7,7 @@ import clsx from "clsx";
 import { ArrowLeft } from "lucide-react";
 import { useToast } from "@/components/system/ToastProvider";
 import { ExerciseImage } from "@/components/exercises/ExerciseImage";
+import { DesktopTopBar } from "@/components/desktop/DesktopTopBar";
 import {
   EQUIPMENT_OPTIONS,
   IMAGE_TYPES,
@@ -120,6 +121,19 @@ export function CustomExerciseForm({ initial }: { initial?: CustomExerciseInitia
     setFile(f && { file: f, preview: previewRef.current! });
   }
 
+  function dropFile(e: React.DragEvent) {
+    const f = e.dataTransfer.files?.[0];
+    if (!f) return;
+    e.preventDefault();
+    setImageMode("upload");
+    pickFile(f);
+  }
+
+  const backHref = editing ? `/exercises/${initial.exerciseId}` : "/exercises";
+  const muscleLabel = MUSCLE_GROUP_OPTIONS.find((o) => o.value === muscleGroup)?.label;
+  const equipmentLabel = EQUIPMENT_OPTIONS.find((o) => o.value === equipment)?.label;
+  const submitLabel = submitting ? (editing ? "Enregistrement…" : "Création…") : editing ? "Enregistrer" : "Créer l'exercice";
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -166,18 +180,46 @@ export function CustomExerciseForm({ initial }: { initial?: CustomExerciseInitia
   }
 
   return (
-    <div className="mx-auto max-w-lg px-4 lg:max-w-2xl pb-8">
-      <div className="flex items-center gap-3 pt-4">
+    <div className="mx-auto max-w-lg px-4 pb-8 lg:flex lg:max-w-none lg:flex-col lg:gap-4 lg:px-0 lg:pb-0">
+      {/* Desktop: title and Annuler / Enregistrer in the top bar; the phone keeps « Retour » and the button at the bottom. */}
+      <div className="hidden lg:block">
+        <DesktopTopBar
+          title={editing ? "Modifier l'exercice" : "Créer un exercice"}
+          subtitle="Il n'apparaîtra que pour toi"
+          actions={
+            <>
+              <Link href={backHref} className="rounded-btn bg-panel px-4 py-2.5 text-sm font-semibold">
+                Annuler
+              </Link>
+              <button
+                type="submit"
+                form="custom-exercise-form"
+                disabled={submitting}
+                className="rounded-btn bg-accent px-4 py-2.5 text-sm font-semibold text-accent-foreground disabled:opacity-50"
+              >
+                {submitting ? "Enregistrement…" : "Enregistrer"}
+              </button>
+            </>
+          }
+        />
+      </div>
+      <div className="flex items-center gap-3 pt-4 lg:hidden">
         <Link
-          href={editing ? `/exercises/${initial.exerciseId}` : "/exercises"}
+          href={backHref}
           className="flex items-center gap-1 rounded-full border border-border px-3 py-1.5 text-sm text-muted"
         >
           <ArrowLeft className="h-4 w-4" /> Retour
         </Link>
       </div>
-      <h1 className="mt-3 text-xl font-heading font-bold">{editing ? "Modifier l'exercice" : "Nouvel exercice"}</h1>
+      <h1 className="mt-3 text-xl font-heading font-bold lg:hidden">{editing ? "Modifier l'exercice" : "Nouvel exercice"}</h1>
 
-      <form onSubmit={handleSubmit} className="mt-5 space-y-5">
+      <form
+        id="custom-exercise-form"
+        onSubmit={handleSubmit}
+        className="mt-5 space-y-5 lg:mt-0 lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start lg:gap-4 lg:space-y-0"
+      >
+        <div className="min-w-0 space-y-5 lg:rounded-[18px] lg:bg-panel lg:p-[18px]">
+        <h2 className="hidden text-sm font-semibold lg:block">Informations</h2>
         <div>
           <label className="text-sm font-medium" htmlFor="name">
             Nom
@@ -245,7 +287,7 @@ export function CustomExerciseForm({ initial }: { initial?: CustomExerciseInitia
           <p className="mt-1 text-sm text-muted">Chaque ligne devient une étape numérotée.</p>
         </div>
 
-        <fieldset>
+        <fieldset onDragOver={(e) => e.preventDefault()} onDrop={dropFile}>
           <legend className="text-sm font-medium">Image ou GIF (optionnel)</legend>
           <div className="mt-2 flex gap-3">
             <ExerciseImage
@@ -273,6 +315,11 @@ export function CustomExerciseForm({ initial }: { initial?: CustomExerciseInitia
                   </button>
                 ))}
               </div>
+              {imageMode === "upload" && (
+                <p className="hidden rounded-[12px] border-2 border-dashed border-border px-3 py-3 text-center text-xs text-muted lg:block">
+                  Glisse une image ici ou clique pour choisir un fichier
+                </p>
+              )}
               {imageMode === "upload" && (
                 <input
                   type="file"
@@ -325,13 +372,33 @@ export function CustomExerciseForm({ initial }: { initial?: CustomExerciseInitia
         </fieldset>
 
         {error && <p className="text-sm text-red-500">{error}</p>}
+        </div>
+
+        {/* Desktop only: the row as the library and the editor's catalogue will show it, live. */}
+        <aside className="sticky top-4 hidden rounded-[18px] bg-panel p-[18px] lg:block">
+          <h2 className="text-sm font-semibold">Aperçu</h2>
+          <div className="mt-3 flex items-center gap-2.5 rounded-xl bg-surface p-2 text-[13px]">
+            <ExerciseImage src={preview} alt="" size={36} className="h-9 w-9 shrink-0 rounded-[9px] bg-background object-cover" />
+            <div className="min-w-0 flex-1">
+              <div className={clsx("truncate font-medium", !name.trim() && "text-muted")}>
+                {name.trim() || "Nom de l'exercice"}
+              </div>
+              <small className="block truncate text-[11px] lowercase text-muted">
+                {muscleLabel ?? "muscle"} · {equipmentLabel ?? "équipement"}
+              </small>
+            </div>
+          </div>
+          <p className="mt-3 text-xs text-muted">
+            C&apos;est ainsi qu&apos;il apparaîtra dans la bibliothèque et dans le catalogue de l&apos;éditeur de séance.
+          </p>
+        </aside>
 
         <button
           type="submit"
           disabled={submitting}
-          className="w-full rounded-full bg-accent py-3 font-medium text-accent-foreground active:scale-[0.98] transition-transform disabled:opacity-50"
+          className="w-full lg:hidden rounded-full bg-accent py-3 font-medium text-accent-foreground active:scale-[0.98] transition-transform disabled:opacity-50"
         >
-          {submitting ? (editing ? "Enregistrement…" : "Création…") : editing ? "Enregistrer" : "Créer l'exercice"}
+          {submitLabel}
         </button>
       </form>
     </div>
