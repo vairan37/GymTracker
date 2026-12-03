@@ -31,7 +31,8 @@ export default async function HomePage() {
   const [templates, sessions, logs] = await Promise.all([
     prisma.workout.findMany({
       where: { userId, isTemplate: true },
-      orderBy: { createdAt: "asc" },
+      // The order set on the "Séances" page, then oldest first as before.
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
       include: { _count: { select: { exercises: true } } },
     }),
     prisma.workout.findMany({
