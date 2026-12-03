@@ -8,6 +8,8 @@ export type Series = {
   label: string;
   /** Defaults to the next --chart-N slot. Never a hard-coded color. */
   color?: string;
+  /** Drawn dashed (a comparison line, e.g. the previous period). */
+  dashed?: boolean;
 };
 
 /** Slot N of the categorical palette (1-based, 5 slots; the theme picks them per accent). */

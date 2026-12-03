@@ -16,6 +16,7 @@ export function ChartFrame({
   emptyMessage,
   mini = false,
   interactive = false,
+  hideTitle = false,
   className,
   children,
 }: {
@@ -30,13 +31,15 @@ export function ChartFrame({
   mini?: boolean;
   /** Children hold links or controls: keep them reachable, give the summary as text. */
   interactive?: boolean;
+  /** The surrounding card already shows the title: keep it for screen readers only. */
+  hideTitle?: boolean;
   className?: string;
   children: React.ReactNode;
 }) {
   const titleId = useId();
   return (
     <figure aria-labelledby={titleId} className={clsx("m-0", className)}>
-      <figcaption id={titleId} className={mini ? "sr-only" : "mb-2 text-sm font-semibold"}>
+      <figcaption id={titleId} className={mini || hideTitle ? "sr-only" : "mb-2 text-sm font-semibold"}>
         {title}
       </figcaption>
       {isEmpty ? (
