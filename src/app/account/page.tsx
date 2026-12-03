@@ -101,7 +101,7 @@ export default async function AccountPage() {
   const favMusclePct = muscleGrandTotal ? Math.round((favMuscleSets / muscleGrandTotal) * 100) + "%" : "—";
 
   return (
-    <div className="mx-auto max-w-lg px-4 pb-8">
+    <div className="mx-auto max-w-lg px-4 lg:max-w-2xl pb-8">
       <div className="flex items-center justify-between pt-4">
         <div className="flex items-center gap-4">
           <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-accent font-heading text-lg font-extrabold text-accent-foreground">

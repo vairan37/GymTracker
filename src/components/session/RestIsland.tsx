@@ -174,7 +174,7 @@ export function RestIsland() {
         onClick={() => setExpanded(false)}
       />
     )}
-    <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+0.5rem)] z-[55] flex justify-center">
+    <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+0.5rem)] z-[55] flex justify-center lg:left-56">
       <div
         onClick={timer ? () => setExpanded((e) => !e) : undefined}
         style={!isExpanded && beads && collapsedWidth != null ? { width: collapsedWidth } : undefined}

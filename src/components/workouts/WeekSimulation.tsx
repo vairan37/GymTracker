@@ -183,7 +183,7 @@ export function WeekSimulation({
   }
 
   return (
-    <div className="mx-auto max-w-lg px-4 pb-8">
+    <div className="mx-auto max-w-lg px-4 lg:max-w-2xl pb-8">
       <div className="flex items-center gap-3 pt-4">
         <Link href="/workouts" aria-label="Retour aux séances" className="rounded-full border border-border p-2 text-muted">
           <ArrowLeft className="h-4 w-4" />

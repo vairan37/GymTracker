@@ -63,7 +63,7 @@ export default async function ExercisesPage({
   ]);
 
   return (
-    <div className="mx-auto max-w-lg px-4">
+    <div className="mx-auto max-w-lg px-4 lg:max-w-2xl">
       <div className="flex items-center justify-between gap-3 pt-4">
         <h1 className="text-xl font-heading font-bold">Bibliothèque d&apos;exercices</h1>
         <Link
