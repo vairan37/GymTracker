@@ -16,7 +16,7 @@ import {
   type SimTemplate,
 } from "@/lib/stats";
 import {
-  BalanceList,
+  BalanceVersus,
   GoalMeter,
   MAX_TIMES,
   MuscleBars,
@@ -200,7 +200,7 @@ export function SimulationDesk({
             </DeskCard>
             <DeskCard title="Équilibre">
               {balance.length > 0 ? (
-                <BalanceList balance={balance} />
+                <BalanceVersus balance={balance} />
               ) : (
                 <p className="mt-2 text-sm text-muted">
                   Rien à comparer cette semaine.
