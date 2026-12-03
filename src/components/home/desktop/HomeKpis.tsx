@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { KpiCard } from "@/components/desktop/KpiCard";
 import { useStatsView } from "@/components/stats/StatsDataProvider";
-import { formatShortDate, formatVolume } from "@/components/stats/format";
+import { formatLoad, formatShortDate, formatVolume } from "@/components/stats/format";
 import { computeStreakWeeks, latestPrInRange, periodRange, periodTotals, type PeriodKey } from "@/lib/stats";
 import { SIDE_LABELS } from "@/lib/sets";
 import { trendPercent } from "@/lib/trend";
@@ -47,7 +47,7 @@ export function HomeKpis() {
       />
       <KpiCard
         label="Dernier PR"
-        value={pr ? `${pr.side !== "both" ? `${SIDE_LABELS[pr.side]} ` : ""}${pr.weight} ${unit}` : "—"}
+        value={pr ? `${pr.side !== "both" ? `${SIDE_LABELS[pr.side]} ` : ""}${formatLoad(pr.weight, unit)}` : "—"}
         detail={pr ? `${pr.name} · ${formatShortDate(pr.day)}` : "pas encore de record"}
       />
     </div>

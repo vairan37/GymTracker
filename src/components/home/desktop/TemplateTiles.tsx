@@ -40,7 +40,7 @@ export function TemplateTiles({ tiles }: { tiles: TemplateTile[] }) {
                   workoutId={t.id}
                   isTemplate
                   label="Démarrer"
-                  className="mt-2 w-full bg-accent text-center text-sm text-accent-foreground!"
+                  className="mt-2 w-full bg-accent! text-center text-sm text-accent-foreground!"
                 />
               ) : (
                 <Link

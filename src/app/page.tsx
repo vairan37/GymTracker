@@ -165,9 +165,9 @@ export default async function HomePage() {
               </Suspense>
               <Link
                 href="/workouts/new"
-                className="rounded-pill bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground"
+                className="whitespace-nowrap rounded-pill bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground"
               >
-                + Nouvelle séance
+                + Nouvelle<span className="hidden xl:inline"> séance</span>
               </Link>
             </>
           }

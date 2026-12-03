@@ -33,8 +33,9 @@ export function MuscleHeatmap() {
     <DeskCard title="Séries par muscle" aside={`${WEEKS} dernières semaines`} className="h-full">
       <div className="mt-3.5 grid grid-cols-[64px_repeat(8,minmax(0,1fr))] items-center gap-[5px] text-[11px] text-muted">
         <span />
-        {weeks.map((w) => (
-          <span key={w.key} className="text-center">
+        {weeks.map((w, i) => (
+          // Below xl the columns are too narrow for 8 dates: every other one, ending on this week.
+          <span key={w.key} className={clsx("text-center whitespace-nowrap", (WEEKS - 1 - i) % 2 === 1 && "max-xl:invisible")}>
             {dayMonth.format(w.start)}
           </span>
         ))}

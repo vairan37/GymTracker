@@ -19,7 +19,7 @@ export function WeekDots({ days, done, goal }: { days: WeekStripDay[]; done: num
           {INITIALS[i]}
         </span>
       ))}
-      <span className="ml-2 text-[13px] text-muted">
+      <span className="ml-2 whitespace-nowrap text-[13px] text-muted">
         {done} / {goal} cette semaine
       </span>
     </div>
