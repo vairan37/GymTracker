@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ExerciseImage } from "@/components/exercises/ExerciseImage";
-import { Check, Clock, Info, Link2, Link2Off, MoreHorizontal, Plus, Replace, X } from "lucide-react";
+import { Check, Clock, CornerDownLeft, Info, Link2, Link2Off, MoreHorizontal, Plus, Replace, X } from "lucide-react";
 import clsx from "clsx";
 import { useLiveQuery } from "dexie-react-hooks";
 import { localDb, liveSetLogs, type LocalSetLog } from "@/lib/offline/db";
@@ -54,6 +54,7 @@ export function SetLogger({
   onComposerResize,
   sessionExerciseIds,
   onReplaced,
+  variant = "phone",
 }: {
   workoutId: string;
   item: SessionExerciseItem;
@@ -68,7 +69,10 @@ export function SetLogger({
   sessionExerciseIds: readonly string[];
   /** After a swap: the workout exercise to show next. */
   onReplaced: (workoutExerciseId: string) => void;
+  /** "desk": composer inside the card (not fixed), big header, Enter logs the set. */
+  variant?: "phone" | "desk";
 }) {
+  const desk = variant === "desk";
   const rows = useLiveQuery(() => liveSetLogs(item.id), [item.id]);
   const sets = useMemo(() => groupSets(rows ?? []), [rows]);
 
@@ -185,6 +189,25 @@ export function SetLogger({
     startRest(userRestSeconds, `/workouts/${workoutId}/active`);
   }
 
+  // Desktop: Enter logs the set, unless typing text or a sheet is open.
+  const logRef = useRef(handleLogSet);
+  useEffect(() => {
+    logRef.current = handleLogSet;
+  });
+  useEffect(() => {
+    if (!desk || infoOpen || replaceOpen) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== "Enter" || e.repeat || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || t.tagName === "TEXTAREA" || (t.tagName === "INPUT" && (t as HTMLInputElement).type === "text"))) return;
+      if (t?.closest("[role=dialog],[role=menu]")) return;
+      e.preventDefault();
+      void logRef.current();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [desk, infoOpen, replaceOpen]);
+
   function handleAddStepTo(group: SetGroup<LocalSetLog>) {
     const last = group.steps[group.steps.length - 1];
     const dropFrom = (w: number | null) => (w == null ? null : nextDropWeight(w, drop, userWeightStepKg));
@@ -201,8 +224,28 @@ export function SetLogger({
   const target = item.plannedSets;
   const slots = Math.max(target, done);
 
+  const menu = (
+    <ExerciseMenu
+      rows={rows}
+      item={item}
+      workoutId={workoutId}
+      userBodyWeightKg={userBodyWeightKg}
+      onShowInfo={() => setInfoOpen(true)}
+      onReplace={() => setReplaceOpen(true)}
+    />
+  );
+
   return (
-    <div>
+    <div className={clsx(desk && "flex h-full flex-col")}>
+      {desk ? (
+        <div className="flex items-start gap-3">
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate font-heading text-2xl font-bold">{item.exercise.name}</h2>
+            <QuickFigures rows={rows} item={item} workoutId={workoutId} userBodyWeightKg={userBodyWeightKg} />
+          </div>
+          {menu}
+        </div>
+      ) : (
       <div className="flex items-center gap-3 pt-1">
         <ExerciseImage src={item.exercise.image} alt="" size={48} className="h-12 w-12 shrink-0 rounded-lg object-cover bg-surface" />
         <div className="min-w-0 flex-1">
@@ -211,15 +254,9 @@ export function SetLogger({
             {done}/{target} série{target > 1 ? "s" : ""}
           </p>
         </div>
-        <ExerciseMenu
-          rows={rows}
-          item={item}
-          workoutId={workoutId}
-          userBodyWeightKg={userBodyWeightKg}
-          onShowInfo={() => setInfoOpen(true)}
-          onReplace={() => setReplaceOpen(true)}
-        />
+        {menu}
       </div>
+      )}
       {infoOpen && <ExerciseDetailSheet exercise={item.exercise} onClose={() => setInfoOpen(false)} />}
       {replaceOpen && (
         <ReplaceExercise
@@ -262,9 +299,13 @@ export function SetLogger({
 
       <div
         ref={composerRef}
-        className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-0 right-0 z-30 mx-auto max-w-lg px-4 lg:bottom-4 lg:left-[calc(14rem+2rem)] lg:right-4"
+        className={
+          desk
+            ? "mt-auto pt-4"
+            : "fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-0 right-0 z-30 mx-auto max-w-lg px-4 lg:bottom-4 lg:left-[calc(14rem+2rem)] lg:right-4"
+        }
       >
-        <div className="rounded-2xl border border-border bg-surface p-4 shadow-lg">
+        <div className={desk ? "rounded-2xl bg-surface p-4" : "rounded-2xl border border-border bg-surface p-4 shadow-lg"}>
           <div className="mb-2 flex items-center gap-2">
             <ToggleChip active={isDrop} onClick={toggleDrop}>
               {SET_TYPE_LABELS.drop}
@@ -446,6 +487,7 @@ export function SetLogger({
               className="flex-1 rounded-full bg-accent py-4 text-lg font-semibold text-accent-foreground active:scale-[0.98] transition-transform"
             >
               Valider la série {setNumber}
+              {desk && <CornerDownLeft className="ml-2 inline h-5 w-5 align-[-3px]" />}
             </button>
             {footerSecondary && (
               <button
@@ -468,25 +510,15 @@ export function SetLogger({
 }
 
 /**
- * "⋯" menu of the exercise header: its PR / 1RM / average, then replacing
- * the exercise for this session, then the exercise info sheet. Stats = earlier sessions from the server plus today's
- * live sets, so a record beaten now shows at once.
+ * PR / 1RM / average of the exercise: earlier sessions from the server plus
+ * today's live sets, so a record beaten now shows at once.
  */
-function ExerciseMenu({
-  rows,
-  item,
-  workoutId,
-  userBodyWeightKg,
-  onShowInfo,
-  onReplace,
-}: {
-  rows: LocalSetLog[] | undefined;
-  item: SessionExerciseItem;
-  workoutId: string;
-  userBodyWeightKg: number | null;
-  onShowInfo: () => void;
-  onReplace: () => void;
-}) {
+function useQuickFigures(
+  rows: LocalSetLog[] | undefined,
+  item: SessionExerciseItem,
+  workoutId: string,
+  userBodyWeightKg: number | null
+) {
   const stats = useMemo(() => {
     const now = new Date();
     const todayRows: UserSetLogRow[] = (rows ?? []).map((r) => ({
@@ -521,6 +553,59 @@ function ExerciseMenu({
     { label: "Moy", value: half(stats.average) },
   ];
   const hasHistory = stats.pr != null || stats.oneRepMax != null;
+  return { figures, hasHistory };
+}
+
+/** Desktop header line under the exercise name: PR · 1RM · Moy. */
+function QuickFigures({
+  rows,
+  item,
+  workoutId,
+  userBodyWeightKg,
+}: {
+  rows: LocalSetLog[] | undefined;
+  item: SessionExerciseItem;
+  workoutId: string;
+  userBodyWeightKg: number | null;
+}) {
+  const { figures, hasHistory } = useQuickFigures(rows, item, workoutId, userBodyWeightKg);
+  if (!hasHistory) return <p className="text-xs text-muted">Première fois</p>;
+  return (
+    <p className="whitespace-nowrap text-xs text-muted tabular-nums">
+      {figures.map((f, i) => (
+        <span key={f.label}>
+          {i > 0 && " · "}
+          {f.label}{" "}
+          <span className="font-mono font-bold text-foreground">
+            {f.value == null ? "–" : `${formatNumber(f.value)} kg`}
+          </span>
+        </span>
+      ))}
+    </p>
+  );
+}
+
+/**
+ * "⋯" menu of the exercise header: its PR / 1RM / average, then replacing
+ * the exercise for this session, then the exercise info sheet. Stats = earlier sessions from the server plus today's
+ * live sets, so a record beaten now shows at once.
+ */
+function ExerciseMenu({
+  rows,
+  item,
+  workoutId,
+  userBodyWeightKg,
+  onShowInfo,
+  onReplace,
+}: {
+  rows: LocalSetLog[] | undefined;
+  item: SessionExerciseItem;
+  workoutId: string;
+  userBodyWeightKg: number | null;
+  onShowInfo: () => void;
+  onReplace: () => void;
+}) {
+  const { figures, hasHistory } = useQuickFigures(rows, item, workoutId, userBodyWeightKg);
 
   return (
     <DropdownMenu>
