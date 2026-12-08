@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { REP_RANGES, repRangeOf, summarizeSets, computeStreakWeeks, bestStreakWeeks, activeWeeks } from "./core";
+import { REP_RANGES, repRangeOf, summarizeSets, computeStreakWeeks, bestStreakWeeks, activeWeeks, loggedSessionDays } from "./core";
 
 const r = (setNumber: number, dropIndex: number, weight: number, reps: number, setType = dropIndex > 0 ? "drop" : "normal") => ({
   workoutExerciseId: "we",
@@ -181,5 +181,23 @@ describe("bestStreakWeeks / activeWeeks — profile key figures", () => {
   });
   it("activeWeeks counts the sign-up week even with no session", () => {
     expect(activeWeeks([], d("2026-12-02"), today)).toEqual({ active: 0, total: 1 });
+  });
+});
+
+describe("jours des séances avec au moins une série", () => {
+  const d = (iso: string) => new Date(iso);
+  it("ignore une séance démarrée sans série", () => {
+    const sessions = [
+      { id: "a", date: d("2026-12-01T10:00:00Z"), createdAt: d("2026-11-30T10:00:00Z") },
+      { id: "vide", date: d("2026-12-02T10:00:00Z"), createdAt: d("2026-12-02T10:00:00Z") },
+      { id: "b", date: null, createdAt: d("2026-12-03T10:00:00Z") },
+    ];
+    expect(loggedSessionDays(sessions, [{ workoutId: "a" }, { workoutId: "a" }, { workoutId: "b" }])).toEqual([
+      d("2026-12-01T10:00:00Z"),
+      d("2026-12-03T10:00:00Z"),
+    ]);
+  });
+  it("aucune série : aucun jour", () => {
+    expect(loggedSessionDays([{ id: "a", date: null, createdAt: d("2026-12-01T10:00:00Z") }], [])).toEqual([]);
   });
 });
