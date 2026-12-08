@@ -5,6 +5,8 @@
  * unpublish, delete, close their account — touches it.
  */
 import type { Prisma, PrismaClient } from "@/generated/prisma";
+import { customFilterWhere } from "./pickerFilters";
+import { hasFilters, NO_FILTERS, type PickerFilters } from "@/lib/pickerFilters";
 import { findSimilarName } from "@/lib/exerciseNames";
 import { MUSCLE_GROUPS, type MuscleSlug } from "@/lib/stats/muscles";
 import { EQUIPMENT_GROUPS, type EquipmentGroupKey } from "@/lib/stats/equipment";
@@ -197,19 +199,27 @@ export async function listMarketplace(prisma: PrismaClient, userId: string, f: M
 export const PICKER_RESULTS = 10;
 
 /**
- * Listed exercises matching `q` that the user could add: not their own, not
- * already in their library. Most added first. Nothing for an empty query.
+ * Listed exercises matching `q` and the picker's filters that the user could
+ * add: not their own, not already in their library. Most added first.
+ * Nothing when there is neither a query nor a filter.
  */
 export async function searchMarketplace(
   prisma: PrismaClient,
   userId: string,
   q: string,
+  filters: PickerFilters = NO_FILTERS,
   limit = PICKER_RESULTS
 ): Promise<MarketplaceCard[]> {
   const query = q.trim();
-  if (!query) return [];
+  // Nothing typed and no filter: the picker only shows the library.
+  if (!query && !hasFilters(filters)) return [];
   const rows = await prisma.customExercise.findMany({
-    where: { ...listedWhere(), name: { contains: query }, ownerId: { not: userId } },
+    where: {
+      ...listedWhere(),
+      ...customFilterWhere(filters),
+      ...(query ? { name: { contains: query } } : {}),
+      ownerId: { not: userId },
+    },
     orderBy: { publishedAt: "desc" },
     select: cardSelect,
   });

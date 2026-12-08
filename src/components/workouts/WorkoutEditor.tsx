@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Pencil, Trash2 } from "lucide-react";
 import {
@@ -38,10 +39,20 @@ export type WorkoutEditorData = {
   restSeconds: number;
 };
 
-export function WorkoutEditor({ workout }: { workout: WorkoutEditorData }) {
+export function WorkoutEditor({ workout, openPicker = false }: { workout: WorkoutEditorData; openPicker?: boolean }) {
   const editor = useWorkoutEditor(workout);
   const { items, name, busy, deleting, removeExercise, updatePlan, startFromTemplate } = editor;
-  const [pickerOpen, setPickerOpen] = useState(false);
+  const router = useRouter();
+  // Right after « Créer et ajouter des exercices ».
+  const [pickerOpen, setPickerOpen] = useState(openPicker);
+  // Tapped in the picker, request still running: already shown as added.
+  const [adding, setAdding] = useState<string[]>([]);
+  const addedIds = [...items.map((i) => i.exercise.id), ...adding];
+
+  // Drop `?add=1` so a reload does not reopen the picker.
+  useEffect(() => {
+    if (openPicker) router.replace(`/workouts/${workout.id}`, { scroll: false });
+  }, [openPicker, router, workout.id]);
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState(workout.name);
 
@@ -58,9 +69,12 @@ export function WorkoutEditor({ workout }: { workout: WorkoutEditorData }) {
   const deleteWorkout = editor.deleteWorkout;
   const duplicateAsTemplate = editor.duplicate;
 
+  // The picker stays open: add several in a row, each one gets a ✓.
   async function addExercise(exercise: ExerciseSummary) {
-    setPickerOpen(false);
+    if (addedIds.includes(exercise.id)) return;
+    setAdding((ids) => [...ids, exercise.id]);
     await editor.addExercise(exercise);
+    setAdding((ids) => ids.filter((id) => id !== exercise.id));
   }
 
   const sensors = useSensors(
@@ -147,20 +161,12 @@ export function WorkoutEditor({ workout }: { workout: WorkoutEditorData }) {
         </SortableContext>
       </DndContext>
 
-      <div className="mt-3 flex gap-2">
-        <button
-          onClick={() => setPickerOpen(true)}
-          className="flex-1 rounded-xl border border-dashed border-border py-3 text-sm font-medium text-muted"
-        >
-          + Ajouter un exercice
-        </button>
-        <Link
-          href={`/workouts/${workout.id}/suggest`}
-          className="flex-1 rounded-xl border border-dashed border-border py-3 text-center text-sm font-medium text-muted"
-        >
-          Suggérer par muscles
-        </Link>
-      </div>
+      <button
+        onClick={() => setPickerOpen(true)}
+        className="mt-3 w-full rounded-xl border border-dashed border-border py-3 text-sm font-medium text-muted"
+      >
+        + Ajouter un exercice
+      </button>
 
       <div className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-0 right-0 z-30 mx-auto max-w-lg px-4">
         <div className="flex gap-2">
@@ -191,7 +197,7 @@ export function WorkoutEditor({ workout }: { workout: WorkoutEditorData }) {
       </div>
 
       {pickerOpen && (
-        <ExercisePicker onAdd={addExercise} onClose={() => setPickerOpen(false)} />
+        <ExercisePicker addedIds={addedIds} onAdd={addExercise} onClose={() => setPickerOpen(false)} />
       )}
     </div>
   );

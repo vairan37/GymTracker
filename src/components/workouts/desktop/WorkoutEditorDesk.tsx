@@ -87,14 +87,7 @@ function EditableTitle({
 }
 
 /** Desktop editor: catalogue (left), the workout's exercises (centre), summary and actions (right). */
-export function WorkoutEditorDesk({
-  workout,
-  bodyParts,
-}: {
-  workout: WorkoutEditorData;
-  /** The « Suggérer par muscles » chips. */
-  bodyParts: string[];
-}) {
+export function WorkoutEditorDesk({ workout }: { workout: WorkoutEditorData }) {
   const editor = useWorkoutEditor(workout);
   const { items } = editor;
   // Adds from the catalogue go one at a time, each exercise once, and are greyed while saving.
@@ -196,7 +189,7 @@ export function WorkoutEditorDesk({
       >
         <div className="grid grid-cols-[300px_minmax(0,1fr)] items-start gap-4 xl:grid-cols-[340px_minmax(0,1fr)_320px] 2xl:grid-cols-[380px_minmax(0,1fr)_360px]">
           <div className="flex flex-col gap-4">
-            <CatalogPanel presentIds={presentIds} bodyParts={bodyParts} onAdd={add} />
+            <CatalogPanel presentIds={presentIds} onAdd={add} />
             {/* Below xl the summary sits under the catalogue, so the exercises keep room. */}
             {summaryCard("xl:hidden")}
           </div>

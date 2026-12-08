@@ -2,10 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import clsx from "clsx";
 import { parisTodayIso } from "@/lib/dates";
-
-type CreationMode = "exercises" | "muscles";
 
 export function NewWorkoutForm() {
   const router = useRouter();
@@ -14,7 +11,6 @@ export function NewWorkoutForm() {
   // between midnight and 2 a.m.
   const [date, setDate] = useState(() => parisTodayIso());
   const [isTemplate, setIsTemplate] = useState(false);
-  const [mode, setMode] = useState<CreationMode>("exercises");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -36,9 +32,7 @@ export function NewWorkoutForm() {
       });
       if (!res.ok) throw new Error("Échec de la création");
       const { workout } = await res.json();
-      router.push(
-        mode === "muscles" ? `/workouts/${workout.id}/suggest` : `/workouts/${workout.id}`
-      );
+      router.push(`/workouts/${workout.id}?add=1`);
     } catch {
       setError("Impossible de créer la séance. Réessaie.");
       setSubmitting(false);
@@ -94,42 +88,6 @@ export function NewWorkoutForm() {
           </div>
         )}
 
-        <div>
-          <p className="text-sm font-medium">Comment veux-tu composer la séance ?</p>
-          <div className="mt-2 grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => setMode("muscles")}
-              className={clsx(
-                "rounded-xl border p-3 text-left",
-                mode === "muscles"
-                  ? "border-accent bg-accent/10"
-                  : "border-border bg-surface"
-              )}
-            >
-              <span className="block font-medium">Par muscles</span>
-              <span className="block text-sm text-muted">
-                Choisis les muscles, on te suggère des exercices.
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode("exercises")}
-              className={clsx(
-                "rounded-xl border p-3 text-left",
-                mode === "exercises"
-                  ? "border-accent bg-accent/10"
-                  : "border-border bg-surface"
-              )}
-            >
-              <span className="block font-medium">Par exercices</span>
-              <span className="block text-sm text-muted">
-                Tu choisis chaque exercice toi-même.
-              </span>
-            </button>
-          </div>
-        </div>
-
         {error && <p className="text-sm text-red-500">{error}</p>}
 
         <button
@@ -137,11 +95,7 @@ export function NewWorkoutForm() {
           disabled={!name.trim() || submitting}
           className="w-full rounded-full bg-accent py-3 font-medium text-accent-foreground disabled:opacity-50"
         >
-          {submitting
-            ? "Création..."
-            : mode === "muscles"
-              ? "Créer et choisir les muscles"
-              : "Créer et ajouter des exercices"}
+          {submitting ? "Création..." : "Créer et ajouter des exercices"}
         </button>
       </form>
     </div>

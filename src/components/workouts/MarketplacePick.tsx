@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { NO_FILTERS, pickerFilterParams, type PickerFilters } from "@/lib/pickerFilters";
 import { ArrowLeft, Info, Plus, X } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { MarketplaceSheet } from "@/components/marketplace/MarketplaceSheet";
@@ -14,16 +15,17 @@ import type { MarketplaceCard, MarketplaceDetail } from "@/lib/server/marketplac
 import type { ExerciseSummary } from "@/lib/types";
 
 /** Marketplace exercises matching a picker's search (none while it is empty). */
-export function useMarketplaceSearch(q: string) {
+export function useMarketplaceSearch(q: string, filters: PickerFilters = NO_FILTERS) {
   const [cards, setCards] = useState<MarketplaceCard[]>([]);
   const query = q.trim();
+  const params = new URLSearchParams({ ...(query ? { q: query } : {}), ...pickerFilterParams(filters) }).toString();
 
   useEffect(() => {
     const controller = new AbortController();
     const timeout = setTimeout(async () => {
-      if (!query) return setCards([]);
+      if (!params) return setCards([]);
       try {
-        const res = await fetch(`/api/marketplace?${new URLSearchParams({ q: query })}`, { signal: controller.signal });
+        const res = await fetch(`/api/marketplace?${params}`, { signal: controller.signal });
         const data = await res.json();
         setCards(data.exercises ?? []);
       } catch {
@@ -34,11 +36,11 @@ export function useMarketplaceSearch(q: string) {
       clearTimeout(timeout);
       controller.abort();
     };
-  }, [query]);
+  }, [params]);
 
   /** Once added it is in the library: no longer offered from the marketplace. */
   const drop = useCallback((exerciseId: string) => setCards((all) => all.filter((c) => c.exerciseId !== exerciseId)), []);
-  return { cards: query ? cards : [], drop };
+  return { cards: params ? cards : [], drop };
 }
 
 /** Not in the library yet: dashed accent outline, and a « + » even on phones (added rows have none). */
