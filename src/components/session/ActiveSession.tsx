@@ -6,9 +6,8 @@ import clsx from "clsx";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { localDb } from "@/lib/offline/db";
-import { groupSets, type SetType } from "@/lib/sets";
+import { groupSets } from "@/lib/sets";
 import { syncNow } from "@/lib/offline/sync";
-import { seedFromServer } from "@/lib/offline/writes";
 import { useOnlineStatus } from "@/lib/offline/useOnlineStatus";
 import { useToast } from "@/components/system/ToastProvider";
 import { SetLogger } from "./SetLogger";
@@ -16,7 +15,7 @@ import { SessionComplete } from "./SessionComplete";
 import { stopRest } from "@/lib/restTimer";
 import { beadState, publishSessionProgress } from "@/lib/sessionProgress";
 import type { WorkoutExerciseItem } from "@/components/workouts/WorkoutEditor";
-import type { HistorySet } from "@/lib/server/lastSets";
+import type { HistorySet } from "@/lib/sessionHistory";
 import type { LiftPoint } from "@/lib/stats";
 import { useIsDesktop } from "@/lib/useIsDesktop";
 import { elapsedMinutes } from "@/lib/deskSession";
@@ -24,7 +23,7 @@ import { ActiveSessionDesk } from "./desktop/ActiveSessionDesk";
 
 /**
  * An exercise of the running session, with its sets the last time it was
- * done elsewhere — loaded once with the page, kept in memory for prefill.
+ * done elsewhere (read from IndexedDB with the session, see readActiveSession).
  */
 export type SessionExerciseItem = WorkoutExerciseItem & {
   lastTime: HistorySet[];
@@ -38,31 +37,14 @@ export type ActiveSessionData = {
   exercises: SessionExerciseItem[];
 };
 
-type ServerSetLog = {
-  clientId: string;
-  workoutExerciseId: string;
-  setNumber: number;
-  setType: SetType;
-  dropIndex: number;
-  unilateral: boolean;
-  reps: number | null;
-  weight: number | null;
-  repsRight: number | null;
-  weightRight: number | null;
-  rpe: number | null;
-  note: string | null;
-  createdAt: string;
-};
 
 export function ActiveSession({
   workout,
-  serverSetLogs,
   userBodyWeightKg,
   userWeightStepKg,
   userRestSeconds,
 }: {
   workout: ActiveSessionData;
-  serverSetLogs: ServerSetLog[];
   userBodyWeightKg: number | null;
   userWeightStepKg: number;
   /** Rest timer after each logged set, in seconds; 0 = off. */
@@ -73,15 +55,9 @@ export function ActiveSession({
   const router = useRouter();
   const pathname = usePathname();
   const [selected, setSelected] = useState(0);
-  const [seeded, setSeeded] = useState(false);
   const [celebrating, setCelebrating] = useState(false);
   const [composerHeight, setComposerHeight] = useState<number | null>(null);
   const isDesktop = useIsDesktop();
-
-  useEffect(() => {
-    seedFromServer(workout.id, serverSetLogs).finally(() => setSeeded(true));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workout.id]);
 
   const pendingCount = useLiveQuery(
     async () =>
@@ -126,7 +102,6 @@ export function ActiveSession({
   // Progress beads live in the dynamic island (root layout): publish them.
   // Not on desktop, where the page shows its own exercise list.
   useEffect(() => {
-    if (!seeded) return;
     if (isDesktop) {
       publishSessionProgress(null);
       return;
@@ -141,19 +116,19 @@ export function ActiveSession({
       selected,
       onSelect: setSelected,
     });
-  }, [seeded, isDesktop, pathname, workout.exercises, doneByExercise, selected]);
+  }, [isDesktop, pathname, workout.exercises, doneByExercise, selected]);
 
   useEffect(() => () => publishSessionProgress(null), []);
 
-  // After a swap the page data is reloaded; once the new exercise list is
+  // After a swap the server's copy is pulled; once the new exercise list is
   // in, show the one the swap points to (the same slot, or the inserted one).
   const [showNext, setShowNext] = useState<string | null>(null);
   const showAfterRefresh = useCallback(
     (workoutExerciseId: string) => {
       setShowNext(workoutExerciseId);
-      router.refresh();
+      void syncNow();
     },
-    [router]
+    []
   );
   const nextIndex = showNext ? workout.exercises.findIndex((it) => it.id === showNext) : -1;
   if (nextIndex !== -1) {
@@ -166,10 +141,6 @@ export function ActiveSession({
     showToast("Séance enregistrée");
     router.push("/workouts");
   }, [showToast, router]);
-
-  if (!seeded) {
-    return <p className="p-6 text-center text-muted">Chargement de la séance...</p>;
-  }
 
   const current = workout.exercises[selected];
 

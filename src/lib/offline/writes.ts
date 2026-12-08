@@ -156,28 +156,3 @@ export function deleteWorkout(workoutId: string) {
     await enqueue([{ kind: "workout.delete", id: workoutId }]);
   });
 }
-
-/**
- * Seeds a workout's sets from the snapshot the page was rendered with. Rows
- * with a queued edit keep their local values; synced rows the server no
- * longer has are dropped. (Until the session page reads IndexedDB only.)
- */
-export async function seedFromServer(
-  workoutId: string,
-  serverLogs: Omit<LocalSetLog, "workoutId" | "syncedAt" | "deleted">[]
-) {
-  await localDb.transaction("rw", localDb.setLogs, localDb.outbox, async () => {
-    const pending = new Set(await localDb.outbox.toCollection().primaryKeys());
-    const serverIds = new Set(serverLogs.map((l) => l.clientId));
-    await localDb.setLogs.bulkPut(
-      serverLogs
-        .filter((l) => !pending.has(`setLog:${l.clientId}`))
-        .map((l) => ({ ...l, workoutId, syncedAt: l.createdAt }))
-    );
-    await localDb.setLogs
-      .where("workoutId")
-      .equals(workoutId)
-      .filter((l) => !serverIds.has(l.clientId) && !pending.has(`setLog:${l.clientId}`))
-      .delete();
-  });
-}
