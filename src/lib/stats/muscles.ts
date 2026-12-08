@@ -45,7 +45,7 @@ const BY_TARGET = new Map<string, MuscleSlug>(
  * Fallback for a target missing from MUSCLE_GROUPS (a catalog update):
  * the exercise's body part still lands it in a sensible group.
  */
-const BY_BODY_PART: Record<string, MuscleSlug> = {
+export const BY_BODY_PART: Record<string, MuscleSlug> = {
   chest: "pectoraux",
   back: "dos",
   neck: "dos",

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTestDb } from "@/test/sqlite";
+import { NO_FILTERS, type PickerFilters } from "@/lib/pickerFilters";
 import { customExerciseSchema } from "@/lib/customExercises";
 import { createCustomExercise, type ExerciseImageRef } from "./customExercises";
 import { originOf, originSelect } from "@/lib/exerciseOrigin";
@@ -524,13 +525,23 @@ describe("searchMarketplace (exercise picker)", () => {
     for (const id of [a, b]) await publishExercise(db.prisma, "other", id, { force: true });
     await addFromMarketplace(db.prisma, "third", b, { copyImage: noCopy });
     expect((await searchMarketplace(db.prisma, "me", "squat")).map((c) => c.exerciseId)).toEqual([b, a]);
-    expect(await searchMarketplace(db.prisma, "me", "squat", 1)).toHaveLength(1);
+    expect(await searchMarketplace(db.prisma, "me", "squat", NO_FILTERS, 1)).toHaveLength(1);
   });
 
   it("returns nothing for an empty query", async () => {
     const a = await make("other", "Pendulum squat");
     await publishExercise(db.prisma, "other", a, {});
     expect(await searchMarketplace(db.prisma, "me", "  ")).toEqual([]);
+  });
+
+  it("applies the zone and equipment filters, and lists by filter alone", async () => {
+    const quads = await make("other", "Pendulum squat", { muscleGroup: "quadriceps", equipment: "machine" });
+    const tri = await make("other", "JM press", { muscleGroup: "triceps", equipment: "barre" });
+    for (const id of [quads, tri]) await publishExercise(db.prisma, "other", id, { force: true });
+    const ids = async (q: string, f: PickerFilters) => (await searchMarketplace(db.prisma, "me", q, f)).map((c) => c.exerciseId);
+    expect(await ids("", { zones: ["bras"], equipment: [] })).toEqual([tri]);
+    expect(await ids("", { zones: [], equipment: ["machine"] })).toEqual([quads]);
+    expect(await ids("press", { zones: ["jambes"], equipment: [] })).toEqual([]);
   });
 });
 

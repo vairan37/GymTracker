@@ -8,12 +8,15 @@ import { secondaryMusclesOf } from "@/lib/templates";
 
 export default async function WorkoutDetailPage({
   params,
+  searchParams,
 }: PageProps<"/workouts/[id]">) {
   const { id } = await params;
+  // `?add=1`: just created from the phone form, open the exercise picker.
+  const openPicker = (await searchParams).add === "1";
   const userId = await requireUserId();
   if (!userId) redirect("/login");
 
-  const [user, workout, bodyParts] = await Promise.all([
+  const [user, workout] = await Promise.all([
     prisma.user.findUnique({
       where: { id: userId },
       select: { restSeconds: true },
@@ -27,8 +30,6 @@ export default async function WorkoutDetailPage({
         },
       },
     }),
-    // The desktop catalogue's « Suggérer par muscles » chips (as on /suggest).
-    prisma.exercise.findMany({ distinct: ["bodyPart"], select: { bodyPart: true }, orderBy: { bodyPart: "asc" } }),
   ]);
 
   if (!workout) notFound();
@@ -59,10 +60,10 @@ export default async function WorkoutDetailPage({
   return (
     <>
       <div className="lg:hidden">
-        <WorkoutEditor workout={data} />
+        <WorkoutEditor workout={data} openPicker={openPicker} />
       </div>
       <div className="hidden lg:block">
-        <WorkoutEditorDesk workout={data} bodyParts={bodyParts.map((b) => b.bodyPart)} />
+        <WorkoutEditorDesk workout={data} />
       </div>
     </>
   );
