@@ -24,7 +24,7 @@ export function BottomNav() {
               <Link
                 href={item.href}
                 className={clsx(
-                  "flex flex-col items-center gap-0.5 py-2.5 text-[11px] font-medium transition-colors",
+                  "flex flex-col items-center gap-0.5 py-2.5 text-xs font-medium transition-colors",
                   active ? "text-accent" : "text-muted"
                 )}
               >

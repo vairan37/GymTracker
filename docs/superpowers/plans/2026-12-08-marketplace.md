@@ -201,3 +201,7 @@ Validée par l'utilisateur après la vérification finale (avant merge).
 ### Task 14: Section Marketplace dans les sélecteurs
 - Hook `useMarketplaceAdd` extrait de `AddButton` ; `MarketplaceResults` (variante `compact` pour le desktop) dans `ExercisePicker`, `CatalogPanel`, `NewWorkoutDesk`.
 - Contrôle visuel mobile (iPhone 13, SE) et desktop (1440, 1920).
+
+### Task 15: La bibliothèque quitte la nav
+- `NAV_ITEMS` sans Exercices ; `NavItem.also` garde Séances active sur `/exercises` (tests `nav.test.ts`).
+- Menu ⋯ de `WorkoutsView` : « Bibliothèque d'exercices » ; `WorkoutsDesk` : bouton « Exercices ».

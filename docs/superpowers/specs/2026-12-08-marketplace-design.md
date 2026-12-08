@@ -182,8 +182,12 @@ Vérifier les conventions de route handlers / `PageProps` dans
 Sobre : pas de paragraphe explicatif, aide derrière un bouton « i », `ArrowRight`
 lucide jamais « → », pas d'indice « clique pour ».
 
-**Navigation** (révisé) : entrée « Marketplace » (icône `Store`) après Exercices ;
-libellé court « Market » dans la barre du bas mobile (6 entrées de largeur égale).
+**Navigation** (révisé deux fois le 2026-12-08) : Accueil, Séances, Marketplace
+(icône `Store`), Stats, Profil. « Exercices » quitte la nav : la bibliothèque
+s'ouvre depuis le menu ⋯ de la page Séances (« Bibliothèque d'exercices ») sur
+mobile, et un bouton « Exercices » à côté de « Simuler ma semaine » sur desktop ;
+Séances reste l'entrée active sur `/exercises/*`. Libellé court « Market » dans
+la barre du bas mobile (« Marketplace » ne tient pas sur iPhone SE).
 `/exercises` retrouve son titre, sans onglets.
 
 **Onglets** en haut de `/marketplace` : `Exercices | Mes publications` (même

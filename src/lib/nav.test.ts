@@ -4,8 +4,8 @@ import { NAV_ITEMS, SIDE_NAV, isNavActive, isNavHidden, isSideNavHidden } from "
 const item = (href: string) => NAV_ITEMS.find((i) => i.href === href)!;
 
 describe("NAV_ITEMS", () => {
-  it("lists the six main sections in order", () => {
-    expect(NAV_ITEMS.map((i) => i.label)).toEqual(["Accueil", "Séances", "Exercices", "Marketplace", "Stats", "Profil"]);
+  it("lists the five main sections in order", () => {
+    expect(NAV_ITEMS.map((i) => i.label)).toEqual(["Accueil", "Séances", "Marketplace", "Stats", "Profil"]);
   });
 });
 
@@ -19,7 +19,15 @@ describe("isNavActive", () => {
     expect(isNavActive(item("/stats"), "/stats/exercices/abc")).toBe(true);
     expect(isNavActive(item("/workouts"), "/stats")).toBe(false);
     expect(isNavActive(item("/marketplace"), "/marketplace/mine")).toBe(true);
-    expect(isNavActive(item("/exercises"), "/marketplace")).toBe(false);
+    expect(isNavActive(item("/workouts"), "/marketplace")).toBe(false);
+  });
+});
+
+describe("exercise library", () => {
+  it("is reached from Séances, which stays active on it", () => {
+    expect(isNavActive(item("/workouts"), "/exercises")).toBe(true);
+    expect(isNavActive(item("/workouts"), "/exercises/abc/edit")).toBe(true);
+    expect(isNavActive(item("/marketplace"), "/exercises")).toBe(false);
   });
 });
 
@@ -39,7 +47,7 @@ describe("isNavHidden", () => {
 
 describe("SIDE_NAV", () => {
   it("puts Profil and Réglages at the bottom", () => {
-    expect(SIDE_NAV.main.map((i) => i.label)).toEqual(["Accueil", "Séances", "Exercices", "Marketplace", "Stats"]);
+    expect(SIDE_NAV.main.map((i) => i.label)).toEqual(["Accueil", "Séances", "Marketplace", "Stats"]);
     expect(SIDE_NAV.bottom.map((i) => i.label)).toEqual(["Profil", "Réglages"]);
   });
 });
