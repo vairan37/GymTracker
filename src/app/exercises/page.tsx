@@ -10,6 +10,7 @@ import { LibraryDesk } from "@/components/exercises/desktop/LibraryDesk";
 import { loadExerciseLibrary } from "@/lib/server/exerciseLibrary";
 import { isPhoneUserAgent } from "@/lib/server/device";
 import { headers } from "next/headers";
+import { originOf, originSelect } from "@/lib/exerciseOrigin";
 
 export default async function ExercisesPage({
   searchParams,
@@ -43,7 +44,7 @@ export default async function ExercisesPage({
         equipment: true,
         target: true,
         image: true,
-        ownerId: true,
+        ...originSelect,
       },
     }),
     prisma.exercise.findMany({
@@ -101,7 +102,7 @@ export default async function ExercisesPage({
                   <ExerciseCard
                     exercise={{
                       ...exercise,
-                      isCustom: exercise.ownerId != null,
+                      ...originOf(exercise),
                     }}
                   />
                 </li>
@@ -111,7 +112,7 @@ export default async function ExercisesPage({
         </div>
       </div>
       <div className="hidden lg:block">
-        {library && <LibraryDesk data={library} userId={userId} />}
+        {library && <LibraryDesk data={library} />}
       </div>
     </>
   );

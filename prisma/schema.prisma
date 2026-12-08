@@ -16,6 +16,7 @@ model User {
   units             String    @default("kg")
   weeklyGoal        Int       @default(4)
   bodyWeightKg      Float?
+  heightCm          Int?
   weightStepKg      Float     @default(1.5)
   // Rest timer after each logged set, in seconds; 0 = off.
   restSeconds       Int       @default(90)
@@ -24,11 +25,15 @@ model User {
   // When the user accepted the privacy policy at signup; null for accounts
   // created before the checkbox existed.
   privacyAcceptedAt DateTime?
+  // Public name on the marketplace, asked at the first publication. The email
+  // is never shown to other users.
+  displayName       String?   @unique
 
   workouts          Workout[]
   ownedExercises    Exercise[]
   customExercises   CustomExercise[]
   pushSubscriptions PushSubscription[]
+  exerciseReports   ExerciseReport[]
 }
 
 model Exercise {
@@ -80,8 +85,32 @@ model CustomExercise {
   imageUrl     String?
   imageKind    String? // "upload" | "url"
   createdAt    DateTime @default(now())
+  // Set while listed on the marketplace; null = private.
+  publishedAt  DateTime?
+  // Set by the 3rd distinct report: off the marketplace until cleared by hand.
+  hiddenAt     DateTime?
+  // The published exercise this one was copied from; null for an original, or
+  // once the source is gone. A copy can't be published.
+  sourceId     String?
+  source       CustomExercise?  @relation("Copies", fields: [sourceId], references: [id], onDelete: SetNull)
+  copies       CustomExercise[] @relation("Copies")
+  reports      ExerciseReport[]
 
   @@index([ownerId])
+  @@index([publishedAt])
+  @@index([sourceId])
+}
+
+/** A user flagging a published exercise; REPORTS_TO_HIDE of them hide it. */
+model ExerciseReport {
+  id               String         @id @default(cuid())
+  customExerciseId String
+  customExercise   CustomExercise @relation(fields: [customExerciseId], references: [id], onDelete: Cascade)
+  reporterId       String
+  reporter         User           @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  createdAt        DateTime       @default(now())
+
+  @@unique([customExerciseId, reporterId])
 }
 
 model Workout {

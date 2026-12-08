@@ -5,6 +5,9 @@ import { deleteUpload, parseCustomExerciseForm, resolveImage, similarError } fro
 import { createCustomExercise, findSimilarExercise, visibleExercises } from "@/lib/server/customExercises";
 import type { Prisma } from "@/generated/prisma";
 import { secondaryMusclesOf } from "@/lib/templates";
+import { originOf, originSelect } from "@/lib/exerciseOrigin";
+import { parsePickerFilters } from "@/lib/pickerFilters";
+import { exerciseFilterWhere } from "@/lib/server/pickerFilters";
 
 export async function GET(request: NextRequest) {
   const userId = await requireUserId();
@@ -18,7 +21,8 @@ export async function GET(request: NextRequest) {
   const limit = Math.min(Number(params.get("limit")) || 50, 500);
 
   const where: Prisma.ExerciseWhereInput = {
-    AND: [visibleExercises(userId)],
+    // `zone` / `equip`: the exercise picker's filters.
+    AND: [visibleExercises(userId), ...exerciseFilterWhere(parsePickerFilters(params))],
     ...(q ? { name: { contains: q } } : {}),
     ...(category ? { category } : {}),
     ...(equipment ? { equipment } : {}),
@@ -39,14 +43,14 @@ export async function GET(request: NextRequest) {
       target: true,
       image: true,
       secondaryMuscles: true,
-      ownerId: true,
+      ...originSelect,
     },
   });
 
   return NextResponse.json({
-    exercises: exercises.map(({ ownerId, secondaryMuscles, ...e }) => ({
+    exercises: exercises.map(({ ownerId, custom, secondaryMuscles, ...e }) => ({
       ...e,
-      isCustom: ownerId != null,
+      ...originOf({ ownerId, custom }),
       secondaryMuscles: secondaryMusclesOf(secondaryMuscles),
     })),
   });

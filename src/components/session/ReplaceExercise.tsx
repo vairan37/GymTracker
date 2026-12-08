@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { AlertDialog } from "radix-ui";
 import { ExercisePicker } from "@/components/workouts/ExercisePicker";
+import { zoneOfExercise } from "@/lib/exerciseLibrary";
 import { useToast } from "@/components/system/ToastProvider";
 import { localDb } from "@/lib/offline/db";
 import { flushQueue } from "@/lib/offline/sync";
@@ -72,7 +73,7 @@ export function ReplaceExercise({
     <>
       <ExercisePicker
         title={`Remplacer : ${exercise.name}`}
-        defaultTarget={exercise.target}
+        defaultZone={zoneOfExercise(exercise)}
         excludeIds={sessionExerciseIds}
         actionLabel="Remplacer par cet exercice"
         onClose={onClose}

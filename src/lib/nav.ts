@@ -2,17 +2,22 @@
 export type NavItem = {
   href: string;
   label: string;
-  icon: "home" | "workouts" | "exercises" | "stats" | "account" | "settings";
+  /** Shorter label for the phone's bottom bar, when `label` does not fit its slot. */
+  shortLabel?: string;
+  icon: "home" | "workouts" | "marketplace" | "stats" | "account" | "settings";
   /** Active only on this exact path, not its sub-pages. */
   exact?: boolean;
+  /** Other sections reached from this one, where it stays active. */
+  also?: string[];
 };
 
 export const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "Accueil", icon: "home", exact: true },
-  { href: "/workouts", label: "Séances", icon: "workouts" },
-  { href: "/exercises", label: "Exercices", icon: "exercises" },
+  // The exercise library opens from the Séances page menu.
+  { href: "/workouts", label: "Séances", icon: "workouts", also: ["/exercises"] },
   // Active on every /stats/* page.
   { href: "/stats", label: "Stats", icon: "stats" },
+  { href: "/marketplace", label: "Marketplace", shortLabel: "Market", icon: "marketplace" },
   { href: "/account", label: "Profil", icon: "account" },
 ];
 
@@ -30,7 +35,8 @@ const HIDDEN_ON = ["/login", "/signup", "/settings", "/privacy"];
 const SIDE_HIDDEN_ON = ["/login", "/signup", "/privacy"];
 
 export function isNavActive(item: NavItem, pathname: string): boolean {
-  return item.exact ? pathname === item.href : pathname.startsWith(item.href);
+  if (item.exact) return pathname === item.href;
+  return [item.href, ...(item.also ?? [])].some((href) => pathname.startsWith(href));
 }
 
 /** Pages shown without any navigation (exact paths). */

@@ -17,11 +17,14 @@ export default async function SettingsPage() {
       secondaryColor: true,
       theme: true,
       bodyWeightKg: true,
+      heightCm: true,
       weightStepKg: true,
       restSeconds: true,
+      displayName: true,
     },
   });
   if (!user) redirect("/login");
 
-  return <SettingsForm initial={user} />;
+  const { displayName, ...prefs } = user;
+  return <SettingsForm initial={prefs} displayName={displayName} />;
 }

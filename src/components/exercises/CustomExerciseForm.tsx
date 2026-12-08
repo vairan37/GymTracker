@@ -8,6 +8,9 @@ import { ArrowLeft } from "lucide-react";
 import { useToast } from "@/components/system/ToastProvider";
 import { ExerciseImage } from "@/components/exercises/ExerciseImage";
 import { DesktopTopBar } from "@/components/desktop/DesktopTopBar";
+import { DisplayNameField } from "@/components/account/DisplayNameField";
+import { Modal } from "@/components/marketplace/Modal";
+import { requestPublish } from "@/components/marketplace/publishClient";
 import { MUSCLE_GROUPS } from "@/lib/stats";
 import type { EquipmentGroupKey } from "@/lib/stats/equipment";
 import {
@@ -61,7 +64,14 @@ function Chip({ selected, onClick, children }: { selected: boolean; onClick: () 
   );
 }
 
-export function CustomExerciseForm({ initial }: { initial?: CustomExerciseInitial }) {
+export function CustomExerciseForm({
+  initial,
+  displayName = null,
+}: {
+  initial?: CustomExerciseInitial;
+  /** The user's pseudo, for « Public » on creation (asked inline when missing). */
+  displayName?: string | null;
+}) {
   const router = useRouter();
   const showToast = useToast();
   const editing = initial != null;
@@ -82,6 +92,10 @@ export function CustomExerciseForm({ initial }: { initial?: CustomExerciseInitia
   const [error, setError] = useState<string | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  // Creation only: publish on the marketplace right after creating.
+  const [isPublic, setIsPublic] = useState(false);
+  const [pseudo, setPseudo] = useState(displayName);
+  const [similar, setSimilar] = useState<{ exerciseId: string; similarTo: string } | null>(null);
 
   // The object URL previewing the picked file, released when replaced or on unmount.
   const previewRef = useRef<string | null>(null);
@@ -138,6 +152,22 @@ export function CustomExerciseForm({ initial }: { initial?: CustomExerciseInitia
   const previewEquipment = equipment ? EQUIPMENT_VALUE[equipment as EquipmentGroupKey] : undefined;
   const submitLabel = submitting ? (editing ? "Enregistrement…" : "Création…") : editing ? "Enregistrer" : "Créer l'exercice";
 
+  function done(exerciseId: string, message: string) {
+    showToast(message);
+    router.push(`/exercises/${exerciseId}`);
+    router.refresh();
+  }
+
+  /** The created exercise looks like a published one: publish anyway, or keep it private. */
+  async function settleSimilar(publish: boolean) {
+    if (!similar) return;
+    if (!publish) return done(similar.exerciseId, "Exercice créé, non publié");
+    setSubmitting(true);
+    const published = await requestPublish(similar.exerciseId, true);
+    setSubmitting(false);
+    done(similar.exerciseId, published.ok ? "Exercice créé et publié" : `Exercice créé, mais pas publié : ${published.error}`);
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -145,6 +175,10 @@ export function CustomExerciseForm({ initial }: { initial?: CustomExerciseInitia
     if (!muscleGroup) return setError("Choisis un groupe musculaire.");
     if (!equipment) return setError("Choisis un équipement.");
     if (imageMode === "upload" && !file && !keptUpload) return setError("Choisis un fichier image, ou passe sur « Aucune ».");
+    if (isPublic && !editing) {
+      if (!pseudo) return setError("Choisis un pseudo pour publier, ou désactive « Public ».");
+      if (imageMode === "url") return setError("Un exercice public n'accepte qu'une image envoyée en fichier.");
+    }
     if (imageMode === "url") {
       if (urlStatus === "empty") return setError("Colle l'URL de l'image, ou passe sur « Aucune ».");
       if (urlStatus === "invalid") return setError("L'URL de l'image doit commencer par http:// ou https://.");
@@ -173,9 +207,15 @@ export function CustomExerciseForm({ initial }: { initial?: CustomExerciseInitia
         else setError(message);
         return;
       }
-      showToast(editing ? "Exercice modifié" : "Exercice créé");
-      router.push(`/exercises/${data.exerciseId}`);
-      router.refresh();
+      if (!editing && isPublic) {
+        const published = await requestPublish(data.exerciseId);
+        if (published.ok) return done(data.exerciseId, "Exercice créé et publié");
+        if (published.reason === "similar" && "similarTo" in published) {
+          return setSimilar({ exerciseId: data.exerciseId, similarTo: published.similarTo });
+        }
+        return done(data.exerciseId, `Exercice créé, mais pas publié : ${published.error}`);
+      }
+      done(data.exerciseId, editing ? "Exercice modifié" : "Exercice créé");
     } catch {
       setError(editing ? "Pas de connexion : l'exercice n'a pas été modifié." : "Pas de connexion : l'exercice n'a pas été créé.");
     } finally {
@@ -189,7 +229,7 @@ export function CustomExerciseForm({ initial }: { initial?: CustomExerciseInitia
       <div className="hidden lg:block">
         <DesktopTopBar
           title={editing ? "Modifier l'exercice" : "Créer un exercice"}
-          subtitle="Il n'apparaîtra que pour toi"
+          subtitle={!editing && isPublic ? "Visible sur le marketplace" : "Il n'apparaîtra que pour toi"}
           actions={
             <>
               <Link href={backHref} className="rounded-btn bg-panel px-4 py-2.5 text-sm font-semibold">
@@ -375,6 +415,45 @@ export function CustomExerciseForm({ initial }: { initial?: CustomExerciseInitia
           </div>
         </fieldset>
 
+        {!editing && (
+          <div className="rounded-xl border border-border bg-surface p-3 lg:bg-background">
+            <div className="flex items-center justify-between gap-4">
+              <div className="min-w-0">
+                <span className="text-sm font-semibold">Public</span>
+                <p className="mt-0.5 truncate text-xs text-muted">
+                  {pseudo ? `Sur le marketplace, sous ${pseudo}` : "Sur le marketplace"}
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={isPublic}
+                aria-label="Public"
+                onClick={() => setIsPublic((on) => !on)}
+                className={clsx(
+                  "relative h-7 w-12 shrink-0 rounded-full transition-colors",
+                  isPublic ? "bg-accent" : "bg-border"
+                )}
+              >
+                <span
+                  className={clsx(
+                    "absolute top-0.5 left-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform",
+                    isPublic && "translate-x-5"
+                  )}
+                />
+              </button>
+            </div>
+            {isPublic && !pseudo && (
+              <div className="mt-3">
+                <DisplayNameField initial={null} onSaved={setPseudo} />
+              </div>
+            )}
+            {isPublic && imageMode === "url" && (
+              <p className="mt-2 text-xs text-red-500">Public : envoie l&apos;image en fichier, ou choisis « Aucune ».</p>
+            )}
+          </div>
+        )}
+
         {error && <p className="text-sm text-red-500">{error}</p>}
         </div>
 
@@ -405,6 +484,31 @@ export function CustomExerciseForm({ initial }: { initial?: CustomExerciseInitia
           {submitLabel}
         </button>
       </form>
+
+      <Modal
+        open={similar != null}
+        onOpenChange={(open) => !open && settleSimilar(false)}
+        title={similar ? `Ressemble à « ${similar.similarTo} »` : ""}
+      >
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => settleSimilar(false)}
+            disabled={submitting}
+            className="flex-1 rounded-full border border-border py-2.5 text-sm font-semibold disabled:opacity-50"
+          >
+            Garder privé
+          </button>
+          <button
+            type="button"
+            onClick={() => settleSimilar(true)}
+            disabled={submitting}
+            className="flex-1 rounded-full bg-accent py-2.5 text-sm font-semibold text-accent-foreground disabled:opacity-50"
+          >
+            Publier quand même
+          </button>
+        </div>
+      </Modal>
     </div>
   );
 }

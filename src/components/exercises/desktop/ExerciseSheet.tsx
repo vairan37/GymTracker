@@ -9,6 +9,7 @@ import { formatDaysAgoShort } from "@/lib/dates";
 import { MUSCLE_ZONES } from "@/lib/stats";
 import type { LibraryDetail } from "@/lib/server/exerciseLibrary";
 import { AddToTemplateMenu } from "./AddToTemplateMenu";
+import { PublicationLine, PublishButton } from "@/components/marketplace/usePublish";
 
 function Figure({ label, value }: { label: string; value: string }) {
   return (
@@ -27,13 +28,11 @@ export function ExerciseSheet({
   templates,
   unit,
   closeHref,
-  userId,
 }: {
   detail: LibraryDetail | null;
   templates: { id: string; name: string }[];
   unit: string;
   closeHref: string;
-  userId: string | null;
 }) {
   if (!detail) {
     return (
@@ -68,10 +67,16 @@ export function ExerciseSheet({
         size={300}
         className="mt-3 aspect-square w-full rounded-2xl bg-surface object-cover"
       />
-      <h3 className="mt-3 flex items-center gap-2 font-heading text-lg font-bold">
-        {detail.name}
-        {detail.ownerId && <CustomBadge />}
-      </h3>
+      <div className="mt-3 flex items-start gap-2">
+        <h3 className="flex min-w-0 flex-1 items-center gap-2 font-heading text-lg font-bold">
+          {detail.name}
+          {detail.ownerId && <CustomBadge market={detail.publication?.isCopy} />}
+        </h3>
+        {detail.publication && (
+          <CustomExerciseActions exerciseId={detail.id} name={detail.name} />
+        )}
+      </div>
+      {detail.publication && <PublicationLine exerciseId={detail.id} status={detail.publication} />}
       <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-semibold capitalize">
         <span className="rounded-pill bg-accent-100 px-2.5 py-1 text-accent-700">
           🎯 {detail.target}
@@ -129,9 +134,9 @@ export function ExerciseSheet({
           Voir mes stats <ArrowRight className="h-4 w-4" />
         </Link>
       )}
-      {detail.ownerId != null && detail.ownerId === userId && (
+      {detail.publication && !detail.publication.isCopy && (
         <div className="mt-4">
-          <CustomExerciseActions exerciseId={detail.id} name={detail.name} />
+          <PublishButton exerciseId={detail.id} status={detail.publication} />
         </div>
       )}
       {detail.attribution && (

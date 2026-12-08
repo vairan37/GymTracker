@@ -19,6 +19,20 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.5.0",
+    date: "2026-12-08",
+    changes: [
+      "Marketplace : publie tes exercices perso et ajoute ceux des autres à ta bibliothèque",
+      "En créant une séance, la recherche mélange catalogue, exercices perso et exercices du marketplace (tag Market)",
+      "Créer un exercice directement depuis la recherche, quand il manque : il est ajouté à la séance",
+      "Nouvelle séance sur téléphone : une feuille rapide (nom, jour, template) au lieu d'une page",
+      "Un seul bouton pour ajouter des exercices : recherche + filtres zone et équipement (fini « par muscles / par exercices »), et on peut en ajouter plusieurs d'affilée",
+      "Option « Public » à la création d'un exercice perso, pour le publier tout de suite",
+      "Section Profil dans les réglages : pseudo, poids et taille",
+      "La bibliothèque d'exercices s'ouvre depuis le menu de la page Séances",
+    ],
+  },
+  {
     version: "1.4.0",
     date: "2026-12-08",
     changes: [

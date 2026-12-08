@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
-import { del, put } from "@vercel/blob";
+import { copy, del, put } from "@vercel/blob";
 import { customExerciseSchema, IMAGE_TYPES, MAX_IMAGE_BYTES, type CustomExerciseInput } from "@/lib/customExercises";
 import type { ExerciseImageRef } from "@/lib/server/customExercises";
+import type { CopyImage } from "@/lib/server/marketplace";
 
 /**
  * What the creation and edit forms send (multipart): the fields, an
@@ -80,6 +81,24 @@ export async function resolveImage(
     }
   }
 }
+
+/**
+ * Copies a published exercise's uploaded image into the adding user's folder,
+ * so each user owns their files and deleteUpload stays safe. A failure only
+ * leaves the copy without image.
+ */
+export const copyUploadedImage: CopyImage = async (sourceUrl, userId) => {
+  if (!process.env.BLOB_READ_WRITE_TOKEN) return null;
+  const ext = new URL(sourceUrl).pathname.split(".").pop()?.toLowerCase();
+  const suffix = ext && ["gif", "png", "jpeg", "jpg", "webp"].includes(ext) ? ext : "img";
+  try {
+    const blob = await copy(sourceUrl, `exercises/${userId}/image.${suffix}`, { access: "public", addRandomSuffix: true });
+    return blob.url;
+  } catch (err) {
+    console.error("marketplace image copy failed", err);
+    return null;
+  }
+};
 
 /** Deletes an uploaded file nothing points to any more; a failure only leaves an orphan. */
 export async function deleteUpload(url: string | null) {

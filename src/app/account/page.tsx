@@ -8,6 +8,7 @@ import {
   activeWeeks,
   bestStreakWeeks,
   computeStreakWeeks,
+  loggedSessionDays,
   volumeOf,
 } from "@/lib/stats";
 import { ProfileDesk } from "@/components/account/desktop/ProfileDesk";
@@ -60,7 +61,7 @@ export default async function AccountPage() {
   const [sessions, logs] = await Promise.all([
     prisma.workout.findMany({
       where: { userId, isTemplate: false },
-      select: { name: true, date: true, createdAt: true },
+      select: { id: true, name: true, date: true, createdAt: true },
     }),
     getUserSetLogs(userId),
   ]);
@@ -173,14 +174,16 @@ export default async function AccountPage() {
     : "—";
 
   const sessionDays = sessions.map((s) => s.date ?? s.createdAt);
+  const loggedDays = loggedSessionDays(sessions, logs);
   const desk = {
     name,
     initials,
     memberSince,
     sessions: sessions.length,
     weeklyGoal: user.weeklyGoal,
-    bestStreak: bestStreakWeeks(sessionDays, user.weeklyGoal, today),
-    currentStreak: computeStreakWeeks(sessionDays, user.weeklyGoal, today),
+    // Streaks: only sessions with a logged set, an empty started one would stretch them.
+    bestStreak: bestStreakWeeks(loggedDays, user.weeklyGoal, today),
+    currentStreak: computeStreakWeeks(loggedDays, user.weeklyGoal, today),
     // Sessions older than the account (imported or demo data) still count: start at the earliest.
     activeWeeks: activeWeeks(
       sessionDays,
