@@ -242,6 +242,13 @@ copie. Pas de pseudo → petit dialogue « Choisis un pseudo ». Image URL → m
 **Ajouter** avec collision de nom : dialogue avec champ nom prérempli
 (« Pendulum squat (2) ») et message « Tu as déjà X ».
 
+**Création d'un exercice** (ajout du 2026-12-08) : interrupteur « Public » dans le
+formulaire de création (pas en modification). L'exercice est créé puis publié
+aussitôt via la même route que « Publier » : pseudo demandé dans le bloc s'il
+manque, image URL refusée avant l'envoi, « Ressemble à X » → « Publier quand
+même » / « Garder privé ». Si la publication échoue, l'exercice reste créé, privé,
+avec un message.
+
 **Profil** : champ « Pseudo » dans les réglages du compte.
 
 **Confidentialité** : `PrivacyPolicy.tsx` — paragraphe : un exercice publié est

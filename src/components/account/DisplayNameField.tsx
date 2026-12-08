@@ -30,8 +30,8 @@ export function DisplayNameField({
   const [error, setError] = useState<string | null>(null);
   const dirty = value.trim() !== saved;
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
+  async function submit() {
+    if (busy || !dirty) return;
     setBusy(true);
     setError(null);
     const res = await saveDisplayName(value);
@@ -46,7 +46,8 @@ export function DisplayNameField({
   }
 
   return (
-    <form onSubmit={submit}>
+    // Not a <form>: it also sits inside the exercise creation form.
+    <div>
       <div className="flex items-center gap-2">
         <input
           aria-label="Pseudo"
@@ -57,10 +58,17 @@ export function DisplayNameField({
           autoFocus={autoFocus}
           autoCapitalize="none"
           autoCorrect="off"
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault(); // never submits an enclosing form
+              submit();
+            }
+          }}
           className="min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 py-2 text-sm"
         />
         <button
-          type="submit"
+          type="button"
+          onClick={submit}
           disabled={busy || !dirty}
           className="shrink-0 rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-accent-foreground disabled:opacity-40"
         >
@@ -72,6 +80,6 @@ export function DisplayNameField({
           {error}
         </p>
       )}
-    </form>
+    </div>
   );
 }

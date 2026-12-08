@@ -9,6 +9,7 @@ import { DisplayNameField } from "@/components/account/DisplayNameField";
 import type { PublicationStatus } from "@/lib/server/marketplace";
 import { Modal } from "./Modal";
 import { addsLabel } from "./labels";
+import { requestPublish } from "./publishClient";
 
 type Ask = { kind: "pseudo" } | { kind: "similar"; similarTo: string } | { kind: "url_image" };
 
@@ -23,26 +24,16 @@ export function PublishToggle({ exerciseId, status }: { exerciseId: string; stat
 
   async function publish(force = false) {
     setBusy(true);
-    try {
-      const res = await fetch(`/api/exercises/${exerciseId}/publish`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ force }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok) {
-        setAsk(null);
-        showToast("Publié sur le marketplace");
-        router.refresh();
-      } else if (data.reason === "no_display_name") setAsk({ kind: "pseudo" });
-      else if (data.reason === "similar") setAsk({ kind: "similar", similarTo: data.similarTo });
-      else if (data.reason === "url_image") setAsk({ kind: "url_image" });
-      else showToast(data.error ?? "La publication a échoué. Réessaie.");
-    } catch {
-      showToast("La publication a échoué. Réessaie.");
-    } finally {
-      setBusy(false);
-    }
+    const res = await requestPublish(exerciseId, force);
+    setBusy(false);
+    if (res.ok) {
+      setAsk(null);
+      showToast("Publié sur le marketplace");
+      router.refresh();
+    } else if (res.reason === "no_display_name") setAsk({ kind: "pseudo" });
+    else if (res.reason === "similar" && "similarTo" in res) setAsk({ kind: "similar", similarTo: res.similarTo });
+    else if (res.reason === "url_image") setAsk({ kind: "url_image" });
+    else showToast(res.error);
   }
 
   async function unpublish() {

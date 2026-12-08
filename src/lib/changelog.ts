@@ -24,6 +24,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     changes: [
       "Marketplace : publie tes exercices perso et ajoute ceux des autres à ta bibliothèque",
       "En créant une séance, la recherche mélange catalogue, exercices perso et exercices du marketplace (tag Market)",
+      "Option « Public » à la création d'un exercice perso, pour le publier tout de suite",
       "Pseudo dans les réglages, affiché sur tes exercices publiés",
       "La bibliothèque d'exercices s'ouvre depuis le menu de la page Séances",
     ],

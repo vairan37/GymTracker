@@ -216,3 +216,7 @@ Validée par l'utilisateur après la vérification finale (avant merge).
 
 ### Task 18: Fiche « i » des exercices Market dans les sélecteurs
 - `GET /api/marketplace/[id]` (`getMarketplaceExercise`, déjà testé pour les droits) ; `MarketplaceSheet` accepte une `action` ; `MarketplacePickSheet` (écran mobile / dialogue desktop).
+
+### Task 19: « Public » à la création d'un exercice
+- `requestPublish` (`publishClient.ts`) partagé par `PublishToggle` et `CustomExerciseForm` ; `/exercises/new` passe `displayName`.
+- `DisplayNameField` n'est plus un `<form>` (il s'imbrique dans le formulaire de création).
