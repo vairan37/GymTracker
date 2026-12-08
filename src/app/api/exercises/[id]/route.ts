@@ -68,9 +68,14 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   const res = await updateCustomExercise(prisma, userId, id, form.input, image);
   if (!res.ok) {
     if (image?.kind === "upload") await deleteUpload(image.url);
-    return res.reason === "similar"
-      ? similarError(res.similarTo)
-      : NextResponse.json({ error: "Exercice introuvable." }, { status: 404 });
+    if (res.reason === "similar") return similarError(res.similarTo);
+    if (res.reason === "published_url_image") {
+      return NextResponse.json(
+        { error: "Un exercice publié n'accepte que des images envoyées en fichier. Envoie un fichier ou dépublie-le." },
+        { status: 400 }
+      );
+    }
+    return NextResponse.json({ error: "Exercice introuvable." }, { status: 404 });
   }
   await deleteUpload(res.replacedUpload);
   return NextResponse.json({ exerciseId: id });

@@ -184,3 +184,76 @@ describe("customExerciseSchema", () => {
     expect(res.success).toBe(false);
   });
 });
+
+describe("marketplace lifecycle", () => {
+  const publish = (id: string) =>
+    db.prisma.customExercise.update({ where: { exerciseId: id }, data: { publishedAt: new Date() } });
+  const custom = (id: string) => db.prisma.customExercise.findUniqueOrThrow({ where: { exerciseId: id } });
+  /** `other` copies `sourceExerciseId` (as the marketplace's add does). */
+  async function copyOf(sourceExerciseId: string) {
+    const res = await createCustomExercise(db.prisma, "other", input({ name: "Copie" }), null, {
+      sourceId: (await custom(sourceExerciseId)).id,
+    });
+    if (!res.ok) throw new Error("copy failed");
+    return res.exerciseId;
+  }
+
+  it("records the source of a copy", async () => {
+    const src = await created();
+    const copy = await copyOf(src);
+    expect((await custom(copy)).sourceId).toBe((await custom(src)).id);
+  });
+
+  it("refuses a pasted image url on a published exercise", async () => {
+    const id = await created("me", {}, { url: "https://blob.test/a.png", kind: "upload" });
+    await publish(id);
+    expect(await updateCustomExercise(db.prisma, "me", id, input(), { url: "https://x.test/b.gif", kind: "url" })).toEqual({
+      ok: false, reason: "published_url_image",
+    });
+    expect((await custom(id)).imageUrl).toBe("https://blob.test/a.png");
+  });
+
+  it("edits a published exercise that keeps its upload, which stays published", async () => {
+    const id = await created("me", {}, { url: "https://blob.test/a.png", kind: "upload" });
+    await publish(id);
+    expect((await updateCustomExercise(db.prisma, "me", id, input({ instructions: "Autre" }), undefined)).ok).toBe(true);
+    expect((await custom(id)).publishedAt).not.toBeNull();
+  });
+
+  it("an edit of the source leaves the copies alone", async () => {
+    const src = await created();
+    await publish(src);
+    const copy = await copyOf(src);
+    await updateCustomExercise(db.prisma, "me", src, input({ name: "Pompes larges", instructions: "Autre" }), undefined);
+    expect(await custom(copy)).toMatchObject({ name: "Copie", instructions: "Mains en losange\n\nDescendre lentement" });
+  });
+
+  it("deleting a used published exercise unpublishes it", async () => {
+    const id = await created();
+    await publish(id);
+    const workout = await db.prisma.workout.create({ data: { userId: "me", name: "S", date: new Date() } });
+    await db.prisma.workoutExercise.create({ data: { workoutId: workout.id, userId: "me", exerciseId: id, order: 0, plannedSets: 3 } });
+    expect(await deleteCustomExercise(db.prisma, "me", id)).toEqual({ ok: true, mode: "hidden" });
+    expect((await custom(id)).publishedAt).toBeNull();
+  });
+
+  it("deleting an unused published exercise detaches the copies, which stay", async () => {
+    const src = await created();
+    await publish(src);
+    const copy = await copyOf(src);
+    await deleteCustomExercise(db.prisma, "me", src);
+    expect(await custom(copy)).toMatchObject({ sourceId: null, name: "Copie" });
+    expect(await db.prisma.exercise.findFirst({ where: { id: copy, ...visibleExercises("other") } })).not.toBeNull();
+  });
+
+  it("deleting the author's account keeps the copies and the sessions using them", async () => {
+    const src = await created();
+    await publish(src);
+    const copy = await copyOf(src);
+    const workout = await db.prisma.workout.create({ data: { userId: "other", name: "S", date: new Date() } });
+    await db.prisma.workoutExercise.create({ data: { workoutId: workout.id, userId: "other", exerciseId: copy, order: 0, plannedSets: 3 } });
+    await db.prisma.user.delete({ where: { id: "me" } });
+    expect(await custom(copy)).toMatchObject({ sourceId: null });
+    expect(await db.prisma.workoutExercise.count({ where: { exerciseId: copy } })).toBe(1);
+  });
+});
