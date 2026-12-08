@@ -15,7 +15,7 @@ import { parisTodayIso } from "@/lib/dates";
 import { createCta } from "@/lib/deskSession";
 import type { ExerciseSummary } from "@/lib/types";
 import { MarketplacePickRow, useMarketplaceSearch } from "../MarketplacePick";
-import { mergePickerResults } from "@/lib/pickerResults";
+import { mergePickerResults, pickerLimit } from "@/lib/pickerResults";
 import { NO_FILTERS, pickerFilterParams, type PickerFilters } from "@/lib/pickerFilters";
 import { PickerFilterBar } from "../PickerFilterBar";
 
@@ -43,7 +43,7 @@ export function NewWorkoutDesk() {
 
   const query = q.trim();
   const url = `/api/exercises?${new URLSearchParams({
-    limit: "100",
+    limit: String(pickerLimit(query)),
     ...(query ? { q: query } : {}),
     ...pickerFilterParams(filters),
   })}`;
@@ -69,7 +69,7 @@ export function NewWorkoutDesk() {
 
   // Catalogue, own and marketplace exercises in one list, under the same filters.
   const market = useMarketplaceSearch(q, filters);
-  const items = mergePickerResults(results, market.cards);
+  const items = mergePickerResults(results, market.cards, results.length >= pickerLimit(query));
 
   const cta = createCta({ checkedCount: picked.size, name });
 

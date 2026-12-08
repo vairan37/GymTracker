@@ -10,7 +10,7 @@ import { CustomBadge } from "@/components/exercises/CustomBadge";
 import { useIsDesktop } from "@/lib/useIsDesktop";
 import type { ExerciseSummary } from "@/lib/types";
 import { MarketplacePickRow, useMarketplaceSearch } from "../MarketplacePick";
-import { mergePickerResults } from "@/lib/pickerResults";
+import { mergePickerResults, pickerLimit } from "@/lib/pickerResults";
 import { NO_FILTERS, pickerFilterParams, type PickerFilters } from "@/lib/pickerFilters";
 import { PickerFilterBar } from "../PickerFilterBar";
 
@@ -127,9 +127,9 @@ export function CatalogPanel({
   const [q, setQ] = useState("");
   const [filters, setFilters] = useState<PickerFilters>(NO_FILTERS);
 
-  const { results, loading } = useExercises({ q, limit: "40", ...pickerFilterParams(filters) }, true);
+  const { results, loading } = useExercises({ q, limit: String(pickerLimit(q)), ...pickerFilterParams(filters) }, true);
   const market = useMarketplaceSearch(q, filters);
-  const items = mergePickerResults(results, market.cards);
+  const items = mergePickerResults(results, market.cards, results.length >= pickerLimit(q));
 
   return (
     <DeskCard title="Ajouter" className="max-h-[calc(100dvh-2rem)] overflow-y-auto xl:sticky xl:top-4">
