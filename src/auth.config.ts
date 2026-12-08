@@ -38,6 +38,12 @@ export const authConfig = {
         return isLoggedIn ? Response.redirect(new URL("/workouts", request.nextUrl)) : true;
       }
 
+      // An API call without a session (expired while the app was offline):
+      // a 401 the sync engine understands, not a redirect to the login page.
+      if (!isLoggedIn && request.nextUrl.pathname.startsWith("/api/")) {
+        return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+      }
+
       // A path no route matches: Next serves its 404 page with a real 404 status.
       if (isLoggedIn && isUnknownMusclePath(request.nextUrl.pathname)) {
         return NextResponse.rewrite(new URL("/_introuvable", request.nextUrl));

@@ -8,10 +8,17 @@ import { useOnlineStatus } from "@/lib/offline/useOnlineStatus";
 export function FirstSyncNotice() {
   const online = useOnlineStatus();
   const { state } = useSyncExternalStore(syncStatus.subscribe, syncStatus.get, syncStatus.getServer);
-  const failed = state === "error" || state === "unauthorized";
+  const failed = state === "error";
   return (
     <div className="mx-auto max-w-lg p-6 text-center text-sm text-muted">
-      {!online ? (
+      {state === "unauthorized" ? (
+        <p>
+          Ta session a expiré.{" "}
+          <a href="/login" className="underline">
+            Se reconnecter
+          </a>
+        </p>
+      ) : !online ? (
         <p>Hors ligne : tes données n&apos;ont pas encore été téléchargées sur cet appareil. Reconnecte-toi au réseau une première fois.</p>
       ) : failed ? (
         <p>

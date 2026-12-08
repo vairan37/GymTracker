@@ -135,6 +135,11 @@ async function needsFullResync() {
   return !cursor || version !== localDb.verno;
 }
 
+/** How many local edits of the device's account are waiting for the server. */
+export async function pendingCount() {
+  return (await pushableEntries((await getMeta("userId")) ?? null)).length;
+}
+
 /** Entries of the signed-in account (and ones from before accounts were recorded). */
 export function pushableEntries(userId: string | null) {
   return localDb.outbox.filter((e) => e.userId === null || e.userId === userId).toArray();

@@ -1,11 +1,23 @@
 "use client";
 
 import { signOut } from "next-auth/react";
-import { clearLocalData } from "@/lib/offline/sync";
+import { clearLocalData, pendingCount, syncNow } from "@/lib/offline/sync";
 import { clearUserCaches } from "@/lib/offline/cacheNames";
 
 export function LogoutButton() {
   async function logout() {
+    // Edits not on the server yet stay on this device (outbox, tagged with
+    // this account) and are sent at its next sign-in here: say so first.
+    if (navigator.onLine) await syncNow();
+    const pending = await pendingCount().catch(() => 0);
+    if (
+      pending > 0 &&
+      !window.confirm(
+        `${pending} modification(s) ne sont pas encore synchronisées. Elles restent sur cet appareil et seront envoyées à ta prochaine connexion ici. Se déconnecter quand même ?`
+      )
+    ) {
+      return;
+    }
     // End the session first, so nothing re-caches this account's pages
     // after the caches are cleared. Offline the request fails: the local
     // data is cleared anyway.
