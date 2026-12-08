@@ -123,3 +123,11 @@ mise en page sans flash.
 - La durée « En cours · 32 min » part du premier `createdAt` des séries
   locales. Avant la première série, on n'affiche pas de durée.
 - Entrée valide seulement quand le focus n'est pas dans le champ Note.
+
+## Révision du 2026-12-08 : création comme sur téléphone
+
+Après essai, l'utilisateur a retiré la variante A de la création : trop de
+modes et de panneaux, ce qui embrouille. Sur PC, `/workouts/new` affiche le
+même formulaire que sur téléphone, dans une carte centrée, avec le même
+parcours : « Par muscles » mène à `/suggest`, « Par exercices » à l'éditeur.
+La séance en direct garde sa variante A.
