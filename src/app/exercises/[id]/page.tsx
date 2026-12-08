@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
 import { visibleExercises } from "@/lib/server/customExercises";
 import { publicationStatus } from "@/lib/server/marketplace";
-import { PublishToggle } from "@/components/marketplace/PublishToggle";
+import { PublicationLine, PublishButton } from "@/components/marketplace/usePublish";
 import { ExerciseImage } from "@/components/exercises/ExerciseImage";
 import { CustomBadge } from "@/components/exercises/CustomBadge";
 import { CustomExerciseActions } from "@/components/exercises/CustomExerciseActions";
@@ -40,13 +40,14 @@ export default async function ExerciseDetailPage({
     <>
       <div className="lg:hidden">
         <div className="mx-auto max-w-lg px-4 lg:max-w-2xl pb-8">
-          <div className="flex items-center gap-3 pt-4">
+          <div className="flex items-center justify-between gap-3 pt-4">
             <Link
               href="/exercises"
               className="flex items-center gap-1 rounded-full border border-border px-3 py-1.5 text-sm text-muted"
             >
               <ArrowLeft className="h-4 w-4" /> Retour
             </Link>
+            {publication && <CustomExerciseActions exerciseId={exercise.id} name={exercise.name} />}
           </div>
 
           <ExerciseImage
@@ -61,13 +62,7 @@ export default async function ExerciseDetailPage({
             {exercise.ownerId && <CustomBadge market={publication?.isCopy} />}
           </h1>
 
-          {exercise.ownerId === userId && (
-            <CustomExerciseActions
-              exerciseId={exercise.id}
-              name={exercise.name}
-            />
-          )}
-          {publication && <PublishToggle exerciseId={exercise.id} status={publication} />}
+          {publication && <PublicationLine exerciseId={exercise.id} status={publication} />}
 
           <div className="mt-2 flex flex-wrap gap-2 text-sm">
             <span className="flex items-center gap-1 rounded-full bg-surface border border-border px-3 py-1 capitalize">
@@ -103,11 +98,17 @@ export default async function ExerciseDetailPage({
             </div>
           )}
 
+          {publication && !publication.isCopy && (
+            <div className="mt-6">
+              <PublishButton exerciseId={exercise.id} status={publication} />
+            </div>
+          )}
+
           <p className="mt-6 text-xs text-muted">{exercise.attribution}</p>
         </div>
       </div>
       <div className="hidden lg:block">
-        {library && <LibraryDesk data={library} userId={userId} />}
+        {library && <LibraryDesk data={library} />}
       </div>
     </>
   );

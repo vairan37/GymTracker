@@ -1,17 +1,22 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Pencil, Trash2 } from "lucide-react";
+import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { useToast } from "@/components/system/ToastProvider";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
-/** Edit and delete buttons on the owner's custom exercise. */
-export function CustomExerciseActions({ exerciseId, name }: { exerciseId: string; name: string }) {
+/** The « ⋯ » menu on the owner's custom exercise: Modifier, Supprimer (publishing is a button at the bottom). */
+export function CustomExerciseActions({
+  exerciseId,
+  name,
+}: {
+  exerciseId: string;
+  name: string;
+}) {
   const router = useRouter();
   const showToast = useToast();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   async function handleDelete() {
     if (
@@ -20,48 +25,44 @@ export function CustomExerciseActions({ exerciseId, name }: { exerciseId: string
       )
     )
       return;
-    setBusy(true);
-    setError(null);
+    setDeleting(true);
     try {
       const res = await fetch(`/api/exercises/${exerciseId}`, { method: "DELETE" });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        setError(data.error ?? "La suppression a échoué. Réessaie.");
-        setBusy(false);
+        showToast(data.error ?? "La suppression a échoué. Réessaie.");
+        setDeleting(false);
         return;
       }
       showToast("Exercice supprimé");
       router.push("/exercises");
       router.refresh();
     } catch {
-      setError("Pas de connexion : l'exercice n'a pas été supprimé.");
-      setBusy(false);
+      showToast("Pas de connexion : l'exercice n'a pas été supprimé.");
+      setDeleting(false);
     }
   }
 
   return (
-    <div className="mt-3">
-      <div className="flex gap-2">
-        <Link
-          href={`/exercises/${exerciseId}/edit`}
-          className="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-border bg-surface py-2 text-sm font-medium"
-        >
-          <Pencil className="h-4 w-4" /> Modifier
-        </Link>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
         <button
           type="button"
-          onClick={handleDelete}
-          disabled={busy}
-          className="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-border bg-surface py-2 text-sm font-medium text-red-500 disabled:opacity-50"
+          aria-label={`Actions sur ${name}`}
+          disabled={deleting}
+          className="shrink-0 rounded-full border border-border p-2 text-muted active:bg-border disabled:opacity-50"
         >
-          <Trash2 className="h-4 w-4" /> {busy ? "Suppression…" : "Supprimer"}
+          <MoreHorizontal className="h-5 w-5" />
         </button>
-      </div>
-      {error && (
-        <p role="alert" className="mt-2 text-sm text-red-500">
-          {error}
-        </p>
-      )}
-    </div>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onSelect={() => router.push(`/exercises/${exerciseId}/edit`)}>
+          <Pencil /> Modifier
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={handleDelete} className="text-red-500 focus:text-red-500">
+          <Trash2 className="text-red-500" /> Supprimer
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

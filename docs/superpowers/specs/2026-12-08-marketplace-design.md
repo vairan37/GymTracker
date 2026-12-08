@@ -242,6 +242,11 @@ copie. Pas de pseudo → petit dialogue « Choisis un pseudo ». Image URL → m
 **Ajouter** avec collision de nom : dialogue avec champ nom prérempli
 (« Pendulum squat (2) ») et message « Tu as déjà X ».
 
+**Page de son exercice perso** (révisé le 2026-12-08) : Modifier et Supprimer
+dans un menu ⋯ (en haut à droite sur mobile, à côté du titre sur desktop) ;
+« Publier sur le marketplace » / « Dépublier » est un bouton pleine largeur en
+bas de la fiche (absent sur une copie) ; « Publié · N ajouts » sous le titre.
+
 **Création d'un exercice** (ajout du 2026-12-08) : interrupteur « Public » dans le
 formulaire de création (pas en modification). L'exercice est créé puis publié
 aussitôt via la même route que « Publier » : pseudo demandé dans le bloc s'il

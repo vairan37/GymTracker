@@ -79,13 +79,7 @@ function Row({
 }
 
 /** Desktop library: filters (left), the compact list (centre), the selected exercise's sheet (right). */
-export function LibraryDesk({
-  data,
-  userId,
-}: {
-  data: ExerciseLibrary;
-  userId: string | null;
-}) {
+export function LibraryDesk({ data }: { data: ExerciseLibrary }) {
   const now = new Date();
   const count = data.practised.length + data.othersTotal;
   const zoneLabel = data.zones.find((z) => z.key === data.zone)?.label;
@@ -184,7 +178,6 @@ export function LibraryDesk({
             templates={data.templates}
             unit={data.unit}
             closeHref={libraryHref(null, data.params)}
-            userId={userId}
           />
         </div>
       </div>

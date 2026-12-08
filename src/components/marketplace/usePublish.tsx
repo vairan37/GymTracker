@@ -13,14 +13,15 @@ import { requestPublish } from "./publishClient";
 
 type Ask = { kind: "pseudo" } | { kind: "similar"; similarTo: string } | { kind: "url_image" };
 
-/** Publish / unpublish on the user's own custom exercise; absent on a copy from the marketplace. */
-export function PublishToggle({ exerciseId, status }: { exerciseId: string; status: PublicationStatus }) {
+/**
+ * Publish / unpublish the user's own custom exercise. `dialogs` holds the
+ * questions publishing may ask (pseudo, look-alike, pasted image url): render it.
+ */
+export function usePublish(exerciseId: string, status: PublicationStatus) {
   const router = useRouter();
   const showToast = useToast();
   const [busy, setBusy] = useState(false);
   const [ask, setAsk] = useState<Ask | null>(null);
-
-  if (status.isCopy) return null;
 
   async function publish(force = false) {
     setBusy(true);
@@ -49,27 +50,8 @@ export function PublishToggle({ exerciseId, status }: { exerciseId: string; stat
     }
   }
 
-  return (
-    <div className="mt-2">
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={() => (status.published ? unpublish() : publish())}
-          disabled={busy}
-          className="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-border bg-surface py-2 text-sm font-medium disabled:opacity-50"
-        >
-          <Store className="h-4 w-4" /> {status.published ? "Dépublier" : "Publier"}
-        </button>
-        {status.published && (
-          <Link
-            href={`/marketplace/${exerciseId}`}
-            className="flex-1 truncate text-center text-sm text-muted"
-          >
-            {status.hidden ? "Masqué" : "Publié"} · {addsLabel(status.adds)}
-          </Link>
-        )}
-      </div>
-
+  const dialogs = (
+    <>
       <Modal open={ask?.kind === "pseudo"} onOpenChange={(o) => !o && setAsk(null)} title="Choisis un pseudo">
         <p className="mb-3 text-sm text-muted">Affiché sur tes exercices publiés.</p>
         <DisplayNameField initial={status.displayName} autoFocus onSaved={(name) => name && publish()} />
@@ -108,6 +90,41 @@ export function PublishToggle({ exerciseId, status }: { exerciseId: string; stat
           Modifier l&apos;exercice
         </Link>
       </Modal>
-    </div>
+    </>
+  );
+
+  return { publish: () => publish(), unpublish, busy, dialogs };
+}
+
+/** « Publié · 3 ajouts » (or « Masqué ») under a published exercise's title, opening its marketplace sheet. */
+export function PublicationLine({ exerciseId, status }: { exerciseId: string; status: PublicationStatus }) {
+  if (!status.published) return null;
+  return (
+    <Link href={`/marketplace/${exerciseId}`} className={status.hidden ? "text-sm text-red-500" : "text-sm text-muted"}>
+      {status.hidden ? "Masqué" : "Publié"} · {addsLabel(status.adds)}
+    </Link>
+  );
+}
+
+/** The bottom-of-page button on the user's own exercise: Publier sur le marketplace, or Dépublier. Absent on a copy. */
+export function PublishButton({ exerciseId, status }: { exerciseId: string; status: PublicationStatus }) {
+  const { publish, unpublish, busy, dialogs } = usePublish(exerciseId, status);
+  if (status.isCopy) return null;
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => (status.published ? unpublish() : publish())}
+        disabled={busy}
+        className={
+          status.published
+            ? "flex w-full items-center justify-center gap-1.5 rounded-full border border-border bg-surface py-2.5 text-sm font-semibold disabled:opacity-50"
+            : "flex w-full items-center justify-center gap-1.5 rounded-full bg-accent py-2.5 text-sm font-semibold text-accent-foreground active:scale-[0.98] transition-transform disabled:opacity-50"
+        }
+      >
+        <Store className="h-4 w-4" /> {status.published ? "Dépublier" : "Publier sur le marketplace"}
+      </button>
+      {dialogs}
+    </>
   );
 }

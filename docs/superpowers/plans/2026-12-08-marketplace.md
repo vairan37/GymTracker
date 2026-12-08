@@ -220,3 +220,6 @@ Validée par l'utilisateur après la vérification finale (avant merge).
 ### Task 19: « Public » à la création d'un exercice
 - `requestPublish` (`publishClient.ts`) partagé par `PublishToggle` et `CustomExerciseForm` ; `/exercises/new` passe `displayName`.
 - `DisplayNameField` n'est plus un `<form>` (il s'imbrique dans le formulaire de création).
+
+### Task 20: Menu ⋯ sur son exercice, Publier en bas
+- `CustomExerciseActions` devient un menu ⋯ (Modifier, Supprimer) ; `PublishToggle` remplacé par `usePublish` + `PublishButton` (bas de page) + `PublicationLine` (sous le titre).
