@@ -71,7 +71,7 @@ export function ExerciseSheet({
       />
       <h3 className="mt-3 flex items-center gap-2 font-heading text-lg font-bold">
         {detail.name}
-        {detail.ownerId && <CustomBadge />}
+        {detail.ownerId && <CustomBadge market={detail.publication?.isCopy} />}
       </h3>
       <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-semibold capitalize">
         <span className="rounded-pill bg-accent-100 px-2.5 py-1 text-accent-700">

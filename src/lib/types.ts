@@ -9,6 +9,8 @@ export type ExerciseSummary = {
   image: string;
   /** The user's own exercise (CustomExercise), not the catalogue. */
   isCustom?: boolean;
+  /** Added from the marketplace (tag « Market » instead of « Perso »). */
+  fromMarket?: boolean;
   /** Muscles also worked, when known (the editor's summary counts them for half). */
   secondaryMuscles?: string[];
 };

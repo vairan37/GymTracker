@@ -58,7 +58,7 @@ export default async function ExerciseDetailPage({
 
           <h1 className="mt-4 flex items-center gap-2 text-xl font-heading font-bold">
             {exercise.name}
-            {exercise.ownerId && <CustomBadge />}
+            {exercise.ownerId && <CustomBadge market={publication?.isCopy} />}
           </h1>
 
           {exercise.ownerId === userId && (

@@ -184,7 +184,7 @@ function ExerciseRow({
         <div className="min-w-0">
           <div className="flex min-w-0 items-center gap-1.5">
             <p className="truncate font-medium">{exercise.name}</p>
-            {exercise.isCustom && <CustomBadge />}
+            {exercise.isCustom && <CustomBadge market={exercise.fromMarket} />}
           </div>
           <p className="truncate text-sm text-muted">
             {exercise.target} · {exercise.equipment}

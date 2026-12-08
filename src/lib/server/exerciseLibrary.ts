@@ -5,6 +5,7 @@ import { getUserSetLogs } from "@/lib/server/userSetLogs";
 import { publicationStatus, type PublicationStatus } from "@/lib/server/marketplace";
 import { MUSCLE_ZONES, type MuscleZone } from "@/lib/stats";
 import { secondaryMusclesOf } from "@/lib/templates";
+import { originOf, originSelect } from "@/lib/exerciseOrigin";
 import {
   LIBRARY_PARAMS,
   practiceByExercise,
@@ -24,6 +25,7 @@ export type LibraryItem = {
   equipment: string;
   image: string;
   isCustom: boolean;
+  fromMarket: boolean;
   practice: Practice | null;
 };
 
@@ -83,7 +85,7 @@ export async function loadExerciseLibrary(userId: string | null, sp: Params, sel
     prisma.exercise.findMany({
       where,
       orderBy: { name: "asc" },
-      select: { id: true, name: true, target: true, bodyPart: true, equipment: true, image: true, ownerId: true },
+      select: { id: true, name: true, target: true, bodyPart: true, equipment: true, image: true, ...originSelect },
     }),
     prisma.exercise.count({ where: visible }),
     prisma.exercise.findMany({ where: visible, distinct: ["equipment"], select: { equipment: true }, orderBy: { equipment: "asc" } }),
@@ -109,7 +111,7 @@ export async function loadExerciseLibrary(userId: string | null, sp: Params, sel
     target: e.target,
     equipment: e.equipment,
     image: e.image,
-    isCustom: e.ownerId != null,
+    ...originOf(e),
     practice: practice.get(e.id) ?? null,
   }));
   const { practised, others } = splitPractised(items, practice);

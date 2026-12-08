@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import clsx from "clsx";
 import { ExerciseImage } from "@/components/exercises/ExerciseImage";
+import { CustomBadge } from "@/components/exercises/CustomBadge";
 import { useToast } from "@/components/system/ToastProvider";
 import { useMarketplaceAdd } from "@/components/marketplace/AddButton";
 import { groupLine } from "@/components/marketplace/labels";
@@ -36,15 +37,6 @@ export function useMarketplaceSearch(q: string) {
   /** Once added it is in the library: no longer offered from the marketplace. */
   const drop = useCallback((exerciseId: string) => setCards((all) => all.filter((c) => c.exerciseId !== exerciseId)), []);
   return { cards: query ? cards : [], drop };
-}
-
-/** Marks an exercise from the marketplace in the pickers (next to « Perso »). */
-export function MarketBadge() {
-  return (
-    <span className="shrink-0 rounded-full border border-accent px-1.5 py-px font-sans text-[10px] font-semibold uppercase tracking-wide text-accent">
-      Market
-    </span>
-  );
 }
 
 const STYLES = {
@@ -110,7 +102,7 @@ export function MarketplacePickRow({
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-1.5">
             <span className={clsx("truncate", variant === "pick" ? "font-semibold" : "font-medium")}>{card.name}</span>
-            <MarketBadge />
+            <CustomBadge market />
           </div>
           <span className={clsx("block truncate text-muted", style.sub)}>
             {groupLine(card.muscleGroup, card.equipment)} · {card.author}

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTestDb } from "@/test/sqlite";
 import { customExerciseSchema } from "@/lib/customExercises";
 import { createCustomExercise, type ExerciseImageRef } from "./customExercises";
+import { originOf, originSelect } from "@/lib/exerciseOrigin";
 import {
   MAX_PUBLISHED,
   addFromMarketplace,
@@ -557,5 +558,21 @@ describe("listMyPublications", () => {
     await publishExercise(db.prisma, "me", id, {});
     await db.prisma.exercise.update({ where: { id }, data: { deletedAt: new Date() } });
     expect(await listMyPublications(db.prisma, "me")).toEqual([]);
+  });
+});
+
+describe("exercise origin (Perso / Market tag)", () => {
+  it("tells a marketplace copy from the user's own exercise and the catalogue", async () => {
+    const src = await make("other", "Pendulum squat");
+    await publishExercise(db.prisma, "other", src, {});
+    const added = await addFromMarketplace(db.prisma, "me", src, { copyImage: async () => null });
+    if (!added.ok) throw new Error(added.reason);
+    const own = await make("me", "JM press Smith");
+
+    const origin = async (id: string) =>
+      originOf(await db.prisma.exercise.findUniqueOrThrow({ where: { id }, select: originSelect }));
+    expect(await origin(added.exerciseId)).toEqual({ isCustom: true, fromMarket: true });
+    expect(await origin(own)).toEqual({ isCustom: true, fromMarket: false });
+    expect(await origin("0652")).toEqual({ isCustom: false, fromMarket: false });
   });
 });

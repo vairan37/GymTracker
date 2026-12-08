@@ -201,7 +201,9 @@ du catalogue, ceux de l'utilisateur (tag « Perso ») et ceux du marketplace (ta
 30/100 par le serveur, un tri par nom cacherait les autres). Les exos Market
 n'apparaissent que pendant une recherche ; le filtre muscle ne s'y applique pas.
 Un tap copie l'exercice (dialogue de renommage si collision) puis l'ajoute à la
-séance ; il revient ensuite en « Perso ».
+séance. Un exercice ajouté depuis le marketplace garde le tag « Market »
+partout où « Perso » s'affiche (listes, sélecteurs, fiches), via `sourceId` ;
+si l'original disparaît (`sourceId` → null), il repasse en « Perso ».
 
 **Mobile — liste**
 ```

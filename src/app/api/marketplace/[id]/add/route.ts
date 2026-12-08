@@ -25,7 +25,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       where: { id: res.exerciseId },
       select: { id: true, name: true, category: true, bodyPart: true, equipment: true, target: true, image: true, secondaryMuscles: true },
     });
-    const exercise: ExerciseSummary = { ...e, isCustom: true, secondaryMuscles: secondaryMusclesOf(e.secondaryMuscles) };
+    const exercise: ExerciseSummary = { ...e, isCustom: true, fromMarket: true, secondaryMuscles: secondaryMusclesOf(e.secondaryMuscles) };
     return NextResponse.json({ ok: true, exerciseId: res.exerciseId, exercise });
   }
   switch (res.reason) {

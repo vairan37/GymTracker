@@ -96,7 +96,7 @@ export function CatalogRowView({
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-1.5">
           <span className="truncate font-medium">{exercise.name}</span>
-          {exercise.isCustom && <CustomBadge />}
+          {exercise.isCustom && <CustomBadge market={exercise.fromMarket} />}
         </div>
         <small className="block truncate text-[11px] text-muted">
           {present ? "déjà dans la séance" : `${exercise.target} · ${exercise.equipment}`}

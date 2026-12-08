@@ -55,7 +55,7 @@ function Row({
           >
             {item.name}
           </Link>
-          {item.isCustom && <CustomBadge />}
+          {item.isCustom && <CustomBadge market={item.fromMarket} />}
         </div>
         <small className="block truncate text-[11px] text-muted">
           {item.target} · {item.equipment}
