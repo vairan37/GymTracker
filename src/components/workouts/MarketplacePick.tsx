@@ -41,24 +41,25 @@ export function useMarketplaceSearch(q: string) {
   return { cards: query ? cards : [], drop };
 }
 
+/** Not in the library yet: dashed accent outline, and a « + » even on phones (added rows have none). */
 const STYLES = {
   // Phone picker (ExercisePicker).
   phone: {
-    row: "gap-3 rounded-xl border border-border bg-surface p-3",
+    row: "gap-2 rounded-xl border border-dashed border-accent/60 bg-surface p-3",
     image: "h-12 w-12 rounded-lg bg-background",
     size: 48,
     sub: "text-sm",
   },
   // Desktop workout editor (CatalogPanel).
   panel: {
-    row: "gap-2.5 rounded-xl bg-surface p-2 text-[13px]",
+    row: "gap-2.5 rounded-xl border border-dashed border-accent/60 bg-surface p-2 text-[13px]",
     image: "h-9 w-9 rounded-[9px] bg-panel",
     size: 36,
     sub: "text-[11px]",
   },
   // Desktop « Nouvelle séance » list.
   pick: {
-    row: "gap-3 rounded-xl p-2.5 text-[13px] hover:bg-surface",
+    row: "gap-3 rounded-xl border border-dashed border-accent/60 p-2.5 text-[13px] hover:bg-surface",
     image: "h-[52px] w-[52px] rounded-xl bg-surface",
     size: 52,
     sub: "text-[11px]",
@@ -122,7 +123,11 @@ export function MarketplacePickRow({
             <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-accent-100 text-accent-700">
               <Plus className="h-3.5 w-3.5" />
             </span>
-          ) : null}
+          ) : (
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground">
+              <Plus className="h-4 w-4" />
+            </span>
+          )}
         </button>
         <button
           type="button"

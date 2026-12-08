@@ -207,6 +207,9 @@ si l'original disparaît (`sourceId` → null), il repasse en « Perso ».
 Chaque ligne Market a un bouton « i » : la fiche complète du marketplace (auteur,
 ajouts, instructions, Signaler) avant d'ajouter, servie par `GET /api/marketplace/[id]`
 (plein écran sur mobile, dialogue sur desktop), avec « Ajouter cet exercice ».
+Un exo Market pas encore ajouté se distingue d'un exo Market déjà dans la
+bibliothèque : contour pointillé orange, et un « + » (aussi sur mobile, où les
+lignes ajoutées n'en ont pas).
 
 **Mobile — liste**
 ```
