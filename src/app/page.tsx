@@ -5,6 +5,7 @@ import { nameFromEmail } from "@/lib/user";
 import {
   volumeOf,
   computeStreakWeeks,
+  loggedSessionDays,
   inRange,
   latestPrInRange,
   periodRange,
@@ -62,7 +63,8 @@ export default async function HomePage() {
   // Days and weeks on a Paris wall clock (the server runs in UTC).
   const weekDays = weekStrip(sessionDays, today).map((d, i) => ({ ...d, label: WEEKDAY_SHORT[i] }));
 
-  const streakWeeks = computeStreakWeeks(sessionDays, user.weeklyGoal, today);
+  // Only sessions with a logged set: an empty started one would stretch the streak.
+  const streakWeeks = computeStreakWeeks(loggedSessionDays(sessions, logs), user.weeklyGoal, today);
   // The same 30 Paris days as the stats' "30j" period.
   const last30d = periodRange("30j", today);
   const sessionsLast30d = sessionDays.filter((d) => inRange(d, last30d)).length;

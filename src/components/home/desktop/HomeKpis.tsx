@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { KpiCard } from "@/components/desktop/KpiCard";
 import { useStatsView } from "@/components/stats/StatsDataProvider";
 import { formatLoad, formatShortDate, formatVolume } from "@/components/stats/format";
-import { computeStreakWeeks, latestPrInRange, periodRange, periodTotals, type PeriodKey } from "@/lib/stats";
+import { computeStreakWeeks, latestPrInRange, periodRange, periodTotals, sessionSummaries, type PeriodKey } from "@/lib/stats";
 import { SIDE_LABELS } from "@/lib/sets";
 import { trendPercent } from "@/lib/trend";
 
@@ -20,7 +20,12 @@ export function HomeKpis() {
     const sessionDays = Object.values(dataset.sessions).map((s) => new Date(s.day));
     return {
       totals: periodTotals(allRows, sessionDays, range, previous, bw),
-      streak: computeStreakWeeks(sessionDays, dataset.user.weeklyGoal, today),
+      // Only sessions with a logged set, like the stats: an empty started one would stretch the streak.
+      streak: computeStreakWeeks(
+        sessionSummaries(allRows, bw).map((s) => s.day),
+        dataset.user.weeklyGoal,
+        today
+      ),
       pr: latestPrInRange(allRows, periodRange("tout", today), bw),
     };
   }, [allRows, dataset, range, previous, bw, today]);

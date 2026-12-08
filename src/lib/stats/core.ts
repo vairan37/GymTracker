@@ -61,6 +61,19 @@ export function volumeOf(
 }
 
 /**
+ * Days of the sessions with at least one logged set (the workout's date, or
+ * its createdAt if undated). A session started then left empty doesn't
+ * count, as in the stats' weekly chart: it would stretch a streak.
+ */
+export function loggedSessionDays(
+  sessions: readonly { id: string; date: Date | null; createdAt: Date }[],
+  logs: readonly { workoutId: string }[]
+): Date[] {
+  const logged = new Set(logs.map((l) => l.workoutId));
+  return sessions.filter((s) => logged.has(s.id)).map((s) => s.date ?? s.createdAt);
+}
+
+/**
  * Consecutive weeks where the session count meets `weeklyGoal`, going back
  * from the current week. The current week counts once reached, and while it
  * isn't it doesn't break the streak: it hasn't failed yet. The streak only
