@@ -4,7 +4,8 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Check, ChevronRight, Timer } from "lucide-react";
+import { Check, ChevronRight, CloudOff, Timer } from "lucide-react";
+import { useLiveQuery } from "dexie-react-hooks";
 import {
   REST_ADJUST_MS,
   adjustRest,
@@ -17,6 +18,8 @@ import {
 import { useSessionProgress, type Bead } from "@/lib/sessionProgress";
 import { useIsDesktop } from "@/lib/useIsDesktop";
 import { hideIslandOnDesk } from "@/lib/deskSession";
+import { useOnlineStatus } from "@/lib/offline/useOnlineStatus";
+import { pendingCount } from "@/lib/offline/sync";
 
 /** How long "Repos terminé" stays up before the island goes away. */
 const DONE_LINGER_MS = 4000;
@@ -92,6 +95,21 @@ function Beads({ beads, selected, onSelect }: { beads: Bead[]; selected: number;
 }
 
 /**
+ * Whether the island is on screen (a rest running, or the beads of the
+ * session page). The sync pill steps aside then: offline shows in the
+ * island instead (see SyncIndicator).
+ */
+export function useIslandShown(): boolean {
+  const timer = useRestTimer();
+  const pathname = usePathname();
+  const session = useSessionProgress();
+  const isDesktop = useIsDesktop();
+  const beads = !!session && session.href === pathname && session.beads.length > 0;
+  if (!timer && !beads) return false;
+  return !hideIslandOnDesk({ isDesktop, pathname, timerHref: timer?.href, sessionHref: session?.href });
+}
+
+/**
  * Rest countdown as a black pill at the top centre, in the spirit of a
  * "dynamic island": compact while counting, tap to expand into -15 s /
  * +15 s / Passer. Lives in the root layout so it follows the lifter across
@@ -110,6 +128,10 @@ export function RestIsland() {
   const collapsedRef = useRef<HTMLDivElement>(null);
   const [collapsedWidth, setCollapsedWidth] = useState<number | null>(null);
   const notifiedFor = useRef<number | null>(null);
+  // Offline: a neutral cloud in the closed island, the details (yellow,
+  // like the sync pill) once opened.
+  const online = useOnlineStatus();
+  const pending = useLiveQuery(() => pendingCount(), [], 0);
 
   useEffect(() => {
     const el = collapsedRef.current;
@@ -192,7 +214,7 @@ export function RestIsland() {
           // only snaps to 28 px at the very end of the transition).
           isExpanded
             ? "h-[7.5rem] w-[min(20rem,calc(100vw-2rem))] rounded-[1.75rem]"
-            : clsx("h-9 rounded-[18px]", !beads && "w-36"),
+            : clsx("h-9 rounded-[18px]", !beads && (online ? "w-36" : "w-44")),
           done && "text-accent"
         )}
       >
@@ -208,7 +230,15 @@ export function RestIsland() {
                 <Ring value={value} size={40} stroke={4} />
               </span>
               <div className="shrink-0">
-                <p className="text-xs text-white/60">{done ? "C'est reparti" : "Repos"}</p>
+                <p className="flex items-center gap-1.5 text-xs text-white/60">
+                  {done ? "C'est reparti" : "Repos"}
+                  {!online && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-1.5 py-px font-medium text-amber-400">
+                      <CloudOff aria-hidden className="h-3 w-3" />
+                      Hors ligne{pending > 0 && ` · ${pending} en attente`}
+                    </span>
+                  )}
+                </p>
                 <p className="font-heading text-2xl font-bold tabular-nums leading-tight text-white">
                   {done ? "Terminé" : formatRest(remaining)}
                 </p>
@@ -273,7 +303,7 @@ export function RestIsland() {
                 role="timer"
                 aria-live="off"
                 aria-label={label}
-                className={clsx("flex shrink-0 items-center gap-2", beads ? "pl-0.5 pr-2" : "w-full justify-between")}
+                className={clsx("flex items-center gap-2", beads ? "shrink-0 pl-0.5 pr-2" : "min-w-0 flex-1 justify-between")}
               >
                 <span className="text-accent">
                   {done ? <Timer className="h-5 w-5" /> : <Ring value={value} size={22} stroke={3} />}
@@ -285,6 +315,12 @@ export function RestIsland() {
             )}
             {timer && beads && <span aria-hidden className="mr-2.5 h-4 w-px shrink-0 bg-white/25" />}
             {beads && <Beads beads={beads.beads} selected={beads.selected} onSelect={beads.onSelect} />}
+            {!online && (
+              <>
+                {(timer || beads) && <span aria-hidden className={clsx("h-4 w-px shrink-0 bg-white/25", beads ? "ml-2.5 mr-2" : "")} />}
+                <CloudOff role="img" aria-label="Hors ligne" className="h-4 w-4 shrink-0 text-white/60" />
+              </>
+            )}
           </div>
         )}
       </div>
