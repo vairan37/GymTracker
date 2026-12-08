@@ -1,5 +1,3 @@
-import Link from "next/link";
-import { X } from "lucide-react";
 import { DesktopTopBar } from "@/components/desktop/DesktopTopBar";
 import { DeskCard } from "@/components/desktop/DeskCard";
 import { MarketplaceTabs } from "@/components/marketplace/MarketplaceTabs";
@@ -22,13 +20,10 @@ export function marketplaceHref(exerciseId: string | null, params: Record<string
 export function MarketplaceDesk({
   cards,
   selected,
-  explicit,
   params,
 }: {
   cards: Card[];
   selected: MarketplaceDetail | null;
-  /** The sheet was chosen in the URL, not defaulted to the first card. */
-  explicit: boolean;
   params: Record<string, string>;
 }) {
   return (
@@ -72,19 +67,7 @@ export function MarketplaceDesk({
           <DeskCard className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
             {selected ? (
               <>
-                <div className="mb-3 flex items-center justify-between">
-                  <h2 className="text-sm font-semibold">Fiche</h2>
-                  {explicit && (
-                    <Link
-                      href={marketplaceHref(null, params)}
-                      scroll={false}
-                      aria-label="Fermer la fiche"
-                      className="rounded-[8px] p-1 text-muted hover:bg-surface"
-                    >
-                      <X className="h-4 w-4" />
-                    </Link>
-                  )}
-                </div>
+                <h2 className="mb-3 text-sm font-semibold">Fiche</h2>
                 <MarketplaceSheet
                   detail={selected}
                   imageClassName="aspect-square w-full rounded-2xl object-cover bg-surface"

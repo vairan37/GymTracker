@@ -37,7 +37,7 @@ export default async function MarketplaceExercisePage({ params }: PageProps<"/ma
         </div>
       </div>
       <div className="hidden lg:block">
-        {!phone && <MarketplaceDesk cards={cards} selected={detail} explicit params={{}} />}
+        {!phone && <MarketplaceDesk cards={cards} selected={detail} params={{}} />}
       </div>
     </>
   );

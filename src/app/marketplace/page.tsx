@@ -63,7 +63,7 @@ export default async function MarketplacePage({ searchParams }: PageProps<"/mark
       </div>
       <div className="hidden lg:block">
         {!phone && (
-          <MarketplaceDesk cards={cards} selected={selected} explicit={ex != null} params={filterParams(filters)} />
+          <MarketplaceDesk cards={cards} selected={selected} params={filterParams(filters)} />
         )}
       </div>
     </>
