@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { DeskCard } from "@/components/desktop/DeskCard";
 import { KpiCard } from "@/components/desktop/KpiCard";
 import {
+  computeStreakWeeks,
   countSets,
   equipmentGroupSplit,
   exercisesBySession,
@@ -45,14 +46,15 @@ export function SessionsDesk() {
       sessions: sessionSummaries(rows, bw),
       exercises: exercisesBySession(rows),
       prs: prsBySession(allRows, bw),
+      // Sessions with at least one set, like the chart below: an empty started session doesn't count.
+      streak: computeStreakWeeks(sessionDays, goal, today),
     };
   }, [allRows, rows, range, previous, firstDay, today, bw, goal]);
 
   if (dataset.sets.length === 0) return <EmptyState />;
 
   const { totals } = data;
-  const finished = data.goalWeeks.filter((w) => !w.inProgress);
-  const reached = finished.filter((w) => w.reached).length;
+  const { streak } = data;
   const over = previous ? `sur ${PERIOD_TEXT[period]}` : "au total";
   const average = totals.sessions > 0 ? totals.volume / totals.sessions : 0;
   const prevAverage = totals.prevSessions && totals.prevVolume != null ? totals.prevVolume / totals.prevSessions : null;
@@ -66,7 +68,11 @@ export function SessionsDesk() {
           detail={over}
           trend={totals.prevSessions == null ? null : trendPercent(totals.sessions, totals.prevSessions)}
         />
-        <KpiCard label="Objectif atteint" value={`${reached} / ${finished.length}`} detail="semaines terminées" />
+        <KpiCard
+          label="Série en cours"
+          value={`${streak} sem.`}
+          detail={`semaine${streak !== 1 ? "s" : ""} validée${streak !== 1 ? "s" : ""} d'affilée`}
+        />
         <KpiCard
           label="Volume moyen"
           value={formatVolume(average, unit)}
