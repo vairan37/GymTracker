@@ -6,27 +6,25 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, Check, Plus } from "lucide-react";
 import clsx from "clsx";
 import { useToast } from "@/components/system/ToastProvider";
+import type { ExerciseSummary } from "@/lib/types";
 import { Modal } from "./Modal";
 
 /**
  * Adds a marketplace exercise to the user's library. When they already have
  * a close name, asks for another one (prefilled with the original, selected).
+ * `dialog` must be rendered for that question to show.
  */
-export function AddButton({
+export function useMarketplaceAdd({
   exerciseId,
   name,
-  added,
-  variant,
+  onAdded,
 }: {
   exerciseId: string;
   name: string;
-  added: boolean;
-  variant: "icon" | "full";
+  onAdded: (data: { exerciseId: string; exercise: ExerciseSummary }) => void;
 }) {
-  const router = useRouter();
   const showToast = useToast();
   const [busy, setBusy] = useState(false);
-  const [newId, setNewId] = useState<string | null>(null);
   const [rename, setRename] = useState<{ similarTo: string; value: string; error: string | null } | null>(null);
 
   async function add(customName?: string) {
@@ -40,9 +38,7 @@ export function AddButton({
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
         setRename(null);
-        setNewId(data.exerciseId);
-        showToast("Ajouté à ta bibliothèque");
-        router.refresh();
+        onAdded(data);
       } else if (data.reason === "similar") {
         setRename((r) => ({ similarTo: data.similarTo, value: r?.value ?? name, error: r ? data.error : null }));
       } else if (rename && data.reason === "invalid_name") {
@@ -56,8 +52,6 @@ export function AddButton({
       setBusy(false);
     }
   }
-
-  const done = added || newId != null;
 
   const dialog = (
     <Modal open={rename != null} onOpenChange={(open) => !open && setRename(null)} title="Choisis un autre nom">
@@ -94,6 +88,35 @@ export function AddButton({
       )}
     </Modal>
   );
+
+  return { add: () => add(), busy, dialog };
+}
+
+/** The marketplace's add button (card icon or full-width on the sheet). */
+export function AddButton({
+  exerciseId,
+  name,
+  added,
+  variant,
+}: {
+  exerciseId: string;
+  name: string;
+  added: boolean;
+  variant: "icon" | "full";
+}) {
+  const router = useRouter();
+  const showToast = useToast();
+  const [newId, setNewId] = useState<string | null>(null);
+  const { add, busy, dialog } = useMarketplaceAdd({
+    exerciseId,
+    name,
+    onAdded: (data) => {
+      setNewId(data.exerciseId);
+      showToast("Ajouté à ta bibliothèque");
+      router.refresh();
+    },
+  });
+  const done = added || newId != null;
 
   if (variant === "icon") {
     return (

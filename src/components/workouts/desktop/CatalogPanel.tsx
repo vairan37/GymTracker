@@ -10,6 +10,7 @@ import { CustomBadge } from "@/components/exercises/CustomBadge";
 import { useIsDesktop } from "@/lib/useIsDesktop";
 import { bodyPartLabel } from "@/lib/bodyPartLabels";
 import type { ExerciseSummary } from "@/lib/types";
+import { MarketplaceResults } from "../MarketplaceResults";
 
 export const CATALOG_PREFIX = "catalog:";
 
@@ -236,6 +237,7 @@ export function CatalogPanel({
           ))}
         </ul>
       )}
+      {tab === "catalogue" && <MarketplaceResults compact q={q} onAdd={onAdd} />}
     </DeskCard>
   );
 }

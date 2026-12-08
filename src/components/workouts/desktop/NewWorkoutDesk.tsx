@@ -13,6 +13,7 @@ import { EQUIPMENT_GROUPS, equipmentGroupOf } from "@/lib/stats";
 import { parisTodayIso } from "@/lib/dates";
 import { createCta } from "@/lib/deskSession";
 import type { ExerciseSummary } from "@/lib/types";
+import { MarketplaceResults } from "../MarketplaceResults";
 
 type Mode = "muscles" | "exercises";
 
@@ -312,6 +313,11 @@ export function NewWorkoutDesk({ bodyParts }: { bodyParts: string[] }) {
                 </li>
               );
             })}
+            {mode === "exercises" && (
+              <li>
+                <MarketplaceResults compact q={q} onAdd={(ex) => !picked.has(ex.id) && togglePick(ex)} />
+              </li>
+            )}
           </ul>
         </DeskCard>
       </div>

@@ -5,6 +5,7 @@ import { ExerciseImage } from "@/components/exercises/ExerciseImage";
 import { CustomBadge } from "@/components/exercises/CustomBadge";
 import { Info } from "lucide-react";
 import { ExerciseDetailSheet } from "./ExerciseDetailSheet";
+import { MarketplaceResults } from "./MarketplaceResults";
 import type { ExerciseSummary } from "@/lib/types";
 
 export function ExercisePicker({
@@ -153,6 +154,7 @@ export function ExercisePicker({
             </li>
           ))}
         </ul>
+        <MarketplaceResults q={q} onAdd={onAdd} />
       </div>
 
       {detailsFor && (

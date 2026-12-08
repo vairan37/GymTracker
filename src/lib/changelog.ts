@@ -23,6 +23,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "2026-12-08",
     changes: [
       "Marketplace : publie tes exercices perso et ajoute ceux des autres à ta bibliothèque",
+      "En créant une séance, la recherche propose aussi les exercices du marketplace",
       "Pseudo dans les réglages, affiché sur tes exercices publiés",
     ],
   },
