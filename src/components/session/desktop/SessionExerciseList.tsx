@@ -46,7 +46,7 @@ export function SessionExerciseList({
                 >
                   {state === "done" && !isOn ? <Check className="h-3 w-3" /> : i + 1}
                 </span>
-                <span className="min-w-0 flex-1 truncate">{it.exercise.name}</span>
+                <span className="min-w-0 flex-1 truncate" title={it.exercise.name}>{it.exercise.name}</span>
                 <span className="font-mono text-xs text-muted tabular-nums">
                   {done}/{it.plannedSets}
                 </span>

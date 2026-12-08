@@ -1,4 +1,5 @@
 import { Fragment } from "react";
+import clsx from "clsx";
 import { ArrowRight } from "lucide-react";
 import { DeskCard } from "@/components/desktop/DeskCard";
 import { formatNumber } from "@/components/stats/format";
@@ -28,9 +29,9 @@ function Side({ steps }: { steps: Array<{ reps: number | null; weight: number | 
 }
 
 /** Desktop live session, right column: how the exercise went last time. */
-export function LastTimeCard({ history }: { history: HistorySet[] }) {
+export function LastTimeCard({ history, className }: { history: HistorySet[]; className?: string }) {
   return (
-    <DeskCard title="La dernière fois" className="flex flex-col gap-2">
+    <DeskCard title="La dernière fois" className={clsx("flex flex-col gap-2", className)}>
       {history.length === 0 ? (
         <p className="mt-2 text-[13px] text-muted">Jamais fait</p>
       ) : (

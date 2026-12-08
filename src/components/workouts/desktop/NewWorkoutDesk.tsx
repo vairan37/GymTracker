@@ -34,13 +34,14 @@ export function NewWorkoutDesk({ templates, bodyParts }: { templates: TemplateOp
   const [mode, setMode] = useState<CreateMode>("muscles");
   const [muscles, setMuscles] = useState<string[]>([]);
   const [candidates, setCandidates] = useState<ExerciseSummary[]>([]);
-  const [unchecked, setUnchecked] = useState<Set<string>>(new Set());
+  const [checked, setChecked] = useState<Set<string>>(new Set());
   const [q, setQ] = useState("");
   const [templateId, setTemplateId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Proposed exercises follow the chosen muscles; all checked by default.
+  // Proposed exercises follow the chosen muscles (hundreds for some: none
+  // pre-checked, the API takes 50 at most). Checks of muscles still chosen stay.
   const muscleKey = muscles.join(",");
   useEffect(() => {
     if (!muscleKey) return;
@@ -49,7 +50,8 @@ export function NewWorkoutDesk({ templates, bodyParts }: { templates: TemplateOp
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error("failed"))))
       .then((data: { exercises: ExerciseSummary[] }) => {
         setCandidates(data.exercises);
-        setUnchecked(new Set());
+        const ids = new Set(data.exercises.map((ex) => ex.id));
+        setChecked((prev) => new Set([...prev].filter((id) => ids.has(id))));
       })
       .catch((e: unknown) => {
         if ((e as Error).name !== "AbortError") setError("Impossible de charger les exercices. Réessaie.");
@@ -62,7 +64,7 @@ export function NewWorkoutDesk({ templates, bodyParts }: { templates: TemplateOp
     const query = q.trim().toLowerCase();
     return query ? candidates.filter((ex) => ex.name.toLowerCase().includes(query)) : candidates;
   }, [candidates, q, muscleKey]);
-  const checkedIds = muscleKey ? candidates.filter((ex) => !unchecked.has(ex.id)).map((ex) => ex.id) : [];
+  const checkedIds = muscleKey ? candidates.filter((ex) => checked.has(ex.id)).map((ex) => ex.id) : [];
 
   const template = templates.find((t) => t.id === templateId) ?? null;
   const cta = createCta(mode, { checkedCount: checkedIds.length, templateName: template?.name ?? null, name });
@@ -72,7 +74,7 @@ export function NewWorkoutDesk({ templates, bodyParts }: { templates: TemplateOp
   }
 
   function toggleExercise(id: string) {
-    setUnchecked((prev) => {
+    setChecked((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
@@ -118,7 +120,7 @@ export function NewWorkoutDesk({ templates, bodyParts }: { templates: TemplateOp
   }
 
   return (
-    <form onSubmit={handleCreate} className="flex min-h-[calc(100dvh-2rem)] flex-col gap-4">
+    <form onSubmit={handleCreate} className="flex h-[calc(100dvh-2rem)] min-h-[640px] flex-col gap-4">
       <DesktopTopBar
         title="Nouvelle séance"
         actions={
@@ -130,8 +132,8 @@ export function NewWorkoutDesk({ templates, bodyParts }: { templates: TemplateOp
           </Link>
         }
       />
-      <div className="grid flex-1 grid-cols-[400px_minmax(0,1fr)] gap-4">
-        <DeskCard className="flex flex-col gap-5">
+      <div className="grid min-h-0 flex-1 grid-cols-[400px_minmax(0,1fr)] gap-4">
+        <DeskCard className="flex min-h-0 flex-col gap-5 overflow-y-auto">
           <label className="block">
             <span className="mb-1.5 block text-xs font-semibold text-muted">Nom</span>
             <input
@@ -219,7 +221,7 @@ export function NewWorkoutDesk({ templates, bodyParts }: { templates: TemplateOp
           </button>
         </DeskCard>
 
-        <DeskCard className="flex flex-col gap-3">
+        <DeskCard className="flex min-h-0 flex-col gap-3">
           {mode === "muscles" && (
             <>
               <div className="flex items-center justify-between">
@@ -249,8 +251,8 @@ export function NewWorkoutDesk({ templates, bodyParts }: { templates: TemplateOp
               {muscleKey && (
                 <>
                   <div className="mt-2 flex items-center justify-between gap-3">
-                    <h2 className="text-sm font-semibold">Exercices proposés</h2>
-                    <label className="flex w-64 items-center gap-2 rounded-xl bg-surface px-3 py-2 text-[13px]">
+                    <h2 className="whitespace-nowrap text-sm font-semibold">Exercices proposés</h2>
+                    <label className="flex w-64 min-w-0 shrink items-center gap-2 rounded-xl bg-surface px-3 py-2 text-[13px]">
                       <Search className="h-4 w-4 text-muted" />
                       <input
                         value={q}
@@ -260,9 +262,9 @@ export function NewWorkoutDesk({ templates, bodyParts }: { templates: TemplateOp
                       />
                     </label>
                   </div>
-                  <ul className="flex flex-col">
+                  <ul className="-mx-1 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-1">
                     {shown.map((ex) => {
-                      const on = !unchecked.has(ex.id);
+                      const on = checked.has(ex.id);
                       return (
                         <li key={ex.id}>
                           <button
@@ -270,8 +272,8 @@ export function NewWorkoutDesk({ templates, bodyParts }: { templates: TemplateOp
                             aria-pressed={on}
                             onClick={() => toggleExercise(ex.id)}
                             className={clsx(
-                              "flex w-full items-center gap-3 rounded-xl p-2.5 text-left text-[13px] even:bg-surface",
-                              !on && "opacity-50"
+                              "flex w-full items-center gap-3 rounded-xl p-2.5 text-left text-[13px]",
+                              on ? "bg-accent-100" : "hover:bg-surface"
                             )}
                           >
                             <ExerciseImage

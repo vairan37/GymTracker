@@ -73,7 +73,7 @@ export function ActiveSessionDesk({
         }
       />
       {syncBanner}
-      <div className="grid flex-1 grid-cols-[230px_minmax(0,1fr)] gap-4 xl:grid-cols-[250px_minmax(0,1fr)_280px]">
+      <div className="grid flex-1 grid-cols-[260px_minmax(0,1fr)] gap-4 xl:grid-cols-[300px_minmax(0,1fr)_300px] 2xl:grid-cols-[340px_minmax(0,1fr)_340px]">
         <SessionExerciseList
           items={workout.exercises}
           doneByExercise={doneByExercise}
@@ -100,7 +100,8 @@ export function ActiveSessionDesk({
         {/* Below 1280 px the right column becomes a row under the two others. */}
         <div className="col-span-2 grid grid-cols-3 gap-4 xl:col-span-1 xl:flex xl:flex-col">
           <RestCard restSeconds={userRestSeconds} />
-          {current && <LastTimeCard history={current.lastTime} />}
+          {/* Fills the column so its cards reach the bottom of the row. */}
+          {current && <LastTimeCard history={current.lastTime} className="xl:flex-1" />}
           {current && <ProgressionCard history={current.liftHistory} />}
         </div>
       </div>

@@ -13,14 +13,18 @@ describe("durée de la séance", () => {
 });
 
 describe("barres de progression", () => {
-  it("ignore les séances sans 1RM et ramène au maximum", () => {
+  it("ignore les séances sans 1RM, étale entre le minimum et le maximum", () => {
     expect(
       progressionBars([
         { load: 50, oneRepMax: null },
         { load: 50, oneRepMax: 60 },
         { load: 55, oneRepMax: 30 },
+        { load: 55, oneRepMax: 45 },
       ])
-    ).toEqual([1, 0.5]);
+    ).toEqual([1, 0.15, 0.575]);
+  });
+  it("toutes égales : pleine hauteur", () => {
+    expect(progressionBars([{ load: 1, oneRepMax: 50 }, { load: 1, oneRepMax: 50 }])).toEqual([1, 1]);
   });
   it("garde les n dernières", () => {
     const h = Array.from({ length: 10 }, (_, i) => ({ load: i, oneRepMax: i + 1 }));

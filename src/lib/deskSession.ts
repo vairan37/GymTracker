@@ -12,12 +12,21 @@ export function elapsedMinutes(createdAts: readonly string[], now: number): numb
   return Math.max(0, Math.floor((now - start) / 60_000));
 }
 
-/** Last `n` 1RM estimates, scaled to 0–1 against the highest of them. */
+/** Shortest bar, so the lowest session still shows. */
+const MIN_BAR = 0.15;
+
+/**
+ * Last `n` 1RM estimates as bar heights, spread between the lowest (0.15)
+ * and the highest (1): 1RMs vary by a few kilos, scaled from zero they would
+ * all look the same height.
+ */
 export function progressionBars(history: readonly LiftPoint[], n = 8): number[] {
   const values = history.flatMap((p) => (p.oneRepMax == null ? [] : [p.oneRepMax])).slice(-n);
-  const max = Math.max(0, ...values);
-  if (max <= 0) return [];
-  return values.map((v) => v / max);
+  if (values.length === 0) return [];
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  if (max === min) return values.map(() => 1);
+  return values.map((v) => Math.round((MIN_BAR + ((1 - MIN_BAR) * (v - min)) / (max - min)) * 1000) / 1000);
 }
 
 /**
