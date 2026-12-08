@@ -193,6 +193,47 @@ export async function listMarketplace(prisma: PrismaClient, userId: string, f: M
   return cards.slice(0, MARKETPLACE_PAGE);
 }
 
+/** At most this many marketplace results in the exercise picker. */
+export const PICKER_RESULTS = 10;
+
+/**
+ * Listed exercises matching `q` that the user could add: not their own, not
+ * already in their library. Most added first. Nothing for an empty query.
+ */
+export async function searchMarketplace(
+  prisma: PrismaClient,
+  userId: string,
+  q: string,
+  limit = PICKER_RESULTS
+): Promise<MarketplaceCard[]> {
+  const query = q.trim();
+  if (!query) return [];
+  const rows = await prisma.customExercise.findMany({
+    where: { ...listedWhere(), name: { contains: query }, ownerId: { not: userId } },
+    orderBy: { publishedAt: "desc" },
+    select: cardSelect,
+  });
+  const stats = await addStats(prisma, userId, rows.map((r) => r.id));
+  return rows
+    .map((r) => toCard(r, userId, stats))
+    .filter((c) => !c.added)
+    .sort((a, b) => b.adds - a.adds)
+    .slice(0, limit);
+}
+
+export type MyPublication = MarketplaceCard & { hidden: boolean };
+
+/** The user's own published exercises, hidden ones included, newest first. */
+export async function listMyPublications(prisma: PrismaClient, userId: string): Promise<MyPublication[]> {
+  const rows = await prisma.customExercise.findMany({
+    where: { ownerId: userId, publishedAt: { not: null }, exercise: { deletedAt: null } },
+    orderBy: { publishedAt: "desc" },
+    select: cardSelect,
+  });
+  const stats = await addStats(prisma, userId, rows.map((r) => r.id));
+  return rows.map((r) => ({ ...toCard(r, userId, stats), hidden: r.hiddenAt != null }));
+}
+
 /** A listed exercise (or the user's own published one, even hidden), or null. */
 export async function getMarketplaceExercise(
   prisma: PrismaClient,
