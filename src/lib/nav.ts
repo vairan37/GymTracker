@@ -15,9 +15,9 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "Accueil", icon: "home", exact: true },
   // The exercise library opens from the Séances page menu.
   { href: "/workouts", label: "Séances", icon: "workouts", also: ["/exercises"] },
-  { href: "/marketplace", label: "Marketplace", shortLabel: "Market", icon: "marketplace" },
   // Active on every /stats/* page.
   { href: "/stats", label: "Stats", icon: "stats" },
+  { href: "/marketplace", label: "Marketplace", shortLabel: "Market", icon: "marketplace" },
   { href: "/account", label: "Profil", icon: "account" },
 ];
 
