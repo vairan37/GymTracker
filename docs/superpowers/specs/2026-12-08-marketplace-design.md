@@ -204,6 +204,9 @@ Un tap copie l'exercice (dialogue de renommage si collision) puis l'ajoute à la
 séance. Un exercice ajouté depuis le marketplace garde le tag « Market »
 partout où « Perso » s'affiche (listes, sélecteurs, fiches), via `sourceId` ;
 si l'original disparaît (`sourceId` → null), il repasse en « Perso ».
+Chaque ligne Market a un bouton « i » : la fiche complète du marketplace (auteur,
+ajouts, instructions, Signaler) avant d'ajouter, servie par `GET /api/marketplace/[id]`
+(plein écran sur mobile, dialogue sur desktop), avec « Ajouter cet exercice ».
 
 **Mobile — liste**
 ```

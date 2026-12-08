@@ -5,7 +5,16 @@ import { ReportButton } from "./ReportButton";
 import { addsLabel, groupLine } from "./labels";
 
 /** A published exercise's sheet: shared by the phone page and the desktop side column. */
-export function MarketplaceSheet({ detail, imageClassName }: { detail: MarketplaceDetail; imageClassName?: string }) {
+export function MarketplaceSheet({
+  detail,
+  imageClassName,
+  action,
+}: {
+  detail: MarketplaceDetail;
+  imageClassName?: string;
+  /** Replaces « Ajouter à ma bibliothèque » (the pickers add to the workout instead). */
+  action?: React.ReactNode;
+}) {
   const steps = detail.instructions
     .split("\n") // one step per line, as toExerciseColumns does
     .map((s) => s.trim())
@@ -27,7 +36,7 @@ export function MarketplaceSheet({ detail, imageClassName }: { detail: Marketpla
 
       {!detail.mine && (
         <div className="mt-4">
-          <AddButton exerciseId={detail.exerciseId} name={detail.name} added={detail.added} variant="full" />
+          {action ?? <AddButton exerciseId={detail.exerciseId} name={detail.name} added={detail.added} variant="full" />}
         </div>
       )}
 

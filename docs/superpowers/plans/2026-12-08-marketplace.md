@@ -213,3 +213,6 @@ Validée par l'utilisateur après la vérification finale (avant merge).
 ### Task 17: Tag « Market » sur les exercices ajoutés depuis le marketplace
 - `originSelect` / `originOf` dans `src/lib/exerciseOrigin.ts` (test « exercise origin » dans `marketplace.test.ts`) ; `ExerciseSummary.fromMarket`, `LibraryItem.fromMarket`.
 - `CustomBadge({ market })` : « Market » (contour) ou « Perso » (plein), utilisé partout.
+
+### Task 18: Fiche « i » des exercices Market dans les sélecteurs
+- `GET /api/marketplace/[id]` (`getMarketplaceExercise`, déjà testé pour les droits) ; `MarketplaceSheet` accepte une `action` ; `MarketplacePickSheet` (écran mobile / dialogue desktop).
