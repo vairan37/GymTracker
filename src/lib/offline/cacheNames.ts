@@ -11,7 +11,7 @@ export const EXERCISES_API_CACHE = "gymtracker-exercises-api";
  */
 export const WORKOUT_MEDIA_CACHE = "gymtracker-workout-media";
 
-/** HTML of the /stats pages. They carry no user data — the stats come from IndexedDB. */
+/** HTML of the /stats pages. No workout data in them (the stats come from IndexedDB), only the theme. */
 export const STATS_PAGES_CACHE = "gymtracker-stats-pages";
 
 /** HTML of the client shells read from IndexedDB: home, lists, running session. */

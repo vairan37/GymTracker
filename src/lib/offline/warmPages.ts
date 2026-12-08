@@ -70,7 +70,7 @@ async function warmWorkoutMedia() {
 /**
  * Puts the HTML of every stats page this user can reach into the service
  * worker's cache, so a detail page never opened online still opens offline.
- * Pages already cached are skipped; the HTML holds no user data.
+ * Pages already cached are skipped; the HTML holds no workout data (only the theme).
  */
 async function warmStatsPages(exerciseIds: readonly string[]) {
   if (typeof caches === "undefined" || !navigator.serviceWorker?.controller) return;

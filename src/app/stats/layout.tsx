@@ -7,7 +7,7 @@ import { DesktopTopBar } from "@/components/desktop/DesktopTopBar";
 import { ExerciseTableStateProvider } from "@/components/stats/desktop/ExerciseTableState";
 
 // The pages under /stats are client shells: the numbers are computed on the
-// device from IndexedDB (src/lib/offline), so the HTML holds no user data and
+// device from IndexedDB (src/lib/offline), so the HTML holds no workout data (only the theme) and
 // a cached copy works offline (see src/sw.ts).
 export default function StatsLayout({ children }: LayoutProps<"/stats">) {
   return (
