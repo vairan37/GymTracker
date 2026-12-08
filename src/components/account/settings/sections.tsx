@@ -12,6 +12,7 @@ import { Stepper } from "@/components/ui/Stepper";
 import { CURRENT_VERSION } from "@/lib/changelog";
 import { formatRestSetting } from "@/lib/restTimer";
 import type { Prefs } from "../SettingsForm";
+import { HEIGHT_MAX_CM, HEIGHT_MIN_CM } from "@/lib/accountPrefs";
 
 /**
  * The settings' controls, shared by the phone list and the desktop cards so
@@ -191,7 +192,7 @@ export function BodyControl({ prefs, patch }: Props) {
       ) : (
         <div className="flex items-center justify-between">
           <div>
-            <span className="text-sm font-semibold">Poids du corps</span>
+            <span className="text-sm font-semibold">Poids</span>
           </div>
           <div className="flex items-center gap-2">
             <Stepper
@@ -214,6 +215,42 @@ export function BodyControl({ prefs, patch }: Props) {
         </div>
       )}
     </>
+  );
+}
+
+export function HeightControl({ prefs, patch }: Props) {
+  if (prefs.heightCm == null) {
+    return (
+      <button
+        onClick={() => patch({ heightCm: 175 })}
+        className="w-full rounded-lg border border-dashed border-border py-3 text-sm text-muted active:bg-border"
+      >
+        + Renseigner ma taille
+      </button>
+    );
+  }
+  return (
+    <div className="flex items-center justify-between">
+      <span className="text-sm font-semibold">Taille</span>
+      <div className="flex items-center gap-2">
+        <Stepper
+          label="Taille"
+          value={prefs.heightCm}
+          onChange={(v) => patch({ heightCm: Math.round(v) })}
+          step={1}
+          min={HEIGHT_MIN_CM}
+          max={HEIGHT_MAX_CM}
+          unit="cm"
+        />
+        <button
+          aria-label="Effacer la taille"
+          onClick={() => patch({ heightCm: null })}
+          className="text-xs text-muted underline"
+        >
+          Effacer
+        </button>
+      </div>
+    </div>
   );
 }
 

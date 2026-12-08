@@ -14,6 +14,7 @@ import {
   AppearanceControls,
   BodyControl,
   GoalControl,
+  HeightControl,
   RestControl,
   StepControl,
   UnitsControl,
@@ -25,6 +26,7 @@ export type Prefs = {
   secondaryColor: string;
   theme: string;
   bodyWeightKg: number | null;
+  heightCm: number | null;
   weightStepKg: number;
   restSeconds: number;
 };
@@ -54,6 +56,20 @@ export function SettingsForm({ initial, displayName }: { initial: Prefs; display
     <div className="hidden flex-col gap-4 lg:flex">
       <DesktopTopBar title="Réglages" subtitle="Enregistrés automatiquement" />
       <div className="grid grid-cols-2 gap-4">
+        <DeskCard title="Profil">
+          <div className="mt-3 flex flex-col gap-4">
+            <DisplayNameField initial={displayName} />
+            <BodyControl {...controls} />
+            <HeightControl {...controls} />
+          </div>
+        </DeskCard>
+        <DeskCard title="Objectif">
+          <div className="mt-3">
+            <GoalControl {...controls} />
+          </div>
+        </DeskCard>
+      </div>
+      <div className="grid grid-cols-2 gap-4">
         <DeskCard title="Unités">
           <div className="mt-3">
             <UnitsControl {...controls} />
@@ -79,17 +95,8 @@ export function SettingsForm({ initial, displayName }: { initial: Prefs; display
         </DeskCard>
       </div>
       <div className="grid grid-cols-2 gap-4">
-        <DeskCard title="Objectif et corps">
-          <div className="mt-3 flex flex-col gap-4">
-            <GoalControl {...controls} />
-            <BodyControl {...controls} />
-          </div>
-        </DeskCard>
         <DeskCard title="Compte">
           <div className="mt-3">
-            <div className="mb-3">
-              <DisplayNameField initial={displayName} />
-            </div>
             <AccountLinks />
             <LogoutButton />
           </div>
@@ -108,7 +115,16 @@ export function SettingsForm({ initial, displayName }: { initial: Prefs; display
         <h1 className="text-lg font-heading font-bold">Paramètres</h1>
       </div>
 
-      <h2 className="mt-6 mb-2 text-xs font-heading font-bold uppercase tracking-wide text-muted">
+      <h2 className="mt-6 mb-2 text-xs font-heading font-bold uppercase tracking-wide text-muted">Profil</h2>
+      <div className="flex flex-col gap-4">
+        <DisplayNameField initial={displayName} />
+        <BodyControl prefs={prefs} patch={patch} />
+        <HeightControl prefs={prefs} patch={patch} />
+      </div>
+
+      <div className="hr my-6 h-px bg-border" />
+
+      <h2 className="mb-2 text-xs font-heading font-bold uppercase tracking-wide text-muted">
         Unités de poids
       </h2>
       <UnitsControl prefs={prefs} patch={patch} />
@@ -130,15 +146,7 @@ export function SettingsForm({ initial, displayName }: { initial: Prefs; display
 
       <div className="hr my-6 h-px bg-border" />
 
-      <h2 className="mb-2 text-xs font-heading font-bold uppercase tracking-wide text-muted">Corps</h2>
-      <BodyControl prefs={prefs} patch={patch} />
-
-      <div className="hr my-6 h-px bg-border" />
-
       <h2 className="mb-2 text-xs font-heading font-bold uppercase tracking-wide text-muted">Compte</h2>
-      <div className="mb-3">
-        <DisplayNameField initial={displayName} />
-      </div>
       <AccountLinks />
       <LogoutButton />
     </div>

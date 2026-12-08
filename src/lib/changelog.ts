@@ -26,7 +26,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       "En créant une séance, la recherche mélange catalogue, exercices perso et exercices du marketplace (tag Market)",
       "Un seul bouton pour ajouter des exercices : recherche + filtres zone et équipement (fini « par muscles / par exercices »), et on peut en ajouter plusieurs d'affilée",
       "Option « Public » à la création d'un exercice perso, pour le publier tout de suite",
-      "Pseudo dans les réglages, affiché sur tes exercices publiés",
+      "Section Profil dans les réglages : pseudo, poids et taille",
       "La bibliothèque d'exercices s'ouvre depuis le menu de la page Séances",
     ],
   },
