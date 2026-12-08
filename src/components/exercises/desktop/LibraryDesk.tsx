@@ -16,6 +16,7 @@ import { LibraryFilters } from "./LibraryFilters";
 import { LibrarySearch } from "./LibrarySearch";
 import { ExerciseSheet } from "./ExerciseSheet";
 import { AddToTemplateMenu } from "./AddToTemplateMenu";
+import { ExerciseTabs } from "@/components/exercises/ExerciseTabs";
 
 function Row({
   item,
@@ -119,6 +120,7 @@ export function LibraryDesk({
         title="Exercices"
         actions={
           <>
+            <ExerciseTabs variant="desktop" />
             <LibrarySearch total={data.total} />
             <Link
               href="/exercises/new"
