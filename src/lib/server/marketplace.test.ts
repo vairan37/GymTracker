@@ -4,6 +4,8 @@ import { customExerciseSchema } from "@/lib/customExercises";
 import { createCustomExercise, type ExerciseImageRef } from "./customExercises";
 import {
   MAX_PUBLISHED,
+  addFromMarketplace,
+  type CopyImage,
   getMarketplaceExercise,
   listMarketplace,
   parseMarketplaceFilters,
@@ -298,5 +300,108 @@ describe("reportExercise", () => {
     const draft = await make("other", "JM press Smith");
     expect(await reportExercise(db.prisma, "me", mine)).toEqual({ ok: false, reason: "own" });
     expect(await reportExercise(db.prisma, "me", draft)).toEqual({ ok: false, reason: "not_found" });
+  });
+});
+
+describe("addFromMarketplace", () => {
+  let copied: string[];
+  const copyImage: CopyImage = async (url, userId) => {
+    copied.push(`${userId}:${url}`);
+    return "https://blob.example/exercises/me/copie.gif";
+  };
+  beforeEach(() => {
+    copied = [];
+  });
+
+  it("copies the exercise into the user's library, image included", async () => {
+    const src = await listed("other", "Pendulum squat", { image: UPLOAD });
+    const res = await addFromMarketplace(db.prisma, "me", src, { copyImage });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.exerciseId).not.toBe(src);
+    const ex = await db.prisma.exercise.findUniqueOrThrow({ where: { id: res.exerciseId }, include: { custom: true } });
+    expect(ex).toMatchObject({ ownerId: "me", name: "Pendulum squat", gifUrl: "https://blob.example/exercises/me/copie.gif" });
+    expect(ex.custom).toMatchObject({
+      ownerId: "me",
+      name: "Pendulum squat",
+      muscleGroup: "quadriceps",
+      equipment: "machine",
+      instructions: "Descendre\n\nRemonter",
+      imageUrl: "https://blob.example/exercises/me/copie.gif",
+      imageKind: "upload",
+      sourceId: (await custom(src)).id,
+      publishedAt: null,
+    });
+    expect(copied).toEqual([`me:${UPLOAD.url}`]);
+    expect((await getMarketplaceExercise(db.prisma, "third", src))!.adds).toBe(1);
+  });
+
+  it("copies an exercise without image without calling copyImage", async () => {
+    const src = await listed("other", "Pendulum squat");
+    expect((await addFromMarketplace(db.prisma, "me", src, { copyImage })).ok).toBe(true);
+    expect(copied).toEqual([]);
+  });
+
+  it("creates the copy without image when the image copy fails", async () => {
+    const src = await listed("other", "Pendulum squat", { image: UPLOAD });
+    const res = await addFromMarketplace(db.prisma, "me", src, { copyImage: async () => null });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect((await custom(res.exerciseId)).imageUrl).toBeNull();
+  });
+
+  it("refuses the user's own exercise", async () => {
+    const mine = await listed("me", "Pendulum squat");
+    expect(await addFromMarketplace(db.prisma, "me", mine, { copyImage })).toEqual({ ok: false, reason: "own" });
+  });
+
+  it("refuses an exercise the user already added", async () => {
+    const src = await listed("other", "Pendulum squat");
+    await addFromMarketplace(db.prisma, "me", src, { copyImage });
+    expect(await addFromMarketplace(db.prisma, "me", src, { copyImage, name: "Autre nom" })).toEqual({
+      ok: false,
+      reason: "already_added",
+    });
+  });
+
+  it("adds again once the previous copy was deleted", async () => {
+    const src = await listed("other", "Pendulum squat");
+    const first = await addFromMarketplace(db.prisma, "me", src, { copyImage });
+    if (!first.ok) throw new Error("first add failed");
+    await db.prisma.exercise.update({ where: { id: first.exerciseId }, data: { deletedAt: new Date() } });
+    expect((await addFromMarketplace(db.prisma, "me", src, { copyImage })).ok).toBe(true);
+  });
+
+  it("refuses an unlisted exercise", async () => {
+    const draft = await make("other", "Pendulum squat");
+    const hidden = await listed("other", "JM press Smith");
+    await db.prisma.customExercise.update({ where: { exerciseId: hidden }, data: { hiddenAt: new Date() } });
+    for (const id of [draft, hidden, "0652"]) {
+      expect(await addFromMarketplace(db.prisma, "me", id, { copyImage })).toEqual({ ok: false, reason: "not_found" });
+    }
+  });
+
+  it("asks for another name when the user has a close one, then adds under it", async () => {
+    await make("me", "Pendulum squats");
+    const src = await listed("other", "Pendulum squat", { image: UPLOAD });
+    expect(await addFromMarketplace(db.prisma, "me", src, { copyImage })).toEqual({
+      ok: false,
+      reason: "similar",
+      similarTo: "Pendulum squats",
+    });
+    expect(copied).toEqual([]);
+    const res = await addFromMarketplace(db.prisma, "me", src, { copyImage, name: "Pendulum squat Hammer" });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect((await custom(res.exerciseId)).name).toBe("Pendulum squat Hammer");
+  });
+
+  it.each(["", "   ", "x".repeat(200)])("refuses the name %j", async (name) => {
+    const src = await listed("other", "Pendulum squat");
+    expect(await addFromMarketplace(db.prisma, "me", src, { copyImage, name })).toMatchObject({
+      ok: false,
+      reason: "invalid_name",
+    });
+    expect(await db.prisma.customExercise.count({ where: { ownerId: "me" } })).toBe(0);
   });
 });

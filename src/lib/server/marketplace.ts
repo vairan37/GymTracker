@@ -8,7 +8,8 @@ import type { Prisma, PrismaClient } from "@/generated/prisma";
 import { findSimilarName } from "@/lib/exerciseNames";
 import { MUSCLE_GROUPS, type MuscleSlug } from "@/lib/stats/muscles";
 import { EQUIPMENT_GROUPS, type EquipmentGroupKey } from "@/lib/stats/equipment";
-import { findOwnCustomExercise } from "./customExercises";
+import { customExerciseSchema, type CustomExerciseInput } from "@/lib/customExercises";
+import { createCustomExercise, findOwnCustomExercise, findSimilarExercise } from "./customExercises";
 
 export const MAX_PUBLISHED = 20;
 /** Distinct reports that take an exercise off the marketplace (hiddenAt). */
@@ -227,4 +228,53 @@ export async function reportExercise(
     await prisma.customExercise.update({ where: { id: target.id }, data: { hiddenAt: new Date() } });
   }
   return { ok: true };
+}
+
+/** Copies a published image into the user's own storage; null when it can't (the copy then has none). */
+export type CopyImage = (sourceUrl: string, userId: string) => Promise<string | null>;
+
+export type AddResult =
+  | { ok: true; exerciseId: string }
+  | { ok: false; reason: "not_found" | "own" | "already_added" }
+  | { ok: false; reason: "invalid_name"; message: string }
+  | { ok: false; reason: "similar"; similarTo: string };
+
+/**
+ * Copies a listed exercise into the user's library as their own custom
+ * exercise (sourceId → the original), under `name` when given. A name close
+ * to one the user already has asks for another, before any image is copied.
+ */
+export async function addFromMarketplace(
+  prisma: PrismaClient,
+  userId: string,
+  exerciseId: string,
+  opts: { name?: string; copyImage: CopyImage }
+): Promise<AddResult> {
+  const source = await prisma.customExercise.findFirst({ where: { exerciseId, ...listedWhere() } });
+  if (!source) return { ok: false, reason: "not_found" };
+  if (source.ownerId === userId) return { ok: false, reason: "own" };
+
+  const existing = await prisma.customExercise.count({
+    where: { ownerId: userId, sourceId: source.id, exercise: { deletedAt: null } },
+  });
+  if (existing > 0) return { ok: false, reason: "already_added" };
+
+  const parsed = customExerciseSchema.shape.name.safeParse(opts.name ?? source.name);
+  if (!parsed.success) return { ok: false, reason: "invalid_name", message: parsed.error.issues[0].message };
+  const input: CustomExerciseInput = {
+    name: parsed.data,
+    muscleGroup: source.muscleGroup as MuscleSlug,
+    equipment: source.equipment as EquipmentGroupKey,
+    instructions: source.instructions,
+    imageUrl: null,
+  };
+
+  const similarTo = await findSimilarExercise(prisma, userId, input.name);
+  if (similarTo) return { ok: false, reason: "similar", similarTo };
+
+  const imageUrl = source.imageUrl ? await opts.copyImage(source.imageUrl, userId) : null;
+  const res = await createCustomExercise(prisma, userId, input, imageUrl ? { url: imageUrl, kind: "upload" } : null, {
+    sourceId: source.id,
+  });
+  return res.ok ? res : { ok: false, reason: "similar", similarTo: res.similarTo };
 }
