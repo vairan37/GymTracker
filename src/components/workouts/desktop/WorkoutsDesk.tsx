@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { BookOpen, ChartNoAxesColumn } from "lucide-react";
 import {
   DndContext,
@@ -39,7 +38,6 @@ export function WorkoutsDesk({
   templates: DeskTemplate[];
   sessions: DeskSession[];
 }) {
-  const router = useRouter();
   const showToast = useToast();
   const [templates, setTemplates] = useState(initial);
   // New data from the server (a delete, a refresh) wins over the local order.
@@ -62,10 +60,7 @@ export function WorkoutsDesk({
       templates.findIndex((t) => t.id === over.id),
     );
     setTemplates(reordered);
-    if (await saveTemplateOrder(reordered.map((t) => t.id))) {
-      // The home page and the phone list read the same order.
-      router.refresh();
-    } else {
+    if (!(await saveTemplateOrder(reordered.map((t) => t.id)))) {
       setTemplates(previous);
       showToast("L'ordre n'a pas pu être enregistré");
     }

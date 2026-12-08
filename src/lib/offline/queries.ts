@@ -1,4 +1,5 @@
-import { localDb, getMeta, type LocalExercise } from "./db";
+import { localDb, getMeta, type LocalExercise, type LocalWorkoutExercise } from "./db";
+import type { UserSetLogRow } from "@/lib/stats";
 import { sessionHistory } from "@/lib/sessionHistory";
 import { pickSetPlan } from "@/lib/sets";
 import type { ExerciseSummary } from "@/lib/types";
@@ -90,4 +91,83 @@ export async function readActiveSession(workoutId: string): Promise<ActiveSessio
       })),
     },
   };
+}
+
+/** A workout as the lists use it, dates as Date, with its exercises in order. */
+export type ListWorkout = {
+  id: string;
+  name: string;
+  date: Date | null;
+  createdAt: Date;
+  isTemplate: boolean;
+  sortOrder: number;
+  sourceId: string | null;
+  exercises: (LocalWorkoutExercise & { exercise: ExerciseSummary & { secondaryMuscles: string[] } })[];
+};
+
+/** Every workout of the device's account, exercises joined. */
+export async function readWorkouts(): Promise<ListWorkout[]> {
+  const [workouts, wes, exercises] = await Promise.all([
+    localDb.workouts.toArray(),
+    localDb.workoutExercises.toArray(),
+    localDb.exercises.toArray(),
+  ]);
+  const exById = new Map(exercises.map((e) => [e.id, e]));
+  const byWorkout = new Map<string, ListWorkout["exercises"]>();
+  for (const we of [...wes].sort((a, b) => a.order - b.order)) {
+    const list = byWorkout.get(we.workoutId) ?? [];
+    const exercise = exerciseSummary(exById.get(we.exerciseId), we.exerciseId);
+    list.push({ ...we, exercise: { ...exercise, secondaryMuscles: exercise.secondaryMuscles ?? [] } });
+    byWorkout.set(we.workoutId, list);
+  }
+  return workouts.map((w) => ({
+    id: w.id,
+    name: w.name,
+    date: w.date ? new Date(w.date) : null,
+    createdAt: new Date(w.createdAt),
+    isTemplate: w.isTemplate,
+    sortOrder: w.sortOrder,
+    sourceId: w.sourceId,
+    exercises: byWorkout.get(w.id) ?? [],
+  }));
+}
+
+/** Every set of the account as the stats rows (UserSetLogRow), oldest first. */
+export async function readUserSetLogs(): Promise<UserSetLogRow[]> {
+  const [sets, wes, workouts, exercises] = await Promise.all([
+    localDb.setLogs.orderBy("createdAt").toArray(),
+    localDb.workoutExercises.toArray(),
+    localDb.workouts.toArray(),
+    localDb.exercises.toArray(),
+  ]);
+  const weById = new Map(wes.map((we) => [we.id, we]));
+  const wById = new Map(workouts.map((w) => [w.id, w]));
+  const exById = new Map(exercises.map((e) => [e.id, e]));
+  const rows: UserSetLogRow[] = [];
+  for (const s of sets) {
+    const we = weById.get(s.workoutExerciseId);
+    const w = we && wById.get(we.workoutId);
+    if (!we || !w) continue;
+    const ex = exerciseSummary(exById.get(we.exerciseId), we.exerciseId);
+    rows.push({
+      workoutExerciseId: s.workoutExerciseId,
+      setNumber: s.setNumber,
+      setType: s.setType,
+      dropIndex: s.dropIndex,
+      unilateral: s.unilateral,
+      repsRight: s.repsRight,
+      weightRight: s.weightRight,
+      exerciseId: ex.id,
+      exerciseName: ex.name,
+      target: ex.target,
+      equipment: ex.equipment,
+      weight: s.weight,
+      reps: s.reps,
+      createdAt: new Date(s.createdAt),
+      workoutId: w.id,
+      workoutName: w.name,
+      day: new Date(w.date ?? w.createdAt),
+    });
+  }
+  return rows;
 }

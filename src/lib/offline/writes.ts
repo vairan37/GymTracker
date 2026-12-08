@@ -156,3 +156,14 @@ export function deleteWorkout(workoutId: string) {
     await enqueue([{ kind: "workout.delete", id: workoutId }]);
   });
 }
+
+/** Saves the templates' order (the "Séances" page edit mode, also read by the home page). */
+export function setTemplateOrder(ids: readonly string[]) {
+  return localWrite(async () => {
+    for (const [sortOrder, id] of ids.entries()) {
+      if ((await localDb.workouts.update(id, { sortOrder })) > 0) {
+        await enqueue([{ kind: "workout.put", id }]);
+      }
+    }
+  });
+}

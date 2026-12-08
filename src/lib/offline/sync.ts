@@ -26,7 +26,8 @@ export type SyncState = "idle" | "syncing" | "offline" | "unauthorized" | "error
 
 type Status = { state: SyncState; lastSyncedAt: string | null };
 
-let status: Status = { state: "idle", lastSyncedAt: null };
+const INITIAL: Status = { state: "idle", lastSyncedAt: null };
+let status: Status = INITIAL;
 const listeners = new Set<() => void>();
 function setStatus(next: Partial<Status>) {
   status = { ...status, ...next };
@@ -40,7 +41,7 @@ export const syncStatus = {
     return () => void listeners.delete(listener);
   },
   get: () => status,
-  getServer: (): Status => ({ state: "idle", lastSyncedAt: null }),
+  getServer: (): Status => INITIAL,
 };
 
 let running: Promise<void> | null = null;
