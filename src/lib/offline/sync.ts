@@ -7,6 +7,7 @@ import {
   type LocalSetLog,
   type OutboxEntry,
 } from "./db";
+import { warmOfflinePages } from "./warmPages";
 import {
   SYNC_MAX_OPS,
   opKey,
@@ -123,6 +124,7 @@ async function syncRound(forceFull: boolean) {
       if (batch.length === entries.length || data.acked.length === 0) break;
     }
     setStatus({ state: "idle", lastSyncedAt: (await getMeta("lastSyncedAt")) ?? null });
+    void warmOfflinePages();
   } catch {
     setStatus({ state: typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "error" });
   }
@@ -295,8 +297,8 @@ async function switchAccount(userId: string) {
 
 /** Forgets the account's synced data and cursor. The outbox is kept. */
 export async function clearLocalData() {
-  await localDb.transaction("rw", [...syncedTables(), localDb.meta, localDb.statsSnapshots], async () => {
-    await Promise.all([...syncedTables(), localDb.meta, localDb.statsSnapshots].map((t) => t.clear()));
+  await localDb.transaction("rw", [...syncedTables(), localDb.meta], async () => {
+    await Promise.all([...syncedTables(), localDb.meta].map((t) => t.clear()));
   });
 }
 

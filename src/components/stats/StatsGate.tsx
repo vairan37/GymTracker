@@ -4,7 +4,7 @@ import { CloudOff, TriangleAlert } from "lucide-react";
 import { useStatsData } from "./StatsDataProvider";
 import { EmptyState } from "./EmptyState";
 
-/** Renders the stats pages once a snapshot is usable, and a clear state otherwise. */
+/** Renders the stats pages once the device holds the data, and a clear state otherwise. */
 export function StatsGate({ children }: { children: React.ReactNode }) {
   const { status, refresh } = useStatsData();
 
@@ -14,7 +14,7 @@ export function StatsGate({ children }: { children: React.ReactNode }) {
       <div className="mt-6">
         <EmptyState
           icon={CloudOff}
-          message="Connecte-toi une fois pour télécharger tes stats"
+          message="Connecte-toi une fois pour télécharger tes données"
           detail="Elles resteront ensuite consultables hors ligne."
         />
       </div>

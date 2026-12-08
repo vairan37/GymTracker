@@ -1,4 +1,4 @@
-// Figures of the desktop stats pages, computed on the device from the stats snapshot.
+// Figures of the desktop stats pages, computed on the device from the synced data.
 
 import { exerciseSessions, filterRows, setsByMuscle, type ExerciseSummary } from "./aggregate";
 import type { StatRow } from "./dataset";

@@ -3,7 +3,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { useLiveQuery } from "dexie-react-hooks";
-import { getMeta } from "@/lib/offline/db";
 import { hasSynced, readPrefs, readUserSetLogs, readWorkouts } from "@/lib/offline/queries";
 import { FirstSyncNotice } from "@/components/system/FirstSyncNotice";
 import { nameFromEmail } from "@/lib/user";
@@ -29,11 +28,10 @@ import { HomeDashboard } from "./desktop/HomeDashboard";
 const WEEKDAY_SHORT = ["L", "M", "M", "J", "V", "S", "D"];
 
 async function readHome() {
-  const [workouts, logs, prefs, userId, synced] = await Promise.all([
+  const [workouts, logs, prefs, synced] = await Promise.all([
     readWorkouts(),
     readUserSetLogs(),
     readPrefs(),
-    getMeta("userId"),
     hasSynced(),
   ]);
   return {
@@ -45,7 +43,6 @@ async function readHome() {
     sessions: workouts.filter((w) => !w.isTemplate),
     logs,
     user: prefs,
-    userId: userId ?? "",
   };
 }
 
@@ -54,7 +51,7 @@ export function HomeScreen() {
   const data = useLiveQuery(readHome);
   if (!data) return null;
   if (!data.synced) return <FirstSyncNotice />;
-  const { templates, sessions, logs, user, userId } = data;
+  const { templates, sessions, logs, user } = data;
 
   const { name } = nameFromEmail(user.email);
   const today = new Date();
@@ -173,7 +170,7 @@ export function HomeScreen() {
             </>
           }
         />
-        <HomeDashboard userId={userId} templates={<TemplateTiles tiles={tiles} />} />
+        <HomeDashboard templates={<TemplateTiles tiles={tiles} />} />
       </div>
     </>
   );

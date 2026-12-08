@@ -1,6 +1,5 @@
 import Dexie, { type EntityTable } from "dexie";
 import type { SetType } from "@/lib/sets";
-import type { StatsDataset } from "@/lib/stats";
 import type {
   SyncOpKind,
   SyncedExercise,
@@ -72,17 +71,9 @@ type MetaValues = {
 };
 export type MetaRow = { [K in keyof MetaValues]: { key: K; value: MetaValues[K] } }[keyof MetaValues];
 
-/** Kept until the stats read the synced tables (stats snapshot, v4). */
-export type StatsSnapshotRow = {
-  userId: string;
-  version: number;
-  fetchedAt: string;
-  dataset: StatsDataset;
-};
 
 class GymTrackerDB extends Dexie {
   setLogs!: EntityTable<LocalSetLog, "clientId">;
-  statsSnapshots!: EntityTable<StatsSnapshotRow, "userId">;
   workouts!: EntityTable<LocalWorkout, "id">;
   workoutExercises!: EntityTable<LocalWorkoutExercise, "id">;
   exercises!: EntityTable<LocalExercise, "id">;
@@ -129,7 +120,8 @@ class GymTrackerDB extends Dexie {
     this.version(5)
       .stores({
         setLogs: "clientId, workoutId, workoutExerciseId, createdAt",
-        statsSnapshots: "userId",
+        // The stats are computed from the synced tables now.
+        statsSnapshots: null,
         workouts: "id, isTemplate, date",
         workoutExercises: "id, workoutId, exerciseId",
         exercises: "id",

@@ -63,7 +63,7 @@ const workoutPageCaching: RuntimeCaching = {
 
 // Every other /api route answers for the signed-in user under a URL shared
 // by all accounts: never cached (the default "apis" rule below would).
-// What must work offline lives in IndexedDB (sets, stats snapshot).
+// What must work offline lives in IndexedDB (src/lib/offline).
 const userApiNetworkOnly: RuntimeCaching = {
   matcher: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/api/"),
   handler: new NetworkOnly(),

@@ -1,4 +1,4 @@
-// Figures of the desktop home dashboard, computed on the device from the stats snapshot.
+// Figures of the desktop home dashboard, computed on the device from the synced data.
 
 import { filterRows, RADAR_ZONES, setsByZone, totalVolume, volumeByBucket } from "./aggregate";
 import { addDays, civilDate, civilKey, startOfDayInstant, startOfWeekCivil } from "./calendar";

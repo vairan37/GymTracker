@@ -1,5 +1,5 @@
 import { localDb, getMeta, type LocalExercise, type LocalWorkoutExercise } from "./db";
-import type { UserSetLogRow } from "@/lib/stats";
+import { buildStatsDataset, type StatsDataset, type UserSetLogRow } from "@/lib/stats";
 import { sessionHistory } from "@/lib/sessionHistory";
 import { pickSetPlan } from "@/lib/sets";
 import type { ExerciseSummary } from "@/lib/types";
@@ -170,4 +170,22 @@ export async function readUserSetLogs(): Promise<UserSetLogRow[]> {
     });
   }
   return rows;
+}
+
+/** The stats input, built from the synced tables; null before the first sync. */
+export async function readStatsDataset(): Promise<StatsDataset | null> {
+  const [userId, cursor, prefs] = await Promise.all([getMeta("userId"), getMeta("lastSyncedAt"), readPrefs()]);
+  if (!userId || !cursor) return null;
+  const [workouts, workoutExercises, exercises, sets] = await Promise.all([
+    localDb.workouts.toArray(),
+    localDb.workoutExercises.toArray(),
+    localDb.exercises.toArray(),
+    localDb.setLogs.toArray(),
+  ]);
+  return buildStatsDataset(
+    userId,
+    { weeklyGoal: prefs.weeklyGoal, bodyWeightKg: prefs.bodyWeightKg, units: prefs.units },
+    { workouts, workoutExercises, exercises, sets },
+    cursor
+  );
 }
