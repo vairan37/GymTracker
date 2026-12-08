@@ -8,6 +8,7 @@ import { SessionExerciseList } from "./SessionExerciseList";
 import { RestCard } from "./RestCard";
 import { LastTimeCard } from "./LastTimeCard";
 import { ProgressionCard } from "./ProgressionCard";
+import { SyncIndicator } from "@/components/system/SyncIndicator";
 
 /**
  * Desktop live session: a logging station in three columns. Layout only:
@@ -73,6 +74,7 @@ export function ActiveSessionDesk({
           </div>
         }
       />
+      <SyncIndicator inSession />
       <div className="grid flex-1 grid-cols-[260px_minmax(0,1fr)] gap-4 xl:grid-cols-[300px_minmax(0,1fr)_300px] 2xl:grid-cols-[340px_minmax(0,1fr)_340px]">
         <SessionExerciseList
           items={workout.exercises}

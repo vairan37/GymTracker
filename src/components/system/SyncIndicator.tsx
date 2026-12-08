@@ -9,14 +9,16 @@ import { pendingCount, syncNow, syncStatus } from "@/lib/offline/sync";
 import { useOnlineStatus } from "@/lib/offline/useOnlineStatus";
 
 const HIDDEN_ON = ["/login", "/signup", "/privacy"];
+const isSessionPage = (path: string) => /^\/workouts\/[^/]+\/active\/?$/.test(path);
 
 /**
- * Small pill at the top of the screen: offline, edits waiting for the
- * server, sync failing or session expired. Says « Synchronisé » for a
- * moment when the waiting edits are through, and stays out of sight
- * otherwise.
+ * Small pill in the page flow: offline, edits waiting for the server, sync
+ * failing or session expired. Says « Synchronisé » for a moment when the
+ * waiting edits are through, and takes no room otherwise. At the top of
+ * every page (MainShell), except the running session, which places it
+ * under its header (`inSession`): the rest island covers the top there.
  */
-export function SyncIndicator() {
+export function SyncIndicator({ inSession = false }: { inSession?: boolean }) {
   const pathname = usePathname();
   const online = useOnlineStatus();
   const { state } = useSyncExternalStore(syncStatus.subscribe, syncStatus.get, syncStatus.getServer);
@@ -37,7 +39,7 @@ export function SyncIndicator() {
     return () => clearTimeout(id);
   }, [pending, online, state]);
 
-  if (HIDDEN_ON.includes(pathname)) return null;
+  if (HIDDEN_ON.includes(pathname) || isSessionPage(pathname) !== inSession) return null;
 
   const waiting = pending > 0 ? `${pending} en attente` : null;
   let content: React.ReactNode = null;
@@ -85,17 +87,8 @@ export function SyncIndicator() {
 
   if (!content) return null;
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+6px)] z-50 flex justify-center"
-    >
-      <div
-        className={clsx(
-          "pointer-events-auto inline-flex items-center gap-1.5 rounded-pill px-3 py-1 text-xs font-medium shadow-sm backdrop-blur",
-          tone
-        )}
-      >
+    <div role="status" aria-live="polite" className={clsx("flex justify-center", inSession ? "mt-2" : "pt-2 lg:pt-0 lg:pb-2")}>
+      <div className={clsx("inline-flex items-center gap-1.5 rounded-pill px-3 py-1 text-xs font-medium", tone)}>
         {content}
       </div>
     </div>

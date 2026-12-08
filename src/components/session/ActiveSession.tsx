@@ -19,6 +19,7 @@ import type { LiftPoint } from "@/lib/stats";
 import { useIsDesktop } from "@/lib/useIsDesktop";
 import { elapsedMinutes } from "@/lib/deskSession";
 import { ActiveSessionDesk } from "./desktop/ActiveSessionDesk";
+import { SyncIndicator } from "@/components/system/SyncIndicator";
 
 /**
  * An exercise of the running session, with its sets the last time it was
@@ -214,7 +215,7 @@ export function ActiveSession({
           Terminer
         </button>
       </div>
-
+      <SyncIndicator inSession />
 
       {current ? (
         <div className="mt-4">
