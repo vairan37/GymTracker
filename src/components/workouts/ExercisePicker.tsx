@@ -5,6 +5,7 @@ import { ExerciseImage } from "@/components/exercises/ExerciseImage";
 import { CustomBadge } from "@/components/exercises/CustomBadge";
 import { Check, Info } from "lucide-react";
 import { PickerFilterBar } from "./PickerFilterBar";
+import { QuickCreateExercise, QuickCreateRow } from "./QuickCreateExercise";
 import { NO_FILTERS, pickerFilterParams, type PickerFilters } from "@/lib/pickerFilters";
 import type { MuscleZone } from "@/lib/stats";
 import { ExerciseDetailSheet } from "./ExerciseDetailSheet";
@@ -41,6 +42,9 @@ export function ExercisePicker({
   const [results, setResults] = useState<ExerciseSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [detailsFor, setDetailsFor] = useState<ExerciseSummary | null>(null);
+  const [creating, setCreating] = useState(false);
+  // Bumped after a creation, so the new exercise shows in the list.
+  const [reload, setReload] = useState(0);
   const filterKey = new URLSearchParams(pickerFilterParams(filters)).toString();
 
   useEffect(() => {
@@ -61,7 +65,7 @@ export function ExercisePicker({
       clearTimeout(timeout);
       controller.abort();
     };
-  }, [q, filterKey]);
+  }, [q, filterKey, reload]);
 
   const shown = excludeIds ? results.filter((e) => !excludeIds.includes(e.id)) : results;
   // Catalogue, own and marketplace exercises in one list, under the same filters.
@@ -104,7 +108,7 @@ export function ExercisePicker({
           <p className="text-center text-muted">Chargement...</p>
         )}
         {!loading && items.length === 0 && (
-          <p className="text-center text-sm text-muted">
+          <p className="mb-3 text-center text-sm text-muted">
             Aucun exercice.
           </p>
         )}
@@ -132,7 +136,26 @@ export function ExercisePicker({
             )
           )}
         </ul>
+        {!loading && (
+          <div className="mt-3">
+            <QuickCreateRow q={q} onClick={() => setCreating(true)} />
+          </div>
+        )}
       </div>
+
+      {creating && (
+        <QuickCreateExercise
+          q={q}
+          filters={filters}
+          layout="screen"
+          onClose={() => setCreating(false)}
+          onCreated={(exercise) => {
+            setCreating(false);
+            setReload((n) => n + 1);
+            onAdd(exercise);
+          }}
+        />
+      )}
 
       {detailsFor && (
         <ExerciseDetailSheet
