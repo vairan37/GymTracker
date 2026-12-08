@@ -16,6 +16,7 @@ model User {
   units             String    @default("kg")
   weeklyGoal        Int       @default(4)
   bodyWeightKg      Float?
+  heightCm          Int?
   weightStepKg      Float     @default(1.5)
   // Rest timer after each logged set, in seconds; 0 = off.
   restSeconds       Int       @default(90)

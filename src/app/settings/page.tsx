@@ -17,6 +17,7 @@ export default async function SettingsPage() {
       secondaryColor: true,
       theme: true,
       bodyWeightKg: true,
+      heightCm: true,
       weightStepKg: true,
       restSeconds: true,
       displayName: true,

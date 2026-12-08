@@ -1,19 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
-import { isSecondaryColor } from "@/lib/theme";
+import { prefsPatchSchema } from "@/lib/accountPrefs";
 import { setDisplayName } from "@/lib/server/displayName";
 
-const patchSchema = z.object({
-  units: z.enum(["kg", "lb"]).optional(),
-  weeklyGoal: z.number().int().min(1).max(7).optional(),
-  secondaryColor: z.string().refine(isSecondaryColor).optional(),
-  theme: z.enum(["light", "dark", "system"]).optional(),
-  bodyWeightKg: z.number().min(0).nullable().optional(),
-  weightStepKg: z.number().min(0.1).max(25).optional(),
-  restSeconds: z.number().int().min(0).max(600).optional(),
-});
 
 export async function PATCH(request: NextRequest) {
   const userId = await requireUserId();
@@ -40,7 +30,7 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ displayName: res.displayName });
   }
 
-  const parsed = patchSchema.safeParse(body);
+  const parsed = prefsPatchSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
@@ -54,6 +44,7 @@ export async function PATCH(request: NextRequest) {
       secondaryColor: true,
       theme: true,
       bodyWeightKg: true,
+      heightCm: true,
       weightStepKg: true,
       restSeconds: true,
     },
