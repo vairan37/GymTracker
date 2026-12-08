@@ -55,7 +55,7 @@ et l'ajoutent à leur bibliothèque pour l'utiliser comme n'importe quel exercic
 | Copie ou référence | **Copie indépendante + lien source** (`sourceId`) |
 | Cycle de vie | Rien de ce que fait l'auteur ne touche les copies ; `sourceId` → null si l'original disparaît |
 | Auteur | **Pseudo** (`User.displayName`, unique), demandé à la 1re publication, modifiable dans Profil ; email jamais affiché |
-| Modération | **Publication directe + signalement** ; masqué dès 3 signalements distincts ; tranché dans la base |
+| Modération | **Publication directe + signalement** ; masqué dès 3 signalements distincts (`hiddenAt`) ; tranché dans la base |
 | Limites | 20 exercices publiés par compte ; image ≤ 4 Mo (limite existante) |
 | Images | **Uploads seulement** publiables (URL collées refusées) ; **blob copié** à l'ajout |
 | Doublons | **Avertissement non bloquant** à la publication ; à l'ajout, collision de nom → proposer un autre nom |
@@ -82,6 +82,8 @@ model CustomExercise {
   // …
   // Set while listed on the marketplace; null = private.
   publishedAt DateTime?
+  // Set by the 3rd distinct report: off the marketplace until cleared by hand.
+  hiddenAt    DateTime?
   // The published exercise this one was copied from; null for an original or
   // once the source is gone. A copy can't be published.
   sourceId    String?
@@ -115,8 +117,10 @@ avant de pousser dev** (la preview utilise la base de prod).
 
 ## Règles serveur (`src/lib/server/marketplace.ts`)
 
-« Listé » = `publishedAt != null` ET `exercise.deletedAt == null` ET
-`count(reports) < 3`. Toute lecture marketplace passe par un seul
+« Listé » = `publishedAt != null` ET `hiddenAt == null` ET
+`exercise.deletedAt == null`. (`hiddenAt` est posé par le 3e signalement : Prisma
+ne sait pas filtrer sur un nombre de relations ; pour rétablir, tu remets
+`hiddenAt` à null et supprimes les `ExerciseReport`.) Toute lecture marketplace passe par un seul
 `listedWhere()`.
 
 - **publish(userId, exerciseId)** : exercice à moi (`findOwnCustomExercise`), non
