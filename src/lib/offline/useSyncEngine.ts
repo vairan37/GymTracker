@@ -21,6 +21,8 @@ export function useSyncEngine() {
       if (document.visibilityState === "visible") void syncNow();
     };
 
+    // A new service worker (new deployment) dropped the cached pages: re-cache them.
+    navigator.serviceWorker?.addEventListener("controllerchange", onOnline);
     window.addEventListener("online", onOnline);
     document.addEventListener("visibilitychange", onVisible);
     // Pending edits retried every 20 s; changes from other devices pulled every 5 min.
@@ -30,6 +32,7 @@ export function useSyncEngine() {
     const pull = setInterval(() => void syncNow(), 5 * 60_000);
 
     return () => {
+      navigator.serviceWorker?.removeEventListener("controllerchange", onOnline);
       window.removeEventListener("online", onOnline);
       document.removeEventListener("visibilitychange", onVisible);
       clearInterval(retry);

@@ -4,8 +4,31 @@
 export const MEDIA_CACHE = "gymtracker-media";
 export const EXERCISES_API_CACHE = "gymtracker-exercises-api";
 
+/**
+ * Media (thumbnail + GIF) of the exercises in the account's workouts, put
+ * there after each sync so a session shows them offline. Not capped like
+ * MEDIA_CACHE (browsing the library can't evict them); cleared at logout.
+ */
+export const WORKOUT_MEDIA_CACHE = "gymtracker-workout-media";
+
 /** HTML of the /stats pages. They carry no user data — the stats come from IndexedDB. */
 export const STATS_PAGES_CACHE = "gymtracker-stats-pages";
+
+/** HTML of the client shells read from IndexedDB: home, lists, running session. */
+export const APP_PAGES_CACHE = "gymtracker-app-pages";
+
+/**
+ * Every running session shares one cached page: the shell reads the
+ * session id from the address bar, so a session started offline (whose
+ * page was never fetched) opens from it.
+ */
+export function appPageCacheKey(url: string): string {
+  const u = new URL(url);
+  u.search = "";
+  u.hash = "";
+  u.pathname = u.pathname.replace(/^\/workouts\/[^/]+\/active\/?$/, "/workouts/_/active");
+  return u.href;
+}
 
 /** The /stats page HTML doesn't depend on the query string (the period is read on the client). */
 export function statsPageCacheKey(url: string): string {
