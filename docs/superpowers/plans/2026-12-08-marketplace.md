@@ -180,3 +180,24 @@
 - [ ] **Step 2:** Vérification visuelle locale (recette Playwright de la note dev-db) : mobile 390 px et desktop 1440/1920 px — onglets, liste, filtres, fiche, ajout (y compris collision de nom), publication (pseudo manquant, image URL, doublon), signalement ; captures relues ; cartes alignées sans trous.
 - [ ] **Step 3:** Agent **next16-checker** sur la branche ; corriger.
 - [ ] **Step 4:** Rappeler à l'utilisateur : migration `20261208120000_marketplace` à appliquer sur Turso prod **avant** de pousser dev ; attendre sa validation pour merger `feat/marketplace` dans dev (`--no-ff`), sans push.
+
+---
+
+## Révision du 2026-12-08 : page Marketplace dédiée + sélecteur
+
+Validée par l'utilisateur après la vérification finale (avant merge).
+
+### Task 12: Recherche du sélecteur et Mes publications (serveur)
+- `searchMarketplace(prisma, userId, q, limit = PICKER_RESULTS)` et
+  `listMyPublications(prisma, userId)` dans `marketplace.ts`, tests d'abord
+  (`searchMarketplace (exercise picker)`, `listMyPublications`).
+- `GET /api/marketplace?q=` ; `POST /api/marketplace/[id]/add` renvoie `exercise`.
+
+### Task 13: Page `/marketplace` et navigation
+- Déplacer `src/app/exercises/marketplace` → `src/app/marketplace`, ajouter `/marketplace/mine`.
+- `ExerciseTabs` → `MarketplaceTabs` (Exercices | Mes publications) ; `/exercises` et `LibraryDesk` reviennent à leur version de `dev`.
+- `NAV_ITEMS` : Marketplace (+ `shortLabel` « Market » pour la barre du bas) ; `nav.test.ts` mis à jour.
+
+### Task 14: Section Marketplace dans les sélecteurs
+- Hook `useMarketplaceAdd` extrait de `AddButton` ; `MarketplaceResults` (variante `compact` pour le desktop) dans `ExercisePicker`, `CatalogPanel`, `NewWorkoutDesk`.
+- Contrôle visuel mobile (iPhone 13, SE) et desktop (1440, 1920).

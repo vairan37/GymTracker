@@ -71,7 +71,7 @@ export function PublishToggle({ exerciseId, status }: { exerciseId: string; stat
         </button>
         {status.published && (
           <Link
-            href={`/exercises/marketplace/${exerciseId}`}
+            href={`/marketplace/${exerciseId}`}
             className="flex-1 truncate text-center text-sm text-muted"
           >
             {status.hidden ? "Masqué" : "Publié"} · {addsLabel(status.adds)}

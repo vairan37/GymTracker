@@ -2,7 +2,7 @@ import Link from "next/link";
 import { X } from "lucide-react";
 import { DesktopTopBar } from "@/components/desktop/DesktopTopBar";
 import { DeskCard } from "@/components/desktop/DeskCard";
-import { ExerciseTabs } from "@/components/exercises/ExerciseTabs";
+import { MarketplaceTabs } from "@/components/marketplace/MarketplaceTabs";
 import type { MarketplaceCard as Card, MarketplaceDetail } from "@/lib/server/marketplace";
 import { MarketplaceCard } from "../MarketplaceCard";
 import { MarketplaceFilters } from "../MarketplaceFilters";
@@ -15,7 +15,7 @@ export function marketplaceHref(exerciseId: string | null, params: Record<string
   if (exerciseId) next.set("ex", exerciseId);
   else next.delete("ex");
   const qs = next.toString();
-  return `/exercises/marketplace${qs ? `?${qs}` : ""}`;
+  return `/marketplace${qs ? `?${qs}` : ""}`;
 }
 
 /** Desktop marketplace: filters | grid of cards (equal heights) | the selected exercise's sheet. */
@@ -34,10 +34,10 @@ export function MarketplaceDesk({
   return (
     <div className="flex flex-col gap-4">
       <DesktopTopBar
-        title="Exercices"
+        title="Marketplace"
         actions={
           <>
-            <ExerciseTabs variant="desktop" />
+            <MarketplaceTabs variant="desktop" />
             <MarketplaceHelp />
           </>
         }
@@ -48,7 +48,7 @@ export function MarketplaceDesk({
             <MarketplaceFilters layout="column" />
           </div>
         </DeskCard>
-        <DeskCard title="Marketplace" aside={`${cards.length} exercice${cards.length !== 1 ? "s" : ""}`}>
+        <DeskCard title="Exercices" aside={`${cards.length} exercice${cards.length !== 1 ? "s" : ""}`}>
           <div className="mt-3 xl:hidden">
             <MarketplaceFilters layout="column" />
           </div>

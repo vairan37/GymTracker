@@ -10,7 +10,6 @@ import { LibraryDesk } from "@/components/exercises/desktop/LibraryDesk";
 import { loadExerciseLibrary } from "@/lib/server/exerciseLibrary";
 import { isPhoneUserAgent } from "@/lib/server/device";
 import { headers } from "next/headers";
-import { ExerciseTabs } from "@/components/exercises/ExerciseTabs";
 
 export default async function ExercisesPage({
   searchParams,
@@ -75,9 +74,10 @@ export default async function ExercisesPage({
     <>
       <div className="lg:hidden">
         <div className="mx-auto max-w-lg px-4">
-          <div className="flex items-center justify-between gap-2 pt-4">
-            <h1 className="sr-only">Bibliothèque d&apos;exercices</h1>
-            <ExerciseTabs />
+          <div className="flex items-center justify-between gap-3 pt-4">
+            <h1 className="text-xl font-heading font-bold">
+              Bibliothèque d&apos;exercices
+            </h1>
             <Link
               href="/exercises/new"
               className="flex shrink-0 items-center gap-1 rounded-full bg-accent px-3 py-1.5 text-sm font-semibold text-accent-foreground active:scale-[0.97] transition-transform"

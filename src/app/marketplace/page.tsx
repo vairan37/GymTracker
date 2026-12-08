@@ -9,7 +9,7 @@ import {
   parseMarketplaceFilters,
   type MarketplaceFilters as Filters,
 } from "@/lib/server/marketplace";
-import { ExerciseTabs } from "@/components/exercises/ExerciseTabs";
+import { MarketplaceTabs } from "@/components/marketplace/MarketplaceTabs";
 import { MarketplaceFilters } from "@/components/marketplace/MarketplaceFilters";
 import { MarketplaceCard } from "@/components/marketplace/MarketplaceCard";
 import { MarketplaceHelp } from "@/components/marketplace/MarketplaceHelp";
@@ -25,7 +25,7 @@ function filterParams(f: Filters): Record<string, string> {
   return p;
 }
 
-export default async function MarketplacePage({ searchParams }: PageProps<"/exercises/marketplace">) {
+export default async function MarketplacePage({ searchParams }: PageProps<"/marketplace">) {
   const userId = await requireUserId();
   if (!userId) redirect("/login");
   const sp = await searchParams;
@@ -42,8 +42,9 @@ export default async function MarketplacePage({ searchParams }: PageProps<"/exer
     <>
       <div className="lg:hidden">
         <div className="mx-auto max-w-lg px-4">
+          <h1 className="sr-only">Marketplace</h1>
           <div className="flex items-center gap-2 pt-4">
-            <ExerciseTabs />
+            <MarketplaceTabs />
             <MarketplaceHelp />
           </div>
           <MarketplaceFilters />
@@ -53,7 +54,7 @@ export default async function MarketplacePage({ searchParams }: PageProps<"/exer
             <ul className="space-y-2 pb-6">
               {cards.map((card) => (
                 <li key={card.exerciseId}>
-                  <MarketplaceCard card={card} href={`/exercises/marketplace/${card.exerciseId}`} />
+                  <MarketplaceCard card={card} href={`/marketplace/${card.exerciseId}`} />
                 </li>
               ))}
             </ul>

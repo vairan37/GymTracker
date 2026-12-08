@@ -2,7 +2,9 @@
 export type NavItem = {
   href: string;
   label: string;
-  icon: "home" | "workouts" | "exercises" | "stats" | "account" | "settings";
+  /** Shorter label for the phone's bottom bar, when `label` does not fit a sixth of it. */
+  shortLabel?: string;
+  icon: "home" | "workouts" | "exercises" | "marketplace" | "stats" | "account" | "settings";
   /** Active only on this exact path, not its sub-pages. */
   exact?: boolean;
 };
@@ -11,6 +13,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "Accueil", icon: "home", exact: true },
   { href: "/workouts", label: "Séances", icon: "workouts" },
   { href: "/exercises", label: "Exercices", icon: "exercises" },
+  { href: "/marketplace", label: "Marketplace", shortLabel: "Market", icon: "marketplace" },
   // Active on every /stats/* page.
   { href: "/stats", label: "Stats", icon: "stats" },
   { href: "/account", label: "Profil", icon: "account" },

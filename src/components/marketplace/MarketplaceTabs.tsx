@@ -4,22 +4,23 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import clsx from "clsx";
 
+/** One tab per kind of shared content; shared workouts will get theirs. */
 const TABS = [
-  { href: "/exercises", label: "Bibliothèque" },
-  { href: "/exercises/marketplace", label: "Marketplace" },
+  { href: "/marketplace", label: "Exercices" },
+  { href: "/marketplace/mine", label: "Mes publications" },
 ];
 
 function isActive(href: string, pathname: string) {
-  const marketplace = pathname.startsWith("/exercises/marketplace");
-  return href === "/exercises/marketplace" ? marketplace : !marketplace;
+  const mine = pathname.startsWith("/marketplace/mine");
+  return href === "/marketplace/mine" ? mine : !mine;
 }
 
-/** Bibliothèque | Marketplace, at the top of the exercises pages (same look as the stats tabs). */
-export function ExerciseTabs({ variant = "mobile" }: { variant?: "mobile" | "desktop" }) {
+/** Exercices | Mes publications, at the top of the marketplace pages (same look as the stats tabs). */
+export function MarketplaceTabs({ variant = "mobile" }: { variant?: "mobile" | "desktop" }) {
   const pathname = usePathname();
   if (variant === "desktop") {
     return (
-      <nav aria-label="Sections des exercices" className="flex gap-1.5">
+      <nav aria-label="Sections du marketplace" className="flex gap-1.5">
         {TABS.map((tab) => (
           <Link
             key={tab.href}
@@ -37,14 +38,14 @@ export function ExerciseTabs({ variant = "mobile" }: { variant?: "mobile" | "des
     );
   }
   return (
-    <nav aria-label="Sections des exercices" className="flex flex-1 gap-1 rounded-btn bg-surface p-1">
+    <nav aria-label="Sections du marketplace" className="flex flex-1 gap-1 rounded-btn bg-surface p-1">
       {TABS.map((tab) => (
         <Link
           key={tab.href}
           href={tab.href}
           aria-current={isActive(tab.href, pathname) ? "page" : undefined}
           className={clsx(
-            "flex-1 rounded-sm py-2 text-center text-sm font-semibold transition-colors",
+            "flex-1 truncate whitespace-nowrap rounded-sm px-1 py-2 text-center text-[13px] font-semibold transition-colors",
             isActive(tab.href, pathname) ? "bg-accent text-accent-foreground" : "text-muted"
           )}
         >

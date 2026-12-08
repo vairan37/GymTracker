@@ -60,7 +60,9 @@ et l'ajoutent à leur bibliothèque pour l'utiliser comme n'importe quel exercic
 | Images | **Uploads seulement** publiables (URL collées refusées) ; **blob copié** à l'ajout |
 | Doublons | **Avertissement non bloquant** à la publication ; à l'ajout, collision de nom → proposer un autre nom |
 | Signal social | **Nombre d'ajouts** ; tri Populaires / Récents |
-| Navigation | **Onglets « Bibliothèque \| Marketplace »** dans `/exercises` ; aucune nouvelle entrée de nav |
+| Navigation | ~~Onglets dans `/exercises`~~ → révisé le 2026-12-08 : **entrée de nav « Marketplace »** (6e entrée, mobile et desktop), page dédiée `/marketplace` façon extensions VS Code / plugins Obsidian, prête à accueillir les séances partagées plus tard |
+| Sections | **Exercices** (parcourir) \| **Mes publications** ; un onglet « Séances » s'ajoutera le jour venu, sans placeholder |
+| Sélecteur | Pendant la création d'une séance, la recherche montre une **section « Marketplace » sous les résultats** de la bibliothèque ; un tap = copie + ajout à la séance |
 
 Calls de Claude (corrigeables) :
 - La fiche marketplace = version courante de l'exercice de l'auteur.
@@ -160,11 +162,15 @@ Validation zod sur toutes les entrées. Toutes les routes : `requireUserId()`,
 
 ## Routes
 
-- `GET /exercises/marketplace` (page, Server Component) — liste + filtres via
+- `GET /marketplace` (page, Server Component) — liste + filtres via
   search params, comme `/exercises`.
-- `GET /exercises/marketplace/[id]` (page) — fiche (mobile) ; sur desktop la fiche
+- `GET /marketplace/[id]` (page) — fiche (mobile) ; sur desktop la fiche
   s'ouvre en colonne latérale (`?ex=`), comme `LibraryDesk`.
-- `POST /api/marketplace/[id]/add`, `POST /api/marketplace/[id]/report`
+- `GET /marketplace/mine` (page) — Mes publications (`listMyPublications`).
+- `GET /api/marketplace?q=` — recherche du sélecteur (`searchMarketplace` : listés,
+  hors les siens et ceux déjà ajoutés, les plus ajoutés d'abord, 10 au plus).
+- `POST /api/marketplace/[id]/add` (renvoie aussi le résumé `exercise` de la copie,
+  pour que le sélecteur l'ajoute à la séance), `POST /api/marketplace/[id]/report`
 - `POST|DELETE /api/exercises/[id]/publish` (body `{ force?: boolean }`)
 - `PATCH /api/account` : ajouter `displayName` au schéma existant.
 
@@ -176,9 +182,19 @@ Vérifier les conventions de route handlers / `PageProps` dans
 Sobre : pas de paragraphe explicatif, aide derrière un bouton « i », `ArrowRight`
 lucide jamais « → », pas d'indice « clique pour ».
 
-**Onglets** en haut de `/exercises` et `/exercises/marketplace` :
-`Bibliothèque | Marketplace` (même composant visuel que `StatsTabs`). L'entrée
-« Exercices » de la nav reste active sur les deux.
+**Navigation** (révisé) : entrée « Marketplace » (icône `Store`) après Exercices ;
+libellé court « Market » dans la barre du bas mobile (6 entrées de largeur égale).
+`/exercises` retrouve son titre, sans onglets.
+
+**Onglets** en haut de `/marketplace` : `Exercices | Mes publications` (même
+composant visuel que `StatsTabs`). Mes publications : image, nom, groupe ·
+équipement, « Publié · N ajouts » ou « Masqué », bouton « Dépublier ».
+
+**Sélecteur d'exercices** (mobile `ExercisePicker`, desktop `CatalogPanel` et
+`NewWorkoutDesk`) : dès qu'une recherche est tapée, section « Marketplace » sous
+les résultats ; le filtre muscle ne s'y applique pas. Un tap copie l'exercice
+(dialogue de renommage si collision) puis l'ajoute à la séance ; il sort alors
+de la section.
 
 **Mobile — liste**
 ```
