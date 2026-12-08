@@ -5,7 +5,7 @@ const item = (href: string) => NAV_ITEMS.find((i) => i.href === href)!;
 
 describe("NAV_ITEMS", () => {
   it("lists the five main sections in order", () => {
-    expect(NAV_ITEMS.map((i) => i.label)).toEqual(["Accueil", "Séances", "Marketplace", "Stats", "Profil"]);
+    expect(NAV_ITEMS.map((i) => i.label)).toEqual(["Accueil", "Séances", "Stats", "Marketplace", "Profil"]);
   });
 });
 
@@ -47,7 +47,7 @@ describe("isNavHidden", () => {
 
 describe("SIDE_NAV", () => {
   it("puts Profil and Réglages at the bottom", () => {
-    expect(SIDE_NAV.main.map((i) => i.label)).toEqual(["Accueil", "Séances", "Marketplace", "Stats"]);
+    expect(SIDE_NAV.main.map((i) => i.label)).toEqual(["Accueil", "Séances", "Stats", "Marketplace"]);
     expect(SIDE_NAV.bottom.map((i) => i.label)).toEqual(["Profil", "Réglages"]);
   });
 });
