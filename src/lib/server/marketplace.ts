@@ -57,7 +57,15 @@ export async function publishExercise(
     if (similarTo) return { ok: false, reason: "similar", similarTo };
   }
 
-  await prisma.customExercise.update({ where: { id: current.id }, data: { publishedAt: new Date() } });
+  // Conditional write: an edit to a pasted url racing this call can't slip through.
+  const { count } = await prisma.customExercise.updateMany({
+    where: { id: current.id, publishedAt: null, OR: [{ imageUrl: null }, { imageKind: "upload" }] },
+    data: { publishedAt: new Date() },
+  });
+  if (count === 0) {
+    const now = await prisma.customExercise.findUnique({ where: { id: current.id }, select: { publishedAt: true } });
+    return now?.publishedAt ? { ok: true } : { ok: false, reason: "url_image" };
+  }
   return { ok: true };
 }
 
@@ -119,6 +127,7 @@ const cardSelect = {
   ownerId: true,
   name: true,
   imageUrl: true,
+  imageKind: true,
   muscleGroup: true,
   equipment: true,
   instructions: true,
@@ -143,11 +152,16 @@ async function addStats(prisma: PrismaClient, userId: string, sourceIds: string[
   return { adds, added };
 }
 
+/** Only our own uploads reach other users' browsers, whatever got stored. */
+function publicImage(row: { imageUrl: string | null; imageKind: string | null }): string | null {
+  return row.imageKind === "upload" ? row.imageUrl : null;
+}
+
 function toCard(row: CardRow, userId: string, stats: Awaited<ReturnType<typeof addStats>>): MarketplaceCard {
   return {
     exerciseId: row.exerciseId,
     name: row.name,
-    image: row.imageUrl,
+    image: publicImage(row),
     muscleGroup: row.muscleGroup as MuscleSlug,
     equipment: row.equipment as EquipmentGroupKey,
     author: row.owner.displayName ?? "",
@@ -272,7 +286,8 @@ export async function addFromMarketplace(
   const similarTo = await findSimilarExercise(prisma, userId, input.name);
   if (similarTo) return { ok: false, reason: "similar", similarTo };
 
-  const imageUrl = source.imageUrl ? await opts.copyImage(source.imageUrl, userId) : null;
+  const sourceImage = publicImage(source);
+  const imageUrl = sourceImage ? await opts.copyImage(sourceImage, userId) : null;
   const res = await createCustomExercise(prisma, userId, input, imageUrl ? { url: imageUrl, kind: "upload" } : null, {
     sourceId: source.id,
   });

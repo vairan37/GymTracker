@@ -438,3 +438,59 @@ describe("publicationStatus", () => {
     expect(await publicationStatus(db.prisma, "me", "0652")).toBeNull();
   });
 });
+
+describe("pasted image urls never reach other users", () => {
+  /** A listed exercise whose image somehow became a pasted url (e.g. an edit racing the publication). */
+  async function listedWithUrlImage() {
+    const id = await listed("other", "Pendulum squat", { image: UPLOAD });
+    await db.prisma.customExercise.update({
+      where: { exerciseId: id },
+      data: { imageUrl: "https://tracker.example/pixel.gif", imageKind: "url" },
+    });
+    return id;
+  }
+
+  it("shows no image for it in the list or the sheet", async () => {
+    const id = await listedWithUrlImage();
+    expect((await listMarketplace(db.prisma, "me", popular))[0].image).toBeNull();
+    expect((await getMarketplaceExercise(db.prisma, "me", id))!.image).toBeNull();
+  });
+
+  it("adds it without copying the url", async () => {
+    const id = await listedWithUrlImage();
+    let calls = 0;
+    const res = await addFromMarketplace(db.prisma, "me", id, {
+      copyImage: async () => {
+        calls++;
+        return "https://blob.example/x.gif";
+      },
+    });
+    expect(res.ok).toBe(true);
+    expect(calls).toBe(0);
+  });
+
+  it("publishing only goes through while the image is still an upload or none", async () => {
+    const id = await make("me", "Pendulum squat", { image: UPLOAD });
+    // The image turns into a url between publishExercise's check and its write.
+    const prisma = db.prisma;
+    const raced = new Proxy(prisma, {
+      get(target, prop, receiver) {
+        if (prop === "user") {
+          return {
+            ...target.user,
+            findUniqueOrThrow: async (args: Parameters<typeof target.user.findUniqueOrThrow>[0]) => {
+              await target.customExercise.update({
+                where: { exerciseId: id },
+                data: { imageUrl: "https://tracker.example/pixel.gif", imageKind: "url" },
+              });
+              return target.user.findUniqueOrThrow(args);
+            },
+          };
+        }
+        return Reflect.get(target, prop, receiver);
+      },
+    });
+    expect(await publishExercise(raced, "me", id, {})).toEqual({ ok: false, reason: "url_image" });
+    expect((await custom(id)).publishedAt).toBeNull();
+  });
+});
