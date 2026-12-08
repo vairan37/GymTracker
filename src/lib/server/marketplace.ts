@@ -278,3 +278,34 @@ export async function addFromMarketplace(
   });
   return res.ok ? res : { ok: false, reason: "similar", similarTo: res.similarTo };
 }
+
+export type PublicationStatus = {
+  published: boolean;
+  /** Hidden by reports (still published from the author's side). */
+  hidden: boolean;
+  /** Added from the marketplace: can't be published. */
+  isCopy: boolean;
+  adds: number;
+  displayName: string | null;
+};
+
+/** What the publish toggle shows on the user's own custom exercise; null for any other exercise. */
+export async function publicationStatus(
+  prisma: PrismaClient,
+  userId: string,
+  exerciseId: string
+): Promise<PublicationStatus | null> {
+  const current = await findOwnCustomExercise(prisma, userId, exerciseId);
+  if (!current) return null;
+  const [stats, user] = await Promise.all([
+    addStats(prisma, userId, [current.id]),
+    prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { displayName: true } }),
+  ]);
+  return {
+    published: current.publishedAt != null,
+    hidden: current.hiddenAt != null,
+    isCopy: current.sourceId != null,
+    adds: stats.adds.get(current.id) ?? 0,
+    displayName: user.displayName,
+  };
+}

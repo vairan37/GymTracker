@@ -4,6 +4,8 @@ import { ArrowLeft, Target, Dumbbell } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
 import { visibleExercises } from "@/lib/server/customExercises";
+import { publicationStatus } from "@/lib/server/marketplace";
+import { PublishToggle } from "@/components/marketplace/PublishToggle";
 import { ExerciseImage } from "@/components/exercises/ExerciseImage";
 import { CustomBadge } from "@/components/exercises/CustomBadge";
 import { CustomExerciseActions } from "@/components/exercises/CustomExerciseActions";
@@ -26,6 +28,7 @@ export default async function ExerciseDetailPage({
 
   if (!exercise) notFound();
 
+  const publication = exercise.ownerId === userId ? await publicationStatus(prisma, userId, exercise.id) : null;
   const secondaryMuscles = exercise.secondaryMuscles as string[];
   const steps = exercise.instructionStepsFr as string[];
   // A phone never shows the desktop library: skip its catalogue and set-log scan.
@@ -64,6 +67,7 @@ export default async function ExerciseDetailPage({
               name={exercise.name}
             />
           )}
+          {publication && <PublishToggle exerciseId={exercise.id} status={publication} />}
 
           <div className="mt-2 flex flex-wrap gap-2 text-sm">
             <span className="flex items-center gap-1 rounded-full bg-surface border border-border px-3 py-1 capitalize">

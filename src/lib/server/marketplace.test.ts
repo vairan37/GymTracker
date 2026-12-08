@@ -9,6 +9,7 @@ import {
   getMarketplaceExercise,
   listMarketplace,
   parseMarketplaceFilters,
+  publicationStatus,
   publishExercise,
   reportExercise,
   unpublishExercise,
@@ -403,5 +404,37 @@ describe("addFromMarketplace", () => {
       reason: "invalid_name",
     });
     expect(await db.prisma.customExercise.count({ where: { ownerId: "me" } })).toBe(0);
+  });
+});
+
+describe("publicationStatus", () => {
+  it("describes the user's own exercise", async () => {
+    const id = await listed("me", "Pendulum squat");
+    await copy("other", id);
+    expect(await publicationStatus(db.prisma, "me", id)).toEqual({
+      published: true,
+      hidden: false,
+      isCopy: false,
+      adds: 1,
+      displayName: "moi",
+    });
+  });
+
+  it("marks a copy, and an unpublished exercise of a user without pseudo", async () => {
+    const src = await listed("other", "Pendulum squat");
+    const mine = await copy("anon", src);
+    expect(await publicationStatus(db.prisma, "anon", mine)).toEqual({
+      published: false,
+      hidden: false,
+      isCopy: true,
+      adds: 0,
+      displayName: null,
+    });
+  });
+
+  it("returns nothing for someone else's or a catalogue exercise", async () => {
+    const theirs = await listed("other", "Pendulum squat");
+    expect(await publicationStatus(db.prisma, "me", theirs)).toBeNull();
+    expect(await publicationStatus(db.prisma, "me", "0652")).toBeNull();
   });
 });

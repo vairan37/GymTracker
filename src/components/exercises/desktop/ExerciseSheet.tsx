@@ -9,6 +9,7 @@ import { formatDaysAgoShort } from "@/lib/dates";
 import { MUSCLE_ZONES } from "@/lib/stats";
 import type { LibraryDetail } from "@/lib/server/exerciseLibrary";
 import { AddToTemplateMenu } from "./AddToTemplateMenu";
+import { PublishToggle } from "@/components/marketplace/PublishToggle";
 
 function Figure({ label, value }: { label: string; value: string }) {
   return (
@@ -132,6 +133,7 @@ export function ExerciseSheet({
       {detail.ownerId != null && detail.ownerId === userId && (
         <div className="mt-4">
           <CustomExerciseActions exerciseId={detail.id} name={detail.name} />
+          {detail.publication && <PublishToggle exerciseId={detail.id} status={detail.publication} />}
         </div>
       )}
       {detail.attribution && (

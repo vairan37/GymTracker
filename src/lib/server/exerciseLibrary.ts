@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma";
 import { visibleExercises } from "@/lib/server/customExercises";
 import { getUserSetLogs } from "@/lib/server/userSetLogs";
+import { publicationStatus, type PublicationStatus } from "@/lib/server/marketplace";
 import { MUSCLE_ZONES, type MuscleZone } from "@/lib/stats";
 import { secondaryMusclesOf } from "@/lib/templates";
 import {
@@ -39,6 +40,8 @@ export type LibraryDetail = {
   attribution: string;
   ownerId: string | null;
   practice: Practice | null;
+  /** The user's own custom exercise's marketplace state; null otherwise. */
+  publication: PublicationStatus | null;
   /** Chosen in the URL (/exercises/[id]), not the list's first one. */
   explicit: boolean;
 };
@@ -128,6 +131,7 @@ export async function loadExerciseLibrary(userId: string | null, sp: Params, sel
     attribution: detail.attribution,
     ownerId: detail.ownerId,
     practice: practice.get(detail.id) ?? null,
+    publication: userId && detail.ownerId === userId ? await publicationStatus(prisma, userId, detail.id) : null,
     explicit: selectedId != null,
   };
 
