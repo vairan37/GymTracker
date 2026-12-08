@@ -7,7 +7,8 @@ import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { localDb } from "@/lib/offline/db";
 import { groupSets, type SetType } from "@/lib/sets";
-import { seedFromServer, flushQueue } from "@/lib/offline/sync";
+import { syncNow } from "@/lib/offline/sync";
+import { seedFromServer } from "@/lib/offline/writes";
 import { useOnlineStatus } from "@/lib/offline/useOnlineStatus";
 import { useToast } from "@/components/system/ToastProvider";
 import { SetLogger } from "./SetLogger";
@@ -219,7 +220,7 @@ export function ActiveSession({
           : `${pendingCount} série(s) en attente de synchronisation...`}
       </span>
       {online && (
-        <button onClick={() => flushQueue()} className="underline">
+        <button onClick={() => void syncNow()} className="underline">
           Réessayer
         </button>
       )}

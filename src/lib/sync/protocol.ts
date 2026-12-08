@@ -65,6 +65,12 @@ export const syncOpSchema = z.discriminatedUnion("kind", [
 ]);
 
 export const syncRequestSchema = z.object({
+  /**
+   * The account the device's outbox belongs to (null before its first
+   * sync). Another account signed in: answered 409 with nothing applied,
+   * so an outbox never lands on the wrong account.
+   */
+  userId: z.string().min(1).nullable().default(null),
   /** The cursor of the last pull; null asks for everything (full resync). */
   since: iso.nullable(),
   ops: z.array(syncOpSchema).max(SYNC_MAX_OPS).default([]),
@@ -99,6 +105,9 @@ export type SyncedExercise = {
   gifUrl: string;
 };
 
+/** 409 body: the device's data belongs to another account than the session's. */
+export type SyncAccountMismatch = { error: "account-mismatch"; userId: string };
+
 export type SyncedPrefs = {
   email: string;
   units: string;
@@ -109,6 +118,7 @@ export type SyncedPrefs = {
 };
 
 export type SyncResponse = {
+  userId: string;
   /** opKey of every op the device can drop from its outbox. */
   acked: string[];
   /** Pass back as `since` next time. Server time, never the device's clock. */

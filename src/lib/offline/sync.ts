@@ -1,213 +1,306 @@
-import { localDb, liveSetLogs, type LocalSetLog } from "./db";
 import {
-  planAddStep,
-  planNewSet,
-  planRemoveSet,
-  planRemoveStep,
-  type EditPlan,
-  type SetType,
-  type StepValues,
-} from "@/lib/sets";
-
-type ServerSetLog = Omit<LocalSetLog, "workoutId" | "syncedAt" | "deleted">;
+  localDb,
+  getMeta,
+  syncedTables,
+  removeWorkoutLocally,
+  removeWorkoutExerciseLocally,
+  type LocalSetLog,
+  type OutboxEntry,
+} from "./db";
+import {
+  SYNC_MAX_OPS,
+  opKey,
+  type SyncAccountMismatch,
+  type SyncOp,
+  type SyncResponse,
+} from "@/lib/sync/protocol";
 
 /**
- * Seeds IndexedDB from the server snapshot fetched at page load. A local row
- * with a pending edit or deletion wins until it syncs on its own; rows
- * already in sync take the server's version (which may have been
- * renumbered), and synced rows the server no longer has are dropped.
+ * The sync engine: pushes the outbox to /api/sync and merges what the
+ * server sends back into IndexedDB. Incremental by default (rows changed
+ * since the cursor); a full resync when there's no cursor yet, when the
+ * local schema changed, or on demand ("Resynchroniser" in the settings).
  */
-export async function seedFromServer(workoutId: string, serverLogs: ServerSetLog[]) {
-  await localDb.transaction("rw", localDb.setLogs, async () => {
-    const serverIds = new Set(serverLogs.map((l) => l.clientId));
-    for (const log of serverLogs) {
-      const existing = await localDb.setLogs.get(log.clientId);
-      if (existing && existing.syncedAt === null) continue;
-      await localDb.setLogs.put({ ...log, workoutId, syncedAt: existing?.syncedAt ?? log.createdAt });
-    }
-    await localDb.setLogs
-      .where("workoutId")
-      .equals(workoutId)
-      .filter((l) => l.syncedAt !== null && !serverIds.has(l.clientId))
-      .delete();
-  });
+
+export type SyncState = "idle" | "syncing" | "offline" | "unauthorized" | "error";
+
+type Status = { state: SyncState; lastSyncedAt: string | null };
+
+let status: Status = { state: "idle", lastSyncedAt: null };
+const listeners = new Set<() => void>();
+function setStatus(next: Partial<Status>) {
+  status = { ...status, ...next };
+  listeners.forEach((l) => l());
 }
 
-// Requests stay well under the server's row limit. A workout exercise's
-// pending rows always travel in the same request, so the steps of a set and
-// a renumbering are applied together.
-const MAX_ROWS_PER_REQUEST = 200;
+/** For useSyncExternalStore. */
+export const syncStatus = {
+  subscribe(listener: () => void) {
+    listeners.add(listener);
+    return () => void listeners.delete(listener);
+  },
+  get: () => status,
+  getServer: (): Status => ({ state: "idle", lastSyncedAt: null }),
+};
 
-function chunkByExercise(rows: LocalSetLog[]): LocalSetLog[][] {
-  const byExercise = new Map<string, LocalSetLog[]>();
-  for (const r of rows) {
-    const list = byExercise.get(r.workoutExerciseId);
-    if (list) list.push(r);
-    else byExercise.set(r.workoutExerciseId, [r]);
+let running: Promise<void> | null = null;
+let again: { full: boolean } | null = null;
+
+/**
+ * Syncs now. A call while a sync runs schedules one more round after it
+ * (a write made mid-sync is pushed without waiting for the next trigger).
+ */
+export function syncNow({ full = false }: { full?: boolean } = {}): Promise<void> {
+  if (running) {
+    again = { full: full || (again?.full ?? false) };
+    return running;
   }
-  const chunks: LocalSetLog[][] = [];
-  let current: LocalSetLog[] = [];
-  for (const group of byExercise.values()) {
-    if (current.length > 0 && current.length + group.length > MAX_ROWS_PER_REQUEST) {
-      chunks.push(current);
-      current = [];
+  running = (async () => {
+    try {
+      await syncRound(full);
+      while (again) {
+        const next = again;
+        again = null;
+        await syncRound(next.full);
+      }
+    } finally {
+      running = null;
     }
-    current.push(...group);
+  })();
+  return running;
+}
+
+let timer: ReturnType<typeof setTimeout> | null = null;
+/** After a local write: syncs shortly, batching writes made in a burst. */
+export function requestSync() {
+  if (timer) clearTimeout(timer);
+  timer = setTimeout(() => {
+    timer = null;
+    void syncNow();
+  }, 300);
+}
+
+async function syncRound(forceFull: boolean) {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    setStatus({ state: "offline" });
+    return;
   }
-  if (current.length > 0) chunks.push(current);
-  return chunks;
-}
-
-/** The fields that travel to the server; a row edited mid-flight compares unequal. */
-function wireFields(l: LocalSetLog) {
-  return JSON.stringify([
-    l.setNumber,
-    l.setType,
-    l.dropIndex,
-    l.unilateral,
-    l.reps,
-    l.weight,
-    l.repsRight,
-    l.weightRight,
-    l.rpe,
-    l.note,
-    !!l.deleted,
-  ]);
-}
-
-let flushing = false;
-
-/** Pushes every unsynced row and deletion to the server. Safe to call repeatedly/concurrently. */
-export async function flushQueue(): Promise<{ synced: number; failed: boolean }> {
-  if (flushing) return { synced: 0, failed: false };
-  flushing = true;
+  setStatus({ state: "syncing" });
   try {
-    const pendingAll = await localDb.setLogs.filter((l) => l.syncedAt === null).toArray();
+    let full = forceFull || (await needsFullResync());
+    // At least one request (the pull); more while the outbox has entries.
+    for (let i = 0; i < 50; i++) {
+      const userId = (await getMeta("userId")) ?? null;
+      const entries = await pushableEntries(userId);
+      const batch = takeBatch(entries);
+      const ops = await toOps(batch);
+      const since = full ? null : ((await getMeta("lastSyncedAt")) ?? null);
 
-    if (pendingAll.length === 0) return { synced: 0, failed: false };
-    if (typeof navigator !== "undefined" && !navigator.onLine) {
-      return { synced: 0, failed: true };
-    }
-
-    let synced = 0;
-    let failed = false;
-    for (const chunk of chunkByExercise(pendingAll)) {
-      const res = await fetch("/api/set-logs/sync", {
+      const res = await fetch("/api/sync", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          setLogs: chunk
-            .filter((l) => !l.deleted)
-            .map((l) => ({
-              clientId: l.clientId,
-              workoutExerciseId: l.workoutExerciseId,
-              setNumber: l.setNumber,
-              setType: l.setType,
-              dropIndex: l.dropIndex,
-              unilateral: l.unilateral,
-              reps: l.reps,
-              weight: l.weight,
-              repsRight: l.repsRight,
-              weightRight: l.weightRight,
-              rpe: l.rpe,
-              note: l.note,
-              createdAt: l.createdAt,
-            })),
-          deleted: chunk
-            .filter((l) => l.deleted)
-            .map((l) => ({ clientId: l.clientId, workoutExerciseId: l.workoutExerciseId })),
-        }),
+        body: JSON.stringify({ userId, since, ops }),
+        cache: "no-store",
       });
-      if (!res.ok) {
-        failed = true;
+      // Session expired: the proxy redirects to /login (or the route answers 401).
+      if (res.status === 401 || res.redirected || !res.headers.get("content-type")?.includes("json")) {
+        setStatus({ state: "unauthorized" });
+        return;
+      }
+      if (res.status === 409) {
+        const body = (await res.json()) as SyncAccountMismatch;
+        await switchAccount(body.userId);
+        full = true;
         continue;
       }
+      if (!res.ok) throw new Error(`sync ${res.status}`);
 
-      const { syncedClientIds } = (await res.json()) as { syncedClientIds: string[] };
-      const sent = new Map(chunk.map((l) => [l.clientId, wireFields(l)]));
-      const now = new Date().toISOString();
-      await localDb.transaction("rw", localDb.setLogs, async () => {
-        for (const clientId of syncedClientIds) {
-          const row = await localDb.setLogs.get(clientId);
-          // Edited again while the request was in flight: keep it pending.
-          if (!row || wireFields(row) !== sent.get(clientId)) continue;
-          if (row.deleted) await localDb.setLogs.delete(clientId);
-          else await localDb.setLogs.update(clientId, { syncedAt: now });
-        }
-      });
-      synced += syncedClientIds.length;
+      const data = (await res.json()) as SyncResponse;
+      await applyResponse(data, batch);
+      full = false;
+      // Everything sent, or nothing accepted (retried at the next trigger).
+      if (batch.length === entries.length || data.acked.length === 0) break;
     }
-    return { synced, failed };
+    setStatus({ state: "idle", lastSyncedAt: (await getMeta("lastSyncedAt")) ?? null });
   } catch {
-    return { synced: 0, failed: true };
-  } finally {
-    flushing = false;
+    setStatus({ state: typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "error" });
   }
 }
 
+async function needsFullResync() {
+  const [cursor, version] = await Promise.all([getMeta("lastSyncedAt"), getMeta("schemaVersion")]);
+  return !cursor || version !== localDb.verno;
+}
+
+/** Entries of the signed-in account (and ones from before accounts were recorded). */
+export function pushableEntries(userId: string | null) {
+  return localDb.outbox.filter((e) => e.userId === null || e.userId === userId).toArray();
+}
+
+const KIND_ORDER: Record<string, number> = { workout: 0, workoutExercise: 1, setLog: 2 };
+
 /**
- * Applies an edit plan to one workout exercise in a single local
- * transaction, then queues it. Deletions become tombstones so they reach
- * the server in the same batch as the renumbering they cause.
+ * Up to SYNC_MAX_OPS entries; the sets of one workout exercise always travel
+ * together (deletions and the renumbering they cause land at once).
  */
-async function applyPlan(
-  workoutId: string,
-  workoutExerciseId: string,
-  buildPlan: (rows: LocalSetLog[]) => EditPlan
-) {
-  await localDb.transaction("rw", localDb.setLogs, async () => {
-    const plan = buildPlan(await liveSetLogs(workoutExerciseId));
-    for (const clientId of plan.remove) {
-      await localDb.setLogs.update(clientId, { deleted: true, syncedAt: null });
-    }
-    for (const { clientId, patch } of plan.update) {
-      await localDb.setLogs.update(clientId, { ...patch, syncedAt: null });
-    }
-    const createdAt = new Date().toISOString();
-    for (const row of plan.create) {
-      await localDb.setLogs.put({
-        ...row,
-        clientId: crypto.randomUUID(),
-        workoutId,
-        workoutExerciseId,
-        note: null,
-        createdAt,
-        syncedAt: null,
-      });
-    }
-  });
-  void flushQueue();
-}
-
-/** Logs a whole set — every step of a drop set, on both sides if unilateral, at once. */
-export function logSetGroup(entry: {
-  workoutId: string;
-  workoutExerciseId: string;
-  setType: SetType;
-  unilateral: boolean;
-  steps: StepValues[];
-}) {
-  return applyPlan(entry.workoutId, entry.workoutExerciseId, (rows) =>
-    planNewSet(rows, entry.setType, entry.steps, entry.unilateral)
+export function takeBatch(entries: OutboxEntry[]): OutboxEntry[] {
+  const groupOf = (e: OutboxEntry) => (e.kind.startsWith("setLog") ? e.workoutExerciseId ?? e.id : e.key);
+  const sorted = [...entries].sort(
+    (a, b) => KIND_ORDER[a.kind.split(".")[0]] - KIND_ORDER[b.kind.split(".")[0]] || a.key.localeCompare(b.key)
   );
+  const groups = new Map<string, OutboxEntry[]>();
+  for (const e of sorted) {
+    const g = groups.get(groupOf(e));
+    if (g) g.push(e);
+    else groups.set(groupOf(e), [e]);
+  }
+  const batch: OutboxEntry[] = [];
+  for (const g of groups.values()) {
+    if (batch.length > 0 && batch.length + g.length > SYNC_MAX_OPS) break;
+    batch.push(...g.slice(0, SYNC_MAX_OPS));
+  }
+  return batch;
 }
 
-export function addStep(workoutId: string, workoutExerciseId: string, setNumber: number, values: StepValues) {
-  return applyPlan(workoutId, workoutExerciseId, (rows) => planAddStep(rows, setNumber, values));
+/** Builds the ops of a batch from the rows as they are now. Puts whose row is gone are skipped. */
+async function toOps(batch: OutboxEntry[]): Promise<SyncOp[]> {
+  const ops: SyncOp[] = [];
+  for (const e of batch) {
+    const stamp = { id: e.id, clientUpdatedAt: e.clientUpdatedAt };
+    switch (e.kind) {
+      case "workout.put": {
+        const w = await localDb.workouts.get(e.id);
+        if (w) ops.push({ kind: e.kind, ...stamp, data: omit(w, "id") });
+        break;
+      }
+      case "workoutExercise.put": {
+        const we = await localDb.workoutExercises.get(e.id);
+        if (we) ops.push({ kind: e.kind, ...stamp, data: omit(we, "id") });
+        break;
+      }
+      case "setLog.put": {
+        const s = await localDb.setLogs.get(e.id);
+        if (s) ops.push({ kind: e.kind, ...stamp, data: setLogData(s) });
+        break;
+      }
+      case "setLog.delete":
+        ops.push({ kind: e.kind, ...stamp, workoutExerciseId: e.workoutExerciseId ?? "" });
+        break;
+      default:
+        ops.push({ kind: e.kind, ...stamp });
+    }
+  }
+  return ops;
 }
 
-export function removeStep(workoutId: string, workoutExerciseId: string, clientId: string) {
-  return applyPlan(workoutId, workoutExerciseId, (rows) => planRemoveStep(rows, clientId));
+function setLogData(s: LocalSetLog) {
+  return {
+    workoutExerciseId: s.workoutExerciseId,
+    setNumber: s.setNumber,
+    setType: s.setType,
+    dropIndex: s.dropIndex,
+    unilateral: s.unilateral,
+    reps: s.reps,
+    weight: s.weight,
+    repsRight: s.repsRight,
+    weightRight: s.weightRight,
+    rpe: s.rpe,
+    note: s.note,
+    createdAt: s.createdAt,
+  };
 }
 
-export function removeSet(workoutId: string, workoutExerciseId: string, setNumber: number) {
-  return applyPlan(workoutId, workoutExerciseId, (rows) => planRemoveSet(rows, setNumber));
+/**
+ * Acknowledges the batch, then merges the pull. An entry edited again while
+ * the request was in flight stays queued, and a row with a queued edit keeps
+ * its local values over the server's.
+ */
+export async function applyResponse(data: SyncResponse, batch: OutboxEntry[]) {
+  const now = new Date().toISOString();
+  await localDb.transaction("rw", [...syncedTables(), localDb.outbox, localDb.meta], async () => {
+    // 1. Acks.
+    const sent = new Map(batch.map((e) => [e.key, e.clientUpdatedAt]));
+    for (const key of data.acked) {
+      const entry = await localDb.outbox.get(key);
+      if (!entry || entry.clientUpdatedAt !== sent.get(key)) continue;
+      await localDb.outbox.delete(key);
+    }
+    // Entries without an account (queued before v5) now belong to this one.
+    await localDb.outbox.filter((e) => e.userId === null).modify({ userId: data.userId });
+
+    const pending = new Set(await localDb.outbox.toCollection().primaryKeys());
+    const free = (key: string) => !pending.has(key);
+
+    // 2. Full resync: whatever isn't pending is replaced by the server's copy.
+    if (data.full) {
+      await localDb.workouts.filter((r) => free(`workout:${r.id}`)).delete();
+      await localDb.workoutExercises.filter((r) => free(`workoutExercise:${r.id}`)).delete();
+      await localDb.setLogs.filter((r) => free(`setLog:${r.clientId}`)).delete();
+      await localDb.exercises.clear();
+    }
+
+    // 3. Deletions made elsewhere win over anything pending here.
+    for (const t of data.tombstones) {
+      if (t.entity === "workout") await removeWorkoutLocally(t.entityId);
+      else if (t.entity === "workoutExercise") await removeWorkoutExerciseLocally(t.entityId);
+      else {
+        await localDb.setLogs.delete(t.entityId);
+        await localDb.outbox.delete(`setLog:${t.entityId}`);
+      }
+    }
+
+    // 4. Server rows.
+    await localDb.workouts.bulkPut(
+      data.workouts.filter((w) => free(opKey({ kind: "workout.put", id: w.id }))).map((w) => omit(w, "updatedAt"))
+    );
+    await localDb.workoutExercises.bulkPut(
+      data.workoutExercises
+        .filter((we) => free(`workoutExercise:${we.id}`))
+        .map((we) => omit(we, "updatedAt"))
+    );
+    const workoutOf = new Map(
+      (await localDb.workoutExercises.toArray()).map((we) => [we.id, we.workoutId] as const)
+    );
+    await localDb.setLogs.bulkPut(
+      data.setLogs
+        .filter((s) => free(`setLog:${s.clientId}`) && workoutOf.has(s.workoutExerciseId))
+        .map((s) => ({ ...omit(s, "updatedAt"), workoutId: workoutOf.get(s.workoutExerciseId)!, syncedAt: now }))
+    );
+    // Acknowledged sets that came back unchanged are synced too.
+    for (const key of data.acked) {
+      if (!key.startsWith("setLog:") || pending.has(key)) continue;
+      await localDb.setLogs.where("clientId").equals(key.slice(7)).modify({ syncedAt: now });
+    }
+    await localDb.exercises.bulkPut(data.exercises);
+
+    await localDb.meta.bulkPut([
+      { key: "userId", value: data.userId },
+      { key: "lastSyncedAt", value: data.cursor },
+      { key: "schemaVersion", value: localDb.verno },
+      { key: "prefs", value: data.prefs },
+    ]);
+  });
 }
 
-export async function updateSet(
-  clientId: string,
-  patch: Partial<Pick<LocalSetLog, "reps" | "weight" | "repsRight" | "weightRight" | "rpe" | "note">>
-) {
-  await localDb.setLogs.update(clientId, { ...patch, syncedAt: null });
-  void flushQueue();
+/**
+ * The session is another account's: this device's copy goes, the previous
+ * account's outbox stays (tagged with its owner, pushed when it signs in
+ * again), and the next request is a full resync.
+ */
+async function switchAccount(userId: string) {
+  await clearLocalData();
+  await localDb.meta.put({ key: "userId", value: userId });
+}
+
+/** Forgets the account's synced data and cursor. The outbox is kept. */
+export async function clearLocalData() {
+  await localDb.transaction("rw", [...syncedTables(), localDb.meta, localDb.statsSnapshots], async () => {
+    await Promise.all([...syncedTables(), localDb.meta, localDb.statsSnapshots].map((t) => t.clear()));
+  });
+}
+
+function omit<T extends object, K extends keyof T>(row: T, key: K): Omit<T, K> {
+  const copy = { ...row };
+  delete copy[key];
+  return copy;
 }

@@ -106,6 +106,7 @@ export async function runSync(
   const pulledAt = now();
   const pulled = await pull(prisma, userId, request.since ? new Date(request.since) : null, force);
   return {
+    userId,
     acked,
     cursor: new Date(pulledAt.getTime() - CURSOR_OVERLAP_MS).toISOString(),
     full: request.since === null,
