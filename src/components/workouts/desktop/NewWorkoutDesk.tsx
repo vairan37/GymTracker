@@ -18,6 +18,7 @@ import { MarketplacePickRow, useMarketplaceSearch } from "../MarketplacePick";
 import { mergePickerResults, pickerLimit } from "@/lib/pickerResults";
 import { NO_FILTERS, pickerFilterParams, type PickerFilters } from "@/lib/pickerFilters";
 import { PickerFilterBar } from "../PickerFilterBar";
+import { QuickCreateExercise, QuickCreateRow } from "../QuickCreateExercise";
 
 const equipmentLabel = (equipment: string) =>
   EQUIPMENT_GROUPS.find((g) => g.key === equipmentGroupOf(equipment))?.label ?? equipment;
@@ -35,6 +36,9 @@ export function NewWorkoutDesk() {
   const [date, setDate] = useState(() => parisTodayIso());
   const [q, setQ] = useState("");
   const [filters, setFilters] = useState<PickerFilters>(NO_FILTERS);
+  const [creating, setCreating] = useState(false);
+  // Bumped after a creation, so the new exercise shows in the list.
+  const [reload, setReload] = useState(0);
   const [results, setResults] = useState<ExerciseSummary[]>([]);
   // Picked exercises, in the order they were clicked; kept across searches and filters.
   const [picked, setPicked] = useState<Map<string, ExerciseSummary>>(new Map());
@@ -65,7 +69,7 @@ export function NewWorkoutDesk() {
       clearTimeout(id);
       ctrl.abort();
     };
-  }, [url]);
+  }, [url, reload]);
 
   // Catalogue, own and marketplace exercises in one list, under the same filters.
   const market = useMarketplaceSearch(q, filters);
@@ -272,6 +276,20 @@ export function NewWorkoutDesk() {
               );
             })}
           </ul>
+          <QuickCreateRow q={q} compact onClick={() => setCreating(true)} />
+          {creating && (
+            <QuickCreateExercise
+              q={q}
+              filters={filters}
+              layout="dialog"
+              onClose={() => setCreating(false)}
+              onCreated={(exercise) => {
+                setCreating(false);
+                setReload((n) => n + 1);
+                if (!picked.has(exercise.id)) togglePick(exercise);
+              }}
+            />
+          )}
         </DeskCard>
       </div>
     </form>

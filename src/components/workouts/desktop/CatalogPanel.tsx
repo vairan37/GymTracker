@@ -13,11 +13,12 @@ import { MarketplacePickRow, useMarketplaceSearch } from "../MarketplacePick";
 import { mergePickerResults, pickerLimit } from "@/lib/pickerResults";
 import { NO_FILTERS, pickerFilterParams, type PickerFilters } from "@/lib/pickerFilters";
 import { PickerFilterBar } from "../PickerFilterBar";
+import { QuickCreateExercise, QuickCreateRow } from "../QuickCreateExercise";
 
 export const CATALOG_PREFIX = "catalog:";
 
 /** Fetches `/api/exercises` with these params (debounced), only on desktop and when `enabled`. */
-function useExercises(params: Record<string, string>, enabled: boolean) {
+function useExercises(params: Record<string, string>, enabled: boolean, reload = 0) {
   const isDesktop = useIsDesktop();
   const [results, setResults] = useState<ExerciseSummary[]>([]);
   const [loading, setLoading] = useState(false);
@@ -42,7 +43,7 @@ function useExercises(params: Record<string, string>, enabled: boolean) {
       clearTimeout(timeout);
       controller.abort();
     };
-  }, [key, active]);
+  }, [key, active, reload]);
 
   return { results, loading };
 }
@@ -126,8 +127,11 @@ export function CatalogPanel({
 }) {
   const [q, setQ] = useState("");
   const [filters, setFilters] = useState<PickerFilters>(NO_FILTERS);
+  const [creating, setCreating] = useState(false);
+  // Bumped after a creation, so the new exercise shows in the list.
+  const [reload, setReload] = useState(0);
 
-  const { results, loading } = useExercises({ q, limit: String(pickerLimit(q)), ...pickerFilterParams(filters) }, true);
+  const { results, loading } = useExercises({ q, limit: String(pickerLimit(q)), ...pickerFilterParams(filters) }, true, reload);
   const market = useMarketplaceSearch(q, filters);
   const items = mergePickerResults(results, market.cards, results.length >= pickerLimit(q));
 
@@ -175,6 +179,24 @@ export function CatalogPanel({
             )
           )}
         </ul>
+      )}
+      {!(loading && items.length === 0) && (
+        <div className="mt-2.5">
+          <QuickCreateRow q={q} compact onClick={() => setCreating(true)} />
+        </div>
+      )}
+      {creating && (
+        <QuickCreateExercise
+          q={q}
+          filters={filters}
+          layout="dialog"
+          onClose={() => setCreating(false)}
+          onCreated={(exercise) => {
+            setCreating(false);
+            setReload((n) => n + 1);
+            onAdd(exercise);
+          }}
+        />
       )}
     </DeskCard>
   );
