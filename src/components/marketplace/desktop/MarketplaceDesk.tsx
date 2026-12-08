@@ -66,13 +66,10 @@ export function MarketplaceDesk({
         <div className="sticky top-4">
           <DeskCard className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
             {selected ? (
-              <>
-                <h2 className="mb-3 text-sm font-semibold">Fiche</h2>
-                <MarketplaceSheet
-                  detail={selected}
-                  imageClassName="aspect-square w-full rounded-2xl object-cover bg-surface"
-                />
-              </>
+              <MarketplaceSheet
+                detail={selected}
+                imageClassName="aspect-square w-full rounded-2xl object-cover bg-surface"
+              />
             ) : (
               <p className="py-10 text-center text-sm text-muted">Aucun exercice</p>
             )}
