@@ -6,6 +6,8 @@
  */
 import type { Prisma, PrismaClient } from "@/generated/prisma";
 import { findSimilarName } from "@/lib/exerciseNames";
+import { MUSCLE_GROUPS, type MuscleSlug } from "@/lib/stats/muscles";
+import { EQUIPMENT_GROUPS, type EquipmentGroupKey } from "@/lib/stats/equipment";
 import { findOwnCustomExercise } from "./customExercises";
 
 export const MAX_PUBLISHED = 20;
@@ -67,5 +69,162 @@ export async function unpublishExercise(
   const current = await findOwnCustomExercise(prisma, userId, exerciseId);
   if (!current) return { ok: false, reason: "not_found" };
   await prisma.customExercise.update({ where: { id: current.id }, data: { publishedAt: null } });
+  return { ok: true };
+}
+
+export type MarketplaceCard = {
+  exerciseId: string;
+  name: string;
+  image: string | null;
+  muscleGroup: MuscleSlug;
+  equipment: EquipmentGroupKey;
+  /** The author's display name — never their email or id. */
+  author: string;
+  /** Copies still in someone's library. */
+  adds: number;
+  mine: boolean;
+  /** The user already has a (not deleted) copy. */
+  added: boolean;
+};
+
+export type MarketplaceDetail = MarketplaceCard & {
+  instructions: string;
+  publishedAt: Date;
+  /** Hidden by reports: only its author still sees it. */
+  hidden: boolean;
+};
+
+export type MarketplaceFilters = { q?: string; muscleGroup?: MuscleSlug; equipment?: EquipmentGroupKey; sort: "popular" | "recent" };
+
+const MUSCLE_SLUGS = new Set<string>(MUSCLE_GROUPS.map((g) => g.slug));
+const EQUIPMENT_KEYS = new Set<string>(EQUIPMENT_GROUPS.map((g) => g.key));
+
+/** The filters from the page's search params; unknown values are dropped. */
+export function parseMarketplaceFilters(sp: Record<string, string | string[] | undefined>): MarketplaceFilters {
+  const one = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string).trim() : "");
+  const f: MarketplaceFilters = { sort: one("sort") === "recent" ? "recent" : "popular" };
+  if (one("q")) f.q = one("q").slice(0, 100);
+  if (MUSCLE_SLUGS.has(one("muscleGroup"))) f.muscleGroup = one("muscleGroup") as MuscleSlug;
+  if (EQUIPMENT_KEYS.has(one("equipment"))) f.equipment = one("equipment") as EquipmentGroupKey;
+  return f;
+}
+
+export const MARKETPLACE_PAGE = 100;
+
+/** Only these columns ever leave the database for the marketplace. */
+const cardSelect = {
+  id: true,
+  exerciseId: true,
+  ownerId: true,
+  name: true,
+  imageUrl: true,
+  muscleGroup: true,
+  equipment: true,
+  instructions: true,
+  publishedAt: true,
+  hiddenAt: true,
+  owner: { select: { displayName: true } },
+} satisfies Prisma.CustomExerciseSelect;
+type CardRow = Prisma.CustomExerciseGetPayload<{ select: typeof cardSelect }>;
+
+/** Live copies per source, and the sources the user already copied. */
+async function addStats(prisma: PrismaClient, userId: string, sourceIds: string[]) {
+  const copies = await prisma.customExercise.findMany({
+    where: { sourceId: { in: sourceIds }, exercise: { deletedAt: null } },
+    select: { sourceId: true, ownerId: true },
+  });
+  const adds = new Map<string, number>();
+  const added = new Set<string>();
+  for (const c of copies) {
+    adds.set(c.sourceId!, (adds.get(c.sourceId!) ?? 0) + 1);
+    if (c.ownerId === userId) added.add(c.sourceId!);
+  }
+  return { adds, added };
+}
+
+function toCard(row: CardRow, userId: string, stats: Awaited<ReturnType<typeof addStats>>): MarketplaceCard {
+  return {
+    exerciseId: row.exerciseId,
+    name: row.name,
+    image: row.imageUrl,
+    muscleGroup: row.muscleGroup as MuscleSlug,
+    equipment: row.equipment as EquipmentGroupKey,
+    author: row.owner.displayName ?? "",
+    adds: stats.adds.get(row.id) ?? 0,
+    mine: row.ownerId === userId,
+    added: stats.added.has(row.id),
+  };
+}
+
+/**
+ * The listed exercises matching the filters, most added (or most recent)
+ * first. Sorting by adds needs every match's count, so the cut to
+ * MARKETPLACE_PAGE happens after it.
+ */
+export async function listMarketplace(prisma: PrismaClient, userId: string, f: MarketplaceFilters): Promise<MarketplaceCard[]> {
+  const rows = await prisma.customExercise.findMany({
+    where: {
+      ...listedWhere(),
+      ...(f.q ? { name: { contains: f.q } } : {}),
+      ...(f.muscleGroup ? { muscleGroup: f.muscleGroup } : {}),
+      ...(f.equipment ? { equipment: f.equipment } : {}),
+    },
+    orderBy: { publishedAt: "desc" },
+    select: cardSelect,
+  });
+  const stats = await addStats(prisma, userId, rows.map((r) => r.id));
+  const cards = rows.map((r) => toCard(r, userId, stats));
+  if (f.sort === "popular") cards.sort((a, b) => b.adds - a.adds); // stable: ties stay newest first
+  return cards.slice(0, MARKETPLACE_PAGE);
+}
+
+/** A listed exercise (or the user's own published one, even hidden), or null. */
+export async function getMarketplaceExercise(
+  prisma: PrismaClient,
+  userId: string,
+  exerciseId: string
+): Promise<MarketplaceDetail | null> {
+  const row = await prisma.customExercise.findFirst({
+    where: {
+      exerciseId,
+      OR: [listedWhere(), { ownerId: userId, publishedAt: { not: null }, exercise: { deletedAt: null } }],
+    },
+    select: cardSelect,
+  });
+  if (!row) return null;
+  const stats = await addStats(prisma, userId, [row.id]);
+  return {
+    ...toCard(row, userId, stats),
+    instructions: row.instructions,
+    publishedAt: row.publishedAt!,
+    hidden: row.hiddenAt != null,
+  };
+}
+
+/**
+ * Flags another user's listed exercise, once per user. The REPORTS_TO_HIDE-th
+ * distinct report hides it until someone clears hiddenAt by hand.
+ */
+export async function reportExercise(
+  prisma: PrismaClient,
+  userId: string,
+  exerciseId: string
+): Promise<{ ok: true } | { ok: false; reason: "not_found" | "own" }> {
+  const target = await prisma.customExercise.findFirst({
+    where: { exerciseId, ...listedWhere() },
+    select: { id: true, ownerId: true },
+  });
+  if (!target) return { ok: false, reason: "not_found" };
+  if (target.ownerId === userId) return { ok: false, reason: "own" };
+
+  await prisma.exerciseReport.upsert({
+    where: { customExerciseId_reporterId: { customExerciseId: target.id, reporterId: userId } },
+    create: { customExerciseId: target.id, reporterId: userId },
+    update: {},
+  });
+  const reports = await prisma.exerciseReport.count({ where: { customExerciseId: target.id } });
+  if (reports >= REPORTS_TO_HIDE) {
+    await prisma.customExercise.update({ where: { id: target.id }, data: { hiddenAt: new Date() } });
+  }
   return { ok: true };
 }

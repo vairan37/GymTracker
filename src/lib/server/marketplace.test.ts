@@ -2,7 +2,15 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTestDb } from "@/test/sqlite";
 import { customExerciseSchema } from "@/lib/customExercises";
 import { createCustomExercise, type ExerciseImageRef } from "./customExercises";
-import { MAX_PUBLISHED, publishExercise, unpublishExercise } from "./marketplace";
+import {
+  MAX_PUBLISHED,
+  getMarketplaceExercise,
+  listMarketplace,
+  parseMarketplaceFilters,
+  publishExercise,
+  reportExercise,
+  unpublishExercise,
+} from "./marketplace";
 
 let db: Awaited<ReturnType<typeof createTestDb>>;
 beforeEach(async () => {
@@ -126,5 +134,169 @@ describe("unpublishExercise", () => {
     await publishExercise(db.prisma, "other", id, {});
     expect(await unpublishExercise(db.prisma, "me", id)).toEqual({ ok: false, reason: "not_found" });
     expect((await custom(id)).publishedAt).not.toBeNull();
+  });
+});
+
+/** Publishes a new exercise of `userId`; returns its Exercise id. */
+async function listed(userId: string, name: string, opts: Parameters<typeof make>[2] = {}) {
+  const id = await make(userId, name, opts);
+  const res = await publishExercise(db.prisma, userId, id, { force: true });
+  if (!res.ok) throw new Error(res.reason);
+  return id;
+}
+
+/** `userId` copies the listed exercise `exerciseId` (what add does). */
+async function copy(userId: string, exerciseId: string, name = "Copie") {
+  const source = await custom(exerciseId);
+  const input = customExerciseSchema.parse({ name, muscleGroup: "quadriceps", equipment: "machine", instructions: "", imageUrl: "" });
+  const res = await createCustomExercise(db.prisma, userId, input, null, { sourceId: source.id });
+  if (!res.ok) throw new Error("copy failed");
+  return res.exerciseId;
+}
+
+const popular = { sort: "popular" as const };
+
+describe("listMarketplace", () => {
+  it("lists published exercises only, with the author's display name", async () => {
+    const shown = await listed("other", "Pendulum squat", { image: UPLOAD });
+    await make("other", "JM press Smith");
+    const cards = await listMarketplace(db.prisma, "me", popular);
+    expect(cards).toEqual([
+      {
+        exerciseId: shown,
+        name: "Pendulum squat",
+        image: UPLOAD.url,
+        muscleGroup: "quadriceps",
+        equipment: "machine",
+        author: "autre",
+        adds: 0,
+        mine: false,
+        added: false,
+      },
+    ]);
+  });
+
+  it("never exposes the owner's id or email", async () => {
+    await listed("other", "Pendulum squat");
+    const [card] = await listMarketplace(db.prisma, "me", popular);
+    const json = JSON.stringify(card);
+    expect(json).not.toContain("other@t");
+    expect(Object.keys(card).sort()).toEqual(
+      ["added", "adds", "author", "equipment", "exerciseId", "image", "mine", "muscleGroup", "name"].sort()
+    );
+  });
+
+  it("leaves out deleted and hidden exercises", async () => {
+    const deleted = await listed("other", "Pendulum squat");
+    await db.prisma.exercise.update({ where: { id: deleted }, data: { deletedAt: new Date() } });
+    const hidden = await listed("other", "JM press Smith");
+    await db.prisma.customExercise.update({ where: { exerciseId: hidden }, data: { hiddenAt: new Date() } });
+    expect(await listMarketplace(db.prisma, "me", popular)).toEqual([]);
+  });
+
+  it("filters by name, muscle group and equipment", async () => {
+    await listed("other", "Pendulum squat", { muscleGroup: "quadriceps", equipment: "machine" });
+    await listed("other", "JM press Smith", { muscleGroup: "triceps", equipment: "barre" });
+    const names = async (f: Parameters<typeof listMarketplace>[2]) =>
+      (await listMarketplace(db.prisma, "me", f)).map((c) => c.name);
+    expect(await names({ ...popular, q: "pendulum" })).toEqual(["Pendulum squat"]);
+    expect(await names({ ...popular, muscleGroup: "triceps" })).toEqual(["JM press Smith"]);
+    expect(await names({ ...popular, equipment: "machine" })).toEqual(["Pendulum squat"]);
+  });
+
+  it("sorts by adds, or by publication date", async () => {
+    const old = await listed("other", "Pendulum squat");
+    const recent = await listed("other", "JM press Smith");
+    await db.prisma.customExercise.update({ where: { exerciseId: old }, data: { publishedAt: new Date("2026-12-01") } });
+    await db.prisma.customExercise.update({ where: { exerciseId: recent }, data: { publishedAt: new Date("2026-12-05") } });
+    await copy("me", old);
+    expect((await listMarketplace(db.prisma, "third", popular)).map((c) => c.name)).toEqual(["Pendulum squat", "JM press Smith"]);
+    expect((await listMarketplace(db.prisma, "third", { sort: "recent" })).map((c) => c.name)).toEqual([
+      "JM press Smith",
+      "Pendulum squat",
+    ]);
+  });
+
+  it("counts live copies, and marks the user's own and already added exercises", async () => {
+    const theirs = await listed("other", "Pendulum squat");
+    await listed("me", "JM press Smith");
+    await copy("me", theirs);
+    const deletedCopy = await copy("third", theirs, "Autre copie");
+    await db.prisma.exercise.update({ where: { id: deletedCopy }, data: { deletedAt: new Date() } });
+    const cards = await listMarketplace(db.prisma, "me", popular);
+    expect(cards.find((c) => c.name === "Pendulum squat")).toMatchObject({ adds: 1, added: true, mine: false });
+    expect(cards.find((c) => c.name === "JM press Smith")).toMatchObject({ adds: 0, added: false, mine: true });
+  });
+});
+
+describe("parseMarketplaceFilters", () => {
+  it("keeps known values and defaults to popular", () => {
+    expect(parseMarketplaceFilters({ q: " squat ", muscleGroup: "triceps", equipment: "machine" })).toEqual({
+      q: "squat",
+      muscleGroup: "triceps",
+      equipment: "machine",
+      sort: "popular",
+    });
+  });
+
+  it("drops unknown values", () => {
+    expect(parseMarketplaceFilters({ muscleGroup: "nope", equipment: ["machine"], sort: "x", q: "" })).toEqual({
+      sort: "popular",
+    });
+    expect(parseMarketplaceFilters({ sort: "recent" })).toEqual({ sort: "recent" });
+  });
+});
+
+describe("getMarketplaceExercise", () => {
+  it("returns a listed exercise with its instructions", async () => {
+    const id = await listed("other", "Pendulum squat");
+    expect(await getMarketplaceExercise(db.prisma, "me", id)).toMatchObject({
+      exerciseId: id,
+      name: "Pendulum squat",
+      author: "autre",
+      instructions: "Descendre\n\nRemonter",
+    });
+  });
+
+  it("returns nothing for an unpublished, deleted, hidden or catalogue exercise", async () => {
+    const draft = await make("other", "Pendulum squat");
+    const hidden = await listed("other", "JM press Smith");
+    await db.prisma.customExercise.update({ where: { exerciseId: hidden }, data: { hiddenAt: new Date() } });
+    const deleted = await listed("other", "RDL machine verticale");
+    await db.prisma.exercise.update({ where: { id: deleted }, data: { deletedAt: new Date() } });
+    for (const id of [draft, hidden, deleted, "0652", "nope"]) {
+      expect(await getMarketplaceExercise(db.prisma, "me", id)).toBeNull();
+    }
+  });
+
+  it("still shows the author their own hidden exercise", async () => {
+    const hidden = await listed("me", "JM press Smith");
+    await db.prisma.customExercise.update({ where: { exerciseId: hidden }, data: { hiddenAt: new Date() } });
+    expect(await getMarketplaceExercise(db.prisma, "me", hidden)).toMatchObject({ mine: true, hidden: true });
+  });
+});
+
+describe("reportExercise", () => {
+  it("records one report per user", async () => {
+    const id = await listed("other", "Pendulum squat");
+    expect(await reportExercise(db.prisma, "me", id)).toEqual({ ok: true });
+    expect(await reportExercise(db.prisma, "me", id)).toEqual({ ok: true });
+    expect(await db.prisma.exerciseReport.count()).toBe(1);
+    expect((await custom(id)).hiddenAt).toBeNull();
+  });
+
+  it("hides the exercise at the third distinct report", async () => {
+    await db.prisma.user.create({ data: { id: "fourth", email: "fourth@t", passwordHash: "x" } });
+    const id = await listed("other", "Pendulum squat");
+    for (const u of ["me", "third", "anon"]) await reportExercise(db.prisma, u, id);
+    expect((await custom(id)).hiddenAt).toBeInstanceOf(Date);
+    expect(await listMarketplace(db.prisma, "fourth", popular)).toEqual([]);
+  });
+
+  it("refuses the user's own exercise and unlisted ones", async () => {
+    const mine = await listed("me", "Pendulum squat");
+    const draft = await make("other", "JM press Smith");
+    expect(await reportExercise(db.prisma, "me", mine)).toEqual({ ok: false, reason: "own" });
+    expect(await reportExercise(db.prisma, "me", draft)).toEqual({ ok: false, reason: "not_found" });
   });
 });
