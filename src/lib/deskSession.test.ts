@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { elapsedMinutes, enterLogsSet, hideIslandOnDesk, progressionBars, restCardState } from "./deskSession";
+import { createCta, elapsedMinutes, MAX_SUGGESTED, enterLogsSet, hideIslandOnDesk, progressionBars, restCardState } from "./deskSession";
 
 describe("durée de la séance", () => {
   it("rien avant la première série", () => {
@@ -91,5 +91,23 @@ describe("Entrée valide la série", () => {
   });
   it("une autre touche ne fait rien", () => {
     expect(enterLogsSet({ ...key, key: "a" }, body)).toBe(false);
+  });
+});
+
+describe("bouton Créer", () => {
+  it("sans exercice coché : crée la séance vide", () => {
+    expect(createCta({ checkedCount: 0, name: "Push B" })).toEqual({ label: "Créer la séance", disabled: false });
+  });
+  it("avec des exercices : leur nombre", () => {
+    expect(createCta({ checkedCount: 1, name: "x" }).label).toBe("Créer avec 1 exercice");
+    expect(createCta({ checkedCount: 6, name: "x" }).label).toBe("Créer avec 6 exercices");
+  });
+  it("nom vide : désactivé", () => {
+    expect(createCta({ checkedCount: 3, name: "  " }).disabled).toBe(true);
+  });
+  it("au-delà de 50 : désactivé et dit pourquoi", () => {
+    expect(MAX_SUGGESTED).toBe(50);
+    expect(createCta({ checkedCount: 51, name: "x" })).toEqual({ label: "50 exercices au plus", disabled: true });
+    expect(createCta({ checkedCount: 50, name: "x" }).disabled).toBe(false);
   });
 });

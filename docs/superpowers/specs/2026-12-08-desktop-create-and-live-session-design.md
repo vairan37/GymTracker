@@ -124,10 +124,17 @@ mise en page sans flash.
   locales. Avant la première série, on n'affiche pas de durée.
 - Entrée valide seulement quand le focus n'est pas dans le champ Note.
 
-## Révision du 2026-12-08 : création comme sur téléphone
+## Révision du 2026-12-08 : création en une seule page
 
-Après essai, l'utilisateur a retiré la variante A de la création : trop de
-modes et de panneaux, ce qui embrouille. Sur PC, `/workouts/new` affiche le
-même formulaire que sur téléphone, dans une carte centrée, avec le même
-parcours : « Par muscles » mène à `/suggest`, « Par exercices » à l'éditeur.
-La séance en direct garde sa variante A.
+Après essai, l'utilisateur veut une création PC aussi simple que sur
+téléphone, sans être envoyé de page en page (« différentes pages à différents
+endroits, c'est trop complexe »). `/workouts/new` sur PC :
+
+- À gauche, les champs du téléphone : nom, « Template réutilisable », date,
+  et les choix « Par muscles » / « Par exercices ». Pas de « Depuis une
+  séance type ». En dessous, la sélection (puces retirables), puis Créer.
+- À droite, le panneau où l'on coche : les muscles puis leurs exercices, ou
+  le catalogue avec une recherche. La sélection est gardée d'un mode à
+  l'autre, dans l'ordre des clics.
+- Créer crée la séance, ajoute la sélection (50 au plus), puis ouvre
+  l'éditeur. Sans sélection, la séance est créée vide.

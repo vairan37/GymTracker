@@ -2,7 +2,7 @@ import type { LiftPoint } from "@/lib/stats";
 import { formatRest, progress, remainingMs, type RestTimer } from "@/lib/restTimer";
 
 /**
- * Pure helpers for the desktop live session.
+ * Pure helpers for the desktop new-workout page and live session.
  */
 
 /** Whole minutes since the oldest logged set; null before the first one. */
@@ -52,6 +52,21 @@ export function restCardState(timer: RestTimer | null, restSeconds: number, now:
   if (timer) return { kind: "running", label: formatRest(remainingMs(timer, now)), progress: progress(timer, now) };
   if (restSeconds <= 0) return { kind: "off" };
   return { kind: "idle", label: formatRest(restSeconds * 1000) };
+}
+
+/** Most exercises `POST /api/workouts/{id}/suggest-exercises` takes at once. */
+export const MAX_SUGGESTED = 50;
+
+/**
+ * Desktop /workouts/new: the create button. With nothing checked it still
+ * creates the workout (empty, opened in the editor), like the phone form.
+ */
+export function createCta(opts: { checkedCount: number; name: string }): { label: string; disabled: boolean } {
+  const noName = opts.name.trim() === "";
+  const n = opts.checkedCount;
+  if (n > MAX_SUGGESTED) return { label: `${MAX_SUGGESTED} exercices au plus`, disabled: true };
+  if (n === 0) return { label: "Créer la séance", disabled: noName };
+  return { label: `Créer avec ${n} exercice${n > 1 ? "s" : ""}`, disabled: noName };
 }
 
 export type EnterKey = Pick<
