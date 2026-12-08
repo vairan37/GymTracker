@@ -17,6 +17,9 @@ import { beadState, publishSessionProgress } from "@/lib/sessionProgress";
 import type { WorkoutExerciseItem } from "@/components/workouts/WorkoutEditor";
 import type { HistorySet } from "@/lib/server/lastSets";
 import type { LiftPoint } from "@/lib/stats";
+import { useIsDesktop } from "@/lib/useIsDesktop";
+import { elapsedMinutes } from "@/lib/deskSession";
+import { ActiveSessionDesk } from "./desktop/ActiveSessionDesk";
 
 /**
  * An exercise of the running session, with its sets the last time it was
@@ -72,6 +75,7 @@ export function ActiveSession({
   const [seeded, setSeeded] = useState(false);
   const [celebrating, setCelebrating] = useState(false);
   const [composerHeight, setComposerHeight] = useState<number | null>(null);
+  const isDesktop = useIsDesktop();
 
   useEffect(() => {
     seedFromServer(workout.id, serverSetLogs).finally(() => setSeeded(true));
@@ -100,9 +104,32 @@ export function ActiveSession({
     return counts;
   }, [workout.id]);
 
+  // Desktop header: time since the first logged set, refreshed every minute.
+  const startedAts = useLiveQuery(
+    () =>
+      localDb.setLogs
+        .where("workoutId")
+        .equals(workout.id)
+        .filter((l) => !l.deleted)
+        .toArray()
+        .then((rows) => rows.map((r) => r.createdAt)),
+    [workout.id]
+  );
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!isDesktop) return;
+    const id = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, [isDesktop]);
+
   // Progress beads live in the dynamic island (root layout): publish them.
+  // Not on desktop, where the page shows its own exercise list.
   useEffect(() => {
     if (!seeded) return;
+    if (isDesktop) {
+      publishSessionProgress(null);
+      return;
+    }
     publishSessionProgress({
       href: pathname,
       beads: workout.exercises.map((it) => ({
@@ -113,7 +140,7 @@ export function ActiveSession({
       selected,
       onSelect: setSelected,
     });
-  }, [seeded, pathname, workout.exercises, doneByExercise, selected]);
+  }, [seeded, isDesktop, pathname, workout.exercises, doneByExercise, selected]);
 
   useEffect(() => () => publishSessionProgress(null), []);
 
@@ -179,6 +206,53 @@ export function ActiveSession({
     }
   }
 
+  const syncBanner = (!online || (pendingCount ?? 0) > 0) && (
+    <div
+      className={clsx(
+        "mt-2 flex items-center justify-between rounded-lg px-3 py-2 text-sm",
+        !online ? "bg-amber-500/15 text-amber-600" : "bg-accent/10 text-accent"
+      )}
+    >
+      <span>
+        {!online
+          ? "Hors-ligne — tes séries restent enregistrées sur l'appareil."
+          : `${pendingCount} série(s) en attente de synchronisation...`}
+      </span>
+      {online && (
+        <button onClick={() => flushQueue()} className="underline">
+          Réessayer
+        </button>
+      )}
+    </div>
+  );
+
+  if (isDesktop) {
+    return (
+      <>
+        {celebrating && (
+          <SessionComplete totalSets={totalSets} exercisesDone={exercisesDone} onDone={leaveSession} />
+        )}
+        <ActiveSessionDesk
+          workout={workout}
+          selected={selected}
+          onSelect={setSelected}
+          doneByExercise={doneByExercise ?? {}}
+          totalSets={totalSets}
+          minutes={elapsedMinutes(startedAts ?? [], now)}
+          footerSecondary={footerSecondary}
+          syncBanner={syncBanner}
+          onEnd={endSession}
+          onLeave={leaveSession}
+          userBodyWeightKg={userBodyWeightKg}
+          userWeightStepKg={userWeightStepKg}
+          userRestSeconds={userRestSeconds}
+          onReplaced={showAfterRefresh}
+          keyboard={!celebrating}
+        />
+      </>
+    );
+  }
+
   return (
     // Bottom space = the fixed composer's measured height (it grows with drop
     // steps) plus a gap, so the last content always scrolls clear of it.
@@ -200,25 +274,7 @@ export function ActiveSession({
         </button>
       </div>
 
-      {(!online || (pendingCount ?? 0) > 0) && (
-        <div
-          className={clsx(
-            "mt-2 flex items-center justify-between rounded-lg px-3 py-2 text-sm",
-            !online ? "bg-amber-500/15 text-amber-600" : "bg-accent/10 text-accent"
-          )}
-        >
-          <span>
-            {!online
-              ? "Hors-ligne — tes séries restent enregistrées sur l'appareil."
-              : `${pendingCount} série(s) en attente de synchronisation...`}
-          </span>
-          {online && (
-            <button onClick={() => flushQueue()} className="underline">
-              Réessayer
-            </button>
-          )}
-        </div>
-      )}
+      {syncBanner}
 
       {current ? (
         <div className="mt-4">
