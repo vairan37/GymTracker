@@ -11,17 +11,17 @@ import { RecentSessions } from "./RecentSessions";
 
 /**
  * The desktop home below the top bar. Mounted only on wide windows, so
- * phones never load the stats snapshot from the home page. `templates`
- * comes from the server and shows even while the stats load.
+ * phones never compute the stats from the home page. `templates` shows
+ * even while the stats load.
  */
-export function HomeDashboard({ userId, templates }: { userId: string; templates: React.ReactNode }) {
+export function HomeDashboard({ templates }: { templates: React.ReactNode }) {
   const isDesktop = useIsDesktop();
   if (!isDesktop) return null;
 
   return (
     // usePeriod reads the URL's search params, which needs a Suspense boundary.
     <Suspense fallback={<StatsSkeleton />}>
-      <StatsDataProvider userId={userId}>
+      <StatsDataProvider>
         <div className="flex flex-col gap-4">
           <StatsGate>
             <HomeKpis />

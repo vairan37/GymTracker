@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
+import { recordTombstones } from "@/lib/server/tombstones";
 import { requireUserId } from "@/lib/session";
 import { visibleExercises } from "@/lib/server/customExercises";
 import { pickSetPlan } from "@/lib/sets";
@@ -51,10 +52,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
 
   if (mode === "overwrite" || doneSets === 0) {
-    await prisma.$transaction([
-      prisma.setLog.deleteMany({ where: { workoutExerciseId: id } }),
-      prisma.workoutExercise.update({ where: { id }, data: { exerciseId, lastSetAt: null } }),
-    ]);
+    await prisma.$transaction(async (tx) => {
+      const sets = await tx.setLog.findMany({ where: { workoutExerciseId: id }, select: { clientId: true } });
+      await tx.setLog.deleteMany({ where: { workoutExerciseId: id } });
+      await recordTombstones(tx, userId, "setLog", sets.map((s) => s.clientId));
+      await tx.workoutExercise.update({ where: { id }, data: { exerciseId, lastSetAt: null } });
+    });
     return NextResponse.json({ workoutExerciseId: id });
   }
 

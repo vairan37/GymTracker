@@ -4,6 +4,7 @@ import Link from "next/link";
 import clsx from "clsx";
 import { DeskCard } from "@/components/desktop/DeskCard";
 import type { TemplateSummary } from "@/lib/stats";
+import { useOnlineStatus } from "@/lib/offline/useOnlineStatus";
 
 const setsFormat = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 
@@ -38,6 +39,7 @@ export function EditorSummary({
   onDelete: () => void;
   className?: string;
 }) {
+  const online = useOnlineStatus();
   const max = Math.max(1, ...summary.muscles.map((m) => m.sets));
   return (
     <div className={clsx("flex flex-col gap-4", className)}>
@@ -91,14 +93,14 @@ export function EditorSummary({
         )}
         <button
           onClick={onDuplicate}
-          disabled={busy}
+          disabled={busy || !online}
           className="rounded-btn bg-panel py-2.5 text-sm font-semibold disabled:opacity-50"
         >
           Dupliquer
         </button>
         <button
           onClick={onDelete}
-          disabled={deleting}
+          disabled={deleting || !online}
           className="rounded-btn bg-panel py-2.5 text-sm font-semibold text-red-500 disabled:opacity-50"
         >
           Supprimer

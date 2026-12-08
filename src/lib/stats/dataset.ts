@@ -1,22 +1,18 @@
 import type { UserSetLogRow } from "./core";
 import { muscleGroupOf, type MuscleSlug } from "./muscles";
 
-/**
- * Bump whenever StatsDataset changes shape: a device holding a snapshot of
- * another version drops it and downloads a fresh one.
- */
 export const STATS_DATASET_VERSION = 1;
 
 /**
- * Everything the stats need about one user, as plain JSON: what
- * /api/stats/dataset returns and what the device keeps in IndexedDB, so the
- * stats are computed on the client — offline included. Dates are ISO
- * strings. Templates are left out: only real sessions count.
+ * Everything the stats need about one user, as plain JSON, built on the
+ * device from the synced tables (buildStatsDataset) so the stats are
+ * computed on the client — offline included. Dates are ISO strings.
+ * Templates are left out: only real sessions count.
  */
 export type StatsDataset = {
   version: typeof STATS_DATASET_VERSION;
   userId: string;
-  /** ISO time the server built this snapshot. */
+  /** ISO time of the last sync the data comes from. */
   generatedAt: string;
   user: { weeklyGoal: number; bodyWeightKg: number | null; units: string };
   exercises: Record<string, StatsExercise>;
@@ -76,47 +72,64 @@ export function toStatRows(dataset: StatsDataset): StatRow[] {
   return rows.sort((a, b) => a.day.getTime() - b.day.getTime() || a.createdAt.getTime() - b.createdAt.getTime());
 }
 
-/** A device-side row (see LocalSetLog): only the fields the merge reads. */
-export type LocalStatsSet = StatsSet & { syncedAt: string | null; deleted?: boolean };
 
-/**
- * Whether the device's copy of a set is newer than the snapshot's: still
- * pending, deleted here, or synced after the snapshot was built (so the
- * snapshot can't hold it yet).
- */
-export function isNewerThanSnapshot(local: LocalStatsSet, generatedAt: string): boolean {
-  return local.deleted === true || local.syncedAt === null || local.syncedAt > generatedAt;
-}
+type DatasetSource = {
+  workouts: readonly { id: string; name: string; date: string | null; createdAt: string; isTemplate: boolean }[];
+  workoutExercises: readonly { id: string; workoutId: string; exerciseId: string }[];
+  exercises: readonly StatsExercise[];
+  sets: readonly (StatsSet & { rpe?: unknown })[];
+};
 
-/**
- * Lays the device's recent edits over the server snapshot, so a set logged
- * offline shows up in the stats right away and stays there once synced,
- * until the next snapshot includes it: newer rows replace or add to the
- * snapshot, tombstones remove.
- */
-export function mergeLocalSets(dataset: StatsDataset, local: readonly LocalStatsSet[]): StatsDataset {
-  const pending = local.filter((l) => isNewerThanSnapshot(l, dataset.generatedAt));
-  if (pending.length === 0) return dataset;
-  const byClientId = new Map(dataset.sets.map((s) => [s.clientId, s]));
-  for (const l of pending) {
-    if (l.deleted) {
-      byClientId.delete(l.clientId);
-      continue;
-    }
-    if (!dataset.workoutExercises[l.workoutExerciseId]) continue;
-    byClientId.set(l.clientId, {
-      clientId: l.clientId,
-      workoutExerciseId: l.workoutExerciseId,
-      setNumber: l.setNumber,
-      setType: l.setType,
-      dropIndex: l.dropIndex,
-      unilateral: l.unilateral,
-      reps: l.reps,
-      weight: l.weight,
-      repsRight: l.repsRight,
-      weightRight: l.weightRight,
-      createdAt: l.createdAt,
+/** Shapes the device's synced tables into a StatsDataset (sessions only, no templates). */
+export function buildStatsDataset(
+  userId: string,
+  user: StatsDataset["user"],
+  src: DatasetSource,
+  generatedAt: string
+): StatsDataset {
+  const dataset: StatsDataset = {
+    version: STATS_DATASET_VERSION,
+    userId,
+    generatedAt,
+    user,
+    exercises: {},
+    sessions: {},
+    workoutExercises: {},
+    sets: [],
+  };
+  const exercises = new Map(src.exercises.map((e) => [e.id, e]));
+  for (const w of src.workouts) {
+    if (!w.isTemplate) dataset.sessions[w.id] = { name: w.name, day: w.date ?? w.createdAt };
+  }
+  for (const we of src.workoutExercises) {
+    const exercise = exercises.get(we.exerciseId);
+    if (!dataset.sessions[we.workoutId] || !exercise) continue;
+    dataset.workoutExercises[we.id] = { workoutId: we.workoutId, exerciseId: we.exerciseId };
+    dataset.exercises[exercise.id] = {
+      id: exercise.id,
+      name: exercise.name,
+      target: exercise.target,
+      bodyPart: exercise.bodyPart,
+      equipment: exercise.equipment,
+      image: exercise.image,
+    };
+  }
+  for (const s of src.sets) {
+    if (!dataset.workoutExercises[s.workoutExerciseId]) continue;
+    dataset.sets.push({
+      clientId: s.clientId,
+      workoutExerciseId: s.workoutExerciseId,
+      setNumber: s.setNumber,
+      setType: s.setType,
+      dropIndex: s.dropIndex,
+      unilateral: s.unilateral,
+      reps: s.reps,
+      weight: s.weight,
+      repsRight: s.repsRight,
+      weightRight: s.weightRight,
+      createdAt: s.createdAt,
     });
   }
-  return { ...dataset, sets: Array.from(byClientId.values()) };
+  dataset.sets.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  return dataset;
 }

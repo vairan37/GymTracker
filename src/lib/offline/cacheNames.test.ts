@@ -43,3 +43,17 @@ describe("statsPageCacheKey", () => {
     expect(statsPageCacheKey("https://g.app/stats/muscles/dos?periode=7j#x")).toBe("https://g.app/stats/muscles/dos");
   });
 });
+
+describe("appPageCacheKey", () => {
+  it("shares one entry between every running session, query dropped", async () => {
+    const { appPageCacheKey } = await import("./cacheNames");
+    expect(appPageCacheKey("https://x.test/workouts/abc-123/active?x=1")).toBe("https://x.test/workouts/_/active");
+    expect(appPageCacheKey("https://x.test/workouts")).toBe("https://x.test/workouts");
+    expect(appPageCacheKey("https://x.test/workouts/abc")).toBe("https://x.test/workouts/abc");
+  });
+
+  it("drops the account's pages and workout media at logout", async () => {
+    const { cachesToClearOnLogout, APP_PAGES_CACHE, WORKOUT_MEDIA_CACHE } = await import("./cacheNames");
+    expect(cachesToClearOnLogout([APP_PAGES_CACHE, WORKOUT_MEDIA_CACHE])).toEqual([APP_PAGES_CACHE, WORKOUT_MEDIA_CACHE]);
+  });
+});

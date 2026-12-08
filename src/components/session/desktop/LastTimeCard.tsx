@@ -3,7 +3,7 @@ import clsx from "clsx";
 import { ArrowRight } from "lucide-react";
 import { DeskCard } from "@/components/desktop/DeskCard";
 import { formatNumber } from "@/components/stats/format";
-import type { HistorySet } from "@/lib/server/lastSets";
+import type { HistorySet } from "@/lib/sessionHistory";
 
 const kg = (w: number | null) => (w == null ? "–" : formatNumber(w));
 

@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import clsx from "clsx";
 import { isSideNavHidden } from "@/lib/nav";
+import { SyncIndicator } from "@/components/system/SyncIndicator";
 
 /** The page area: room for the bottom nav on phones, for the side nav on desktop. */
 export function MainShell({ children }: { children: React.ReactNode }) {
@@ -15,6 +16,7 @@ export function MainShell({ children }: { children: React.ReactNode }) {
         !isSideNavHidden(pathname) && "lg:pl-[calc(14rem+2rem)] lg:pr-4 lg:pt-4 lg:pb-4"
       )}
     >
+      <SyncIndicator />
       {children}
     </main>
   );

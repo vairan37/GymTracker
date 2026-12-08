@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { PrismaClient } from "@/generated/prisma";
 import { setTypeSchema } from "@/lib/sets";
+import { recordTombstones } from "./tombstones";
 
 export const SYNC_MAX_ROWS = 500;
 
@@ -36,6 +37,9 @@ export const syncedSetLogSchema = z.object({
   rpe: z.number().min(0).max(10).nullable(),
   note: z.string().max(500).nullable(),
   createdAt: z.string().datetime(),
+  // Device time of the edit, for "last write wins" (/api/sync). Absent from
+  // the old /api/set-logs/sync clients: their edits always apply.
+  clientUpdatedAt: z.string().datetime({ offset: true }).optional(),
 });
 
 export const syncPayloadSchema = z
@@ -63,7 +67,7 @@ export async function applySetLogSync(
   prisma: PrismaClient,
   userId: string,
   payload: SyncPayload
-): Promise<{ syncedClientIds: string[] }> {
+): Promise<{ syncedClientIds: string[]; staleClientIds: string[] }> {
   const byExercise = new Map<string, { upserts: SyncedSetLog[]; deletes: string[] }>();
   const groupFor = (id: string) => {
     let g = byExercise.get(id);
@@ -79,8 +83,23 @@ export async function applySetLogSync(
   });
   const ownedIds = new Set(owned.map((we) => we.id));
 
+  // Deleted already (on another device): a deletion wins over any edit.
+  const buried = new Set(
+    (
+      await prisma.tombstone.findMany({
+        where: { entity: "setLog", entityId: { in: payload.setLogs.map((l) => l.clientId) } },
+        select: { entityId: true },
+      })
+    ).map((t) => t.entityId)
+  );
+  const staleClientIds: string[] = [];
+
   const syncedClientIds: string[] = [];
-  for (const [workoutExerciseId, { upserts, deletes }] of byExercise) {
+  for (const [workoutExerciseId, group] of byExercise) {
+    const { deletes } = group;
+    syncedClientIds.push(...group.upserts.filter((u) => buried.has(u.clientId)).map((u) => u.clientId));
+    let upserts = group.upserts.filter((u) => !buried.has(u.clientId));
+    let groupStale: string[] = [];
     if (!ownedIds.has(workoutExerciseId)) {
       // Removed from the workout (its sets went with it) or not this
       // user's: nothing to delete, so acknowledge the deletions. Upserts
@@ -91,17 +110,32 @@ export async function applySetLogSync(
     try {
       await prisma.$transaction(async (tx) => {
         if (deletes.length > 0) {
+          const gone = await tx.setLog.findMany({
+            where: { workoutExerciseId, clientId: { in: deletes } },
+            select: { clientId: true },
+          });
           await tx.setLog.deleteMany({ where: { workoutExerciseId, clientId: { in: deletes } } });
+          await recordTombstones(tx, userId, "setLog", gone.map((g) => g.clientId));
         }
 
         // Park incoming rows that already exist on negative numbers first,
         // so renumbering (e.g. 3 → 2 after deleting set 2) never trips the
         // (workoutExercise, setNumber, dropIndex) unique index midway.
-        const incomingIds = upserts.map((u) => u.clientId);
-        const existing = await tx.setLog.findMany({
-          where: { workoutExerciseId, clientId: { in: incomingIds } },
-          select: { clientId: true },
+        // Last write wins: an edit older than the stored one is dropped
+        // (acknowledged, the device gets the stored row back in its pull).
+        const stored = await tx.setLog.findMany({
+          where: { workoutExerciseId, clientId: { in: upserts.map((u) => u.clientId) } },
+          select: { clientId: true, clientUpdatedAt: true },
         });
+        const storedAt = new Map(stored.map((r) => [r.clientId, r.clientUpdatedAt]));
+        const stale = upserts.filter((u) => {
+          const at = storedAt.get(u.clientId);
+          return at != null && u.clientUpdatedAt != null && at > new Date(u.clientUpdatedAt);
+        });
+        groupStale = stale.map((u) => u.clientId);
+        upserts = upserts.filter((u) => !stale.includes(u));
+        const incomingIds = upserts.map((u) => u.clientId);
+        const existing = stored.filter((r) => incomingIds.includes(r.clientId));
         for (const [i, row] of existing.entries()) {
           await tx.setLog.update({ where: { clientId: row.clientId }, data: { setNumber: -(i + 1) } });
         }
@@ -140,6 +174,7 @@ export async function applySetLogSync(
             weightRight: log.unilateral ? log.weightRight : null,
             rpe: log.rpe,
             note: log.note,
+            ...(log.clientUpdatedAt ? { clientUpdatedAt: new Date(log.clientUpdatedAt) } : {}),
           };
           await tx.setLog.upsert({
             where: { clientId: log.clientId },
@@ -150,11 +185,12 @@ export async function applySetLogSync(
 
         await refreshLastSetAt(tx, workoutExerciseId);
       });
-      syncedClientIds.push(...deletes, ...upserts.map((u) => u.clientId));
+      syncedClientIds.push(...deletes, ...upserts.map((u) => u.clientId), ...groupStale);
+      staleClientIds.push(...groupStale);
     } catch {
       // Left out of syncedClientIds: the client keeps the group queued.
     }
   }
 
-  return { syncedClientIds };
+  return { syncedClientIds, staleClientIds };
 }

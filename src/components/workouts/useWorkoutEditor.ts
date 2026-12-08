@@ -7,6 +7,7 @@ import type { ExerciseSummary } from "@/lib/types";
 import { pickSetPlan, type SetPlan } from "@/lib/sets";
 import { confirmAndDeleteWorkout, duplicateAsTemplate } from "@/lib/workoutActions";
 import type { WorkoutEditorData } from "./WorkoutEditor";
+import { openSession, startSession } from "@/lib/offline/startSession";
 
 /** The workout editor's state and server calls, shared by the phone and desktop editors. */
 export function useWorkoutEditor(workout: WorkoutEditorData) {
@@ -109,16 +110,11 @@ export function useWorkoutEditor(workout: WorkoutEditorData) {
 
   async function startFromTemplate() {
     setBusy(true);
-    const res = await fetch(`/api/workouts/${workout.id}/duplicate`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ asTemplate: false, date: new Date().toISOString() }),
-    });
+    // Made on the device like from the list; pulled first, as this template
+    // may have just been edited here (the editor writes online).
+    const id = await startSession(workout.id, { fresh: true });
     setBusy(false);
-    if (res.ok) {
-      const { workout: session } = await res.json();
-      router.push(`/workouts/${session.id}/active`);
-    }
+    if (id) openSession(id, router.push);
   }
 
   return { items, name, busy, deleting, rename, deleteWorkout, addExercise, removeExercise, updatePlan, reorder, duplicate, startFromTemplate };

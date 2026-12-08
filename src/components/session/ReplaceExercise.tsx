@@ -4,7 +4,7 @@ import { ExercisePicker } from "@/components/workouts/ExercisePicker";
 import { zoneOfExercise } from "@/lib/exerciseLibrary";
 import { useToast } from "@/components/system/ToastProvider";
 import { localDb } from "@/lib/offline/db";
-import { flushQueue } from "@/lib/offline/sync";
+import { syncNow } from "@/lib/offline/sync";
 import type { ExerciseSummary } from "@/lib/types";
 
 type Mode = "overwrite" | "keep";
@@ -45,7 +45,7 @@ export function ReplaceExercise({
     try {
       // Overwrite: send pending sets first, so none reaches the server after
       // the swap and lands on the new exercise.
-      if (mode === "overwrite") await flushQueue();
+      if (mode === "overwrite") await syncNow();
       const res = await fetch(`/api/workout-exercises/${workoutExerciseId}/replace`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },

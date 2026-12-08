@@ -1,0 +1,134 @@
+import { z } from "zod";
+import { DROP_SCOPES, DROP_UNITS, MAX_DROP_STEPS, MIN_DROP_STEPS, setTypeSchema } from "@/lib/sets";
+
+/**
+ * POST /api/sync: the device pushes its outbox (rows written locally) and
+ * pulls what changed on the server since its cursor. Shared by the route
+ * (src/lib/server/sync.ts) and the device (src/lib/offline/sync.ts).
+ *
+ * Every row id is minted where the row is created (UUID on the device), so
+ * replaying an op is harmless. Conflicts: the edit with the newest
+ * clientUpdatedAt wins; a deletion always wins.
+ */
+
+export const SYNC_MAX_OPS = 500;
+
+const iso = z.string().datetime({ offset: true });
+const id = z.string().min(1).max(64);
+
+export const workoutDataSchema = z.object({
+  name: z.string().min(1).max(100),
+  date: iso.nullable(),
+  isTemplate: z.boolean(),
+  sortOrder: z.number().int(),
+  sourceId: id.nullable(),
+  createdAt: iso,
+});
+
+export const workoutExerciseDataSchema = z.object({
+  workoutId: id,
+  exerciseId: id,
+  order: z.number().int().min(0),
+  plannedSets: z.number().int().min(0).max(50),
+  plannedSetType: setTypeSchema,
+  dropSteps: z.number().int().min(MIN_DROP_STEPS).max(MAX_DROP_STEPS),
+  dropAmount: z.number().min(0).max(999),
+  dropUnit: z.enum(DROP_UNITS),
+  dropScope: z.enum(DROP_SCOPES),
+});
+
+export const setLogDataSchema = z.object({
+  workoutExerciseId: id,
+  setNumber: z.number().int().min(1),
+  setType: setTypeSchema,
+  dropIndex: z.number().int().min(0),
+  unilateral: z.boolean(),
+  reps: z.number().int().min(0).nullable(),
+  weight: z.number().min(0).max(999).nullable(),
+  repsRight: z.number().int().min(0).nullable(),
+  weightRight: z.number().min(0).max(999).nullable(),
+  rpe: z.number().min(0).max(10).nullable(),
+  note: z.string().max(500).nullable(),
+  createdAt: iso,
+});
+
+const stamp = { id, clientUpdatedAt: iso };
+
+export const syncOpSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("workout.put"), ...stamp, data: workoutDataSchema }),
+  z.object({ kind: z.literal("workoutExercise.put"), ...stamp, data: workoutExerciseDataSchema }),
+  z.object({ kind: z.literal("setLog.put"), ...stamp, data: setLogDataSchema }),
+  z.object({ kind: z.literal("workout.delete"), ...stamp }),
+  z.object({ kind: z.literal("workoutExercise.delete"), ...stamp }),
+  // The set's workout exercise travels along: its sets are renumbered together.
+  z.object({ kind: z.literal("setLog.delete"), ...stamp, workoutExerciseId: id }),
+]);
+
+export const syncRequestSchema = z.object({
+  /**
+   * The account the device's outbox belongs to (null before its first
+   * sync). Another account signed in: answered 409 with nothing applied,
+   * so an outbox never lands on the wrong account.
+   */
+  userId: z.string().min(1).nullable().default(null),
+  /** The cursor of the last pull; null asks for everything (full resync). */
+  since: iso.nullable(),
+  ops: z.array(syncOpSchema).max(SYNC_MAX_OPS).default([]),
+});
+
+export type SyncOp = z.infer<typeof syncOpSchema>;
+export type SyncOpKind = SyncOp["kind"];
+export type SyncRequest = z.infer<typeof syncRequestSchema>;
+export type WorkoutData = z.infer<typeof workoutDataSchema>;
+export type WorkoutExerciseData = z.infer<typeof workoutExerciseDataSchema>;
+export type SetLogData = z.infer<typeof setLogDataSchema>;
+
+/** The key an op is acknowledged under, and the outbox's primary key. */
+export function opKey(op: Pick<SyncOp, "kind" | "id">): string {
+  return `${op.kind.split(".")[0]}:${op.id}`;
+}
+
+export type SyncedWorkout = WorkoutData & { id: string; updatedAt: string | null };
+export type SyncedWorkoutExercise = WorkoutExerciseData & { id: string; updatedAt: string | null };
+export type SyncedSetLog = SetLogData & { clientId: string; updatedAt: string | null };
+
+/** What the device keeps of an exercise used in the user's workouts. */
+export type SyncedExercise = {
+  id: string;
+  name: string;
+  category: string;
+  bodyPart: string;
+  equipment: string;
+  target: string;
+  secondaryMuscles: string[];
+  image: string;
+  gifUrl: string;
+};
+
+/** 409 body: the device's data belongs to another account than the session's. */
+export type SyncAccountMismatch = { error: "account-mismatch"; userId: string };
+
+export type SyncedPrefs = {
+  email: string;
+  units: string;
+  weeklyGoal: number;
+  bodyWeightKg: number | null;
+  weightStepKg: number;
+  restSeconds: number;
+};
+
+export type SyncResponse = {
+  userId: string;
+  /** opKey of every op the device can drop from its outbox. */
+  acked: string[];
+  /** Pass back as `since` next time. Server time, never the device's clock. */
+  cursor: string;
+  /** True when `since` was null: the device replaces its copy. */
+  full: boolean;
+  workouts: SyncedWorkout[];
+  workoutExercises: SyncedWorkoutExercise[];
+  setLogs: SyncedSetLog[];
+  exercises: SyncedExercise[];
+  tombstones: { entity: "workout" | "workoutExercise" | "setLog"; entityId: string }[];
+  prefs: SyncedPrefs;
+};
