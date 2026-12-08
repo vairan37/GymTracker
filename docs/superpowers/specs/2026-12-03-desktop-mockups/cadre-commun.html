@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>GymTracker — cadre desktop</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{--page:#f1ebe9;--panel:#fdfaf9;--surface:#f7f3f2;--border:#ece3e1;--fg:#2b2024;--muted:#8a7d79;--accent:#f2711f;--accent-100:#fde7d5;--accent-700:#b3480a;--c2:#2a78d6;--good:#1baf7a;--bad:#d55181}
+  .dark{--page:#0c090a;--panel:#1a1517;--surface:#2a2325;--border:#3a2f32;--fg:#f5eeee;--muted:#b3a5a2;--accent:#f2711f;--accent-100:#3a2510;--accent-700:#f8b884;--c2:#3987e5;--good:#199e70;--bad:#d55181}
+  *{box-sizing:border-box;margin:0}
+  body{font-family:Poppins,sans-serif;background:#ddd;padding:24px;color:#333}
+  .intro{max-width:1240px;margin:0 auto 16px;font-size:14px}
+  .intro h2{font-family:'JetBrains Mono';font-size:18px;margin-bottom:6px}
+  .toggle{display:inline-flex;gap:4px;margin-top:10px}
+  .toggle button{font:inherit;font-size:13px;padding:6px 14px;border-radius:999px;border:1px solid #bbb;background:#fff;cursor:pointer}
+  .toggle button.on{background:#2b2024;color:#fff;border-color:#2b2024}
+  .app{max-width:1240px;margin:0 auto;background:var(--page);color:var(--fg);border-radius:20px;padding:16px;display:grid;grid-template-columns:220px 1fr;gap:16px;min-height:760px}
+  .side{background:var(--panel);border-radius:18px;padding:20px 14px;display:flex;flex-direction:column}
+  .logo{display:flex;align-items:center;gap:10px;font-family:'JetBrains Mono';font-weight:800;font-size:16px;padding:0 8px}
+  .logo i{width:30px;height:30px;border-radius:9px;background:var(--accent);display:grid;place-items:center;color:#fff;font-style:normal;font-size:15px}
+  .nav{margin-top:28px;display:flex;flex-direction:column;gap:4px}
+  .nav a{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;font-size:14px;font-weight:500;color:var(--muted);text-decoration:none}
+  .nav a.on{background:var(--surface);color:var(--accent)}
+  .nav a span{width:18px;text-align:center}
+  .side .bottom{margin-top:auto}
+  .main{display:flex;flex-direction:column;gap:16px;min-width:0}
+  .top{display:flex;align-items:center;gap:12px}
+  .top h1{font-family:'JetBrains Mono';font-size:22px;font-weight:700}
+  .top .sub{font-size:13px;color:var(--muted)}
+  .grow{flex:1}
+  .period{display:flex;background:var(--panel);border-radius:999px;padding:4px}
+  .period b{font-size:12px;font-weight:600;padding:6px 12px;border-radius:999px;color:var(--muted)}
+  .period b.on{background:var(--accent);color:#fff}
+  .btn{background:var(--accent);color:#fff;font-weight:600;font-size:13px;padding:10px 16px;border-radius:12px}
+  .avatar{width:38px;height:38px;border-radius:50%;background:var(--panel);display:grid;place-items:center;font-weight:700;font-size:13px}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+  .card{background:var(--panel);border-radius:18px;padding:18px}
+  .card h3{font-size:13px;font-weight:600;color:var(--muted);display:flex;justify-content:space-between;align-items:center}
+  .kpi .v{font-family:'JetBrains Mono';font-size:28px;font-weight:800;margin-top:10px}
+  .kpi .f{font-size:11px;color:var(--muted);margin-top:10px}
+  .trend{font-size:11px;font-weight:600;padding:3px 8px;border-radius:8px;background:var(--surface)}
+  .up{color:var(--good)} .down{color:var(--bad)}
+  .row{display:grid;grid-template-columns:5fr 7fr;gap:16px}
+  .ph{height:190px;margin-top:14px;border-radius:12px;background:repeating-linear-gradient(135deg,var(--surface) 0 10px,transparent 10px 20px);display:grid;place-items:center;font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="intro">
+  <h2>Étape 1 : le cadre commun (barre latérale, barre du haut, cartes)</h2>
+  <p>Inspiré de ta 2ᵉ image, avec les couleurs de l'app. Le contenu des pages sera conçu aux étapes suivantes : les zones hachurées ne servent qu'à montrer le style des cartes. Le thème suit le réglage clair/sombre de l'app.</p>
+  <div class="toggle"><button class="on" onclick="setT(false,this)">Clair</button><button onclick="setT(true,this)">Sombre</button></div>
+</div>
+
+<div class="app" id="app">
+  <aside class="side">
+    <div class="logo"><i>G</i>GymTracker</div>
+    <nav class="nav">
+      <a class="on"><span>⌂</span>Accueil</a>
+      <a><span>🏋</span>Séances</a>
+      <a><span>📖</span>Exercices</a>
+      <a><span>📈</span>Stats</a>
+    </nav>
+    <nav class="nav bottom">
+      <a><span>👤</span>Profil</a>
+      <a><span>⚙</span>Réglages</a>
+    </nav>
+  </aside>
+
+  <section class="main">
+    <header class="top">
+      <div><h1>Salut, Victor</h1><div class="sub">Série de 4 semaines · objectif 3 séances / semaine</div></div>
+      <div class="grow"></div>
+      <div class="period"><b>7j</b><b class="on">30j</b><b>3 mois</b><b>Tout</b></div>
+      <div class="btn">+ Nouvelle séance</div>
+      <div class="avatar">V</div>
+    </header>
+
+    <div class="kpis">
+      <div class="card kpi"><h3>Séances <span class="trend up">↗ +25 %</span></h3><div class="v">10</div><div class="f">sur 30 jours · vs 8 avant</div></div>
+      <div class="card kpi"><h3>Volume <span class="trend up">↗ +12 %</span></h3><div class="v">70,5 t</div><div class="f">sur 30 jours</div></div>
+      <div class="card kpi"><h3>Série <span class="trend">semaines</span></h3><div class="v">4</div><div class="f">objectif atteint 4 sem. d'affilée</div></div>
+      <div class="card kpi"><h3>Dernier PR <span class="trend down">il y a 6 j</span></h3><div class="v">82,5 kg</div><div class="f">Pull-up · 27 nov.</div></div>
+    </div>
+
+    <div class="row">
+      <div class="card"><h3>Carte (contenu à l'étape 2)</h3><div class="ph">graphique</div></div>
+      <div class="card"><h3>Carte (contenu à l'étape 2)</h3><div class="ph">graphique</div></div>
+    </div>
+    <div class="row">
+      <div class="card"><h3>Carte</h3><div class="ph">tuiles</div></div>
+      <div class="card"><h3>Carte</h3><div class="ph">tableau</div></div>
+    </div>
+  </section>
+</div>
+<script>function setT(d,b){document.getElementById('app').classList.toggle('dark',d);document.querySelectorAll('.toggle button').forEach(x=>x.classList.toggle('on',x===b))}</script>
+</body>
+</html>

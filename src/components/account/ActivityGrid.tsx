@@ -6,8 +6,11 @@ import { useToast } from "@/components/system/ToastProvider";
 
 export function ActivityGrid({
   days,
+  fill = false,
 }: {
   days: { key: string; title: string; bg: string }[];
+  /** Desktop: the cells share the width (one column per week) instead of a fixed 16 px. */
+  fill?: boolean;
 }) {
   const showToast = useToast();
   // `tap` bumps on every tap so re-tapping the same day replays the pop.
@@ -27,7 +30,15 @@ export function ActivityGrid({
     <div
       className="grid gap-[3px]"
       dir="ltr"
-      style={{ gridTemplateRows: "repeat(7, 16px)", gridAutoFlow: "column", width: "max-content" }}
+      style={
+        fill
+          ? {
+              gridTemplateRows: "repeat(7, auto)",
+              gridTemplateColumns: `repeat(${Math.ceil(days.length / 7)}, minmax(0, 1fr))`,
+              gridAutoFlow: "column",
+            }
+          : { gridTemplateRows: "repeat(7, 16px)", gridAutoFlow: "column", width: "max-content" }
+      }
     >
       {days.map((d) => {
         const isSelected = selected?.key === d.key;
@@ -38,7 +49,8 @@ export function ActivityGrid({
             title={d.title}
             onClick={() => handleSelect(d)}
             className={clsx(
-              "h-4 w-4 rounded ring-foreground transition-[scale] duration-100 active:scale-90",
+              fill ? "aspect-square w-full rounded-[3px]" : "h-4 w-4 rounded",
+              "ring-foreground transition-[scale] duration-100 active:scale-90",
               isSelected && "relative z-10 ring-2 ring-inset animate-cell-pop"
             )}
             style={{ background: d.bg }}

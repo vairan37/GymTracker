@@ -19,6 +19,17 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.4.0",
+    date: "2026-12-08",
+    changes: [
+      "Version ordinateur : accueil, stats, séances, exercices et profil en tableau de bord qui occupe tout l'écran",
+      "Séance en direct sur ordinateur : exercices, saisie et minuteur de repos côte à côte, Entrée pour valider la série",
+      "Nouvelle séance sur ordinateur : choisis tes exercices par muscle ou dans le catalogue, sans changer de page",
+      "Profil : meilleure série de semaines et nombre de semaines actives",
+      "Connexion et inscription réunies sur un même écran",
+    ],
+  },
+  {
     version: "1.3.0",
     date: "2026-12-03",
     changes: [

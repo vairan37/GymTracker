@@ -35,7 +35,8 @@ import { formatLoad, formatNumber, formatShortDate, formatVolume, volumeAxis } f
 
 const PERIOD_EMPTY = "Pas de séance de cet exo sur cette période";
 
-export function ExerciseDetail({ exerciseId }: { exerciseId: string }) {
+/** `embedded`: shown beside the desktop table, which replaces the back link. */
+export function ExerciseDetail({ exerciseId, embedded = false }: { exerciseId: string; embedded?: boolean }) {
   const { allRows, range, dataset } = useStatsView();
   const bw = dataset.user.bodyWeightKg;
   const unit = dataset.user.units;
@@ -66,7 +67,7 @@ export function ExerciseDetail({ exerciseId }: { exerciseId: string }) {
   if (!exercise || stats.exRows.length === 0) {
     return (
       <div className="space-y-4">
-        {back}
+        {!embedded && back}
         <EmptyState message="Pas encore de données pour cet exo" detail="Fais-le pendant une séance pour suivre ta progression." />
       </div>
     );
@@ -75,7 +76,7 @@ export function ExerciseDetail({ exerciseId }: { exerciseId: string }) {
   const { sessions, mode, record } = stats;
   return (
     <div className="space-y-3">
-      {back}
+      {!embedded && back}
       <div>
         <h2 className="text-xl font-heading font-bold capitalize">{exercise.name}</h2>
         <p className="text-sm capitalize text-muted">

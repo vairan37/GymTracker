@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
+import { confirmAndDeleteWorkout } from "@/lib/workoutActions";
 
 export function DeleteWorkoutButton({
   workoutId,
@@ -17,11 +18,8 @@ export function DeleteWorkoutButton({
   const [busy, setBusy] = useState(false);
 
   async function handleDelete() {
-    const label = isTemplate ? "ce template" : "cette séance";
-    if (!window.confirm(`Supprimer ${label} "${name}" ? C'est définitif.`)) return;
     setBusy(true);
-    const res = await fetch(`/api/workouts/${workoutId}`, { method: "DELETE" });
-    if (res.ok) {
+    if (await confirmAndDeleteWorkout({ id: workoutId, name, isTemplate })) {
       router.refresh();
     } else {
       setBusy(false);

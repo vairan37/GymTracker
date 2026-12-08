@@ -8,3 +8,5 @@ export * from "./period";
 export * from "./dataset";
 export * from "./aggregate";
 export * from "./simulation";
+export * from "./home";
+export * from "./desktop";

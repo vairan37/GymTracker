@@ -28,7 +28,8 @@ import { describeSets, formatNumber, formatShortDate, formatVolume, volumeAxis }
 
 const PERIOD_EMPTY = "Aucune série sur ce muscle pendant cette période";
 
-export function MuscleDetail({ muscle }: { muscle: MuscleSlug }) {
+/** `embedded`: shown under the desktop heatmap, which replaces the back link. */
+export function MuscleDetail({ muscle, embedded = false }: { muscle: MuscleSlug; embedded?: boolean }) {
   const { allRows, range, buckets, bucketUnit, firstDay, dataset } = useStatsView();
   const bw = dataset.user.bodyWeightKg;
   const unit = dataset.user.units;
@@ -60,7 +61,7 @@ export function MuscleDetail({ muscle }: { muscle: MuscleSlug }) {
   if (stats.muscleRows.length === 0) {
     return (
       <div className="space-y-4">
-        {back}
+        {!embedded && back}
         {heading}
         <EmptyState message="Pas encore de séries pour ce muscle" detail="Ajoute un exo qui le travaille à ta prochaine séance." />
       </div>
@@ -75,7 +76,7 @@ export function MuscleDetail({ muscle }: { muscle: MuscleSlug }) {
 
   return (
     <div className="space-y-3">
-      {back}
+      {!embedded && back}
       {heading}
 
       <div className="grid grid-cols-3 gap-2">

@@ -6,6 +6,10 @@ import { visibleExercises } from "@/lib/server/customExercises";
 import { ExerciseCard } from "@/components/exercises/ExerciseCard";
 import { FilterBar } from "@/components/exercises/FilterBar";
 import type { Prisma } from "@/generated/prisma";
+import { LibraryDesk } from "@/components/exercises/desktop/LibraryDesk";
+import { loadExerciseLibrary } from "@/lib/server/exerciseLibrary";
+import { isPhoneUserAgent } from "@/lib/server/device";
+import { headers } from "next/headers";
 
 export default async function ExercisesPage({
   searchParams,
@@ -61,34 +65,54 @@ export default async function ExercisesPage({
       orderBy: { target: "asc" },
     }),
   ]);
+  // A phone never shows the desktop library: skip its catalogue and set-log scan.
+  const library = isPhoneUserAgent((await headers()).get("user-agent"))
+    ? null
+    : await loadExerciseLibrary(userId, sp);
 
   return (
-    <div className="mx-auto max-w-lg px-4">
-      <div className="flex items-center justify-between gap-3 pt-4">
-        <h1 className="text-xl font-heading font-bold">Bibliothèque d&apos;exercices</h1>
-        <Link
-          href="/exercises/new"
-          className="flex shrink-0 items-center gap-1 rounded-full bg-accent px-3 py-1.5 text-sm font-semibold text-accent-foreground active:scale-[0.97] transition-transform"
-        >
-          <Plus className="h-4 w-4" /> Créer
-        </Link>
+    <>
+      <div className="lg:hidden">
+        <div className="mx-auto max-w-lg px-4">
+          <div className="flex items-center justify-between gap-3 pt-4">
+            <h1 className="text-xl font-heading font-bold">
+              Bibliothèque d&apos;exercices
+            </h1>
+            <Link
+              href="/exercises/new"
+              className="flex shrink-0 items-center gap-1 rounded-full bg-accent px-3 py-1.5 text-sm font-semibold text-accent-foreground active:scale-[0.97] transition-transform"
+            >
+              <Plus className="h-4 w-4" /> Créer
+            </Link>
+          </div>
+          <FilterBar
+            categories={categories.map((c) => c.category)}
+            equipments={equipments.map((e) => e.equipment)}
+            targets={targets.map((t) => t.target)}
+          />
+          {exercises.length === 0 ? (
+            <p className="py-10 text-center text-muted">
+              Aucun exercice ne correspond.
+            </p>
+          ) : (
+            <ul className="space-y-2 pb-6">
+              {exercises.map((exercise) => (
+                <li key={exercise.id}>
+                  <ExerciseCard
+                    exercise={{
+                      ...exercise,
+                      isCustom: exercise.ownerId != null,
+                    }}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
-      <FilterBar
-        categories={categories.map((c) => c.category)}
-        equipments={equipments.map((e) => e.equipment)}
-        targets={targets.map((t) => t.target)}
-      />
-      {exercises.length === 0 ? (
-        <p className="py-10 text-center text-muted">Aucun exercice ne correspond.</p>
-      ) : (
-        <ul className="space-y-2 pb-6">
-          {exercises.map((exercise) => (
-            <li key={exercise.id}>
-              <ExerciseCard exercise={{ ...exercise, isCustom: exercise.ownerId != null }} />
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+      <div className="hidden lg:block">
+        {library && <LibraryDesk data={library} userId={userId} />}
+      </div>
+    </>
   );
 }

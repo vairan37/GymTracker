@@ -4,7 +4,9 @@ import { requireUserId } from "@/lib/session";
 import { findOwnCustomExercise } from "@/lib/server/customExercises";
 import { CustomExerciseForm } from "@/components/exercises/CustomExerciseForm";
 
-export default async function EditExercisePage({ params }: PageProps<"/exercises/[id]/edit">) {
+export default async function EditExercisePage({
+  params,
+}: PageProps<"/exercises/[id]/edit">) {
   const { id } = await params;
   const userId = await requireUserId();
   if (!userId) redirect("/login");

@@ -15,6 +15,8 @@ import {
   useRestTimer,
 } from "@/lib/restTimer";
 import { useSessionProgress, type Bead } from "@/lib/sessionProgress";
+import { useIsDesktop } from "@/lib/useIsDesktop";
+import { hideIslandOnDesk } from "@/lib/deskSession";
 
 /** How long "Repos terminé" stays up before the island goes away. */
 const DONE_LINGER_MS = 4000;
@@ -100,6 +102,7 @@ export function RestIsland() {
   const timer = useRestTimer();
   const pathname = usePathname();
   const session = useSessionProgress();
+  const isDesktop = useIsDesktop();
   const [now, setNow] = useState(() => Date.now());
   const [expanded, setExpanded] = useState(false);
   // Collapsed width in px when it follows the beads: an "auto" width can't
@@ -155,6 +158,9 @@ export function RestIsland() {
 
   const beads = session && session.href === pathname && session.beads.length > 0 ? session : null;
   if (!timer && !beads) return null;
+  // Desktop session page: its own rest card and exercise list replace the
+  // island. Returned after the effects, which still end the rest.
+  if (hideIslandOnDesk({ isDesktop, pathname, timerHref: timer?.href, sessionHref: session?.href })) return null;
 
   const value = timer ? progress(timer, now) : 0;
   // Off the session page: offer the way back to it.
@@ -174,7 +180,7 @@ export function RestIsland() {
         onClick={() => setExpanded(false)}
       />
     )}
-    <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+0.5rem)] z-[55] flex justify-center">
+    <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+0.5rem)] z-[55] flex justify-center lg:left-[calc(14rem+2rem)] lg:right-4">
       <div
         onClick={timer ? () => setExpanded((e) => !e) : undefined}
         style={!isExpanded && beads && collapsedWidth != null ? { width: collapsedWidth } : undefined}

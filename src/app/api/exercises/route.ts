@@ -4,6 +4,7 @@ import { requireUserId } from "@/lib/session";
 import { deleteUpload, parseCustomExerciseForm, resolveImage, similarError } from "@/lib/server/customExerciseForm";
 import { createCustomExercise, findSimilarExercise, visibleExercises } from "@/lib/server/customExercises";
 import type { Prisma } from "@/generated/prisma";
+import { secondaryMusclesOf } from "@/lib/templates";
 
 export async function GET(request: NextRequest) {
   const userId = await requireUserId();
@@ -37,12 +38,17 @@ export async function GET(request: NextRequest) {
       equipment: true,
       target: true,
       image: true,
+      secondaryMuscles: true,
       ownerId: true,
     },
   });
 
   return NextResponse.json({
-    exercises: exercises.map(({ ownerId, ...e }) => ({ ...e, isCustom: ownerId != null })),
+    exercises: exercises.map(({ ownerId, secondaryMuscles, ...e }) => ({
+      ...e,
+      isCustom: ownerId != null,
+      secondaryMuscles: secondaryMusclesOf(secondaryMuscles),
+    })),
   });
 }
 

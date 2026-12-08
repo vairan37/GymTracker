@@ -17,6 +17,8 @@ type Props = {
   /** Replaces the default tooltip rows (e.g. charge, reps, sets and date of a session). */
   tooltip?: (datum: Record<string, unknown>) => React.ReactNode;
   mini?: boolean;
+  /** The surrounding card already shows the title. */
+  hideTitle?: boolean;
   height?: number;
   /** Tooltip values, with their unit. */
   format?: (value: number) => string;
@@ -37,6 +39,7 @@ export function StatsLineChart({
   markKey,
   tooltip,
   mini = false,
+  hideTitle = false,
   height = mini ? 72 : 200,
   format = formatNumber,
   axisFormat = formatNumber,
@@ -46,7 +49,7 @@ export function StatsLineChart({
   const config = seriesConfig(series);
   const ticks = niceTicks(data.flatMap((d) => series.map((s) => d[s.key]).filter((v): v is number => typeof v === "number")));
   return (
-    <ChartFrame title={title} summary={summary} isEmpty={isEmpty} emptyMessage={emptyMessage} mini={mini}>
+    <ChartFrame title={title} summary={summary} isEmpty={isEmpty} emptyMessage={emptyMessage} mini={mini} hideTitle={hideTitle}>
       <ChartContainer config={config} className="aspect-auto w-full" style={{ height }}>
         <LineChart accessibilityLayer={!mini} throttledEvents={TOUCH_FOLLOWS_FINGER} data={data} margin={mini ? { top: 4, right: 4, bottom: 4, left: 4 } : { top: 12, right: 12, bottom: 0, left: 0 }}>
           {!mini && <CartesianGrid vertical={false} />}
@@ -88,6 +91,7 @@ export function StatsLineChart({
               type="monotone"
               stroke={`var(--color-${s.key})`}
               strokeWidth={2}
+              strokeDasharray={s.dashed ? "5 4" : undefined}
               connectNulls
               isAnimationActive={false}
               activeDot={mini ? false : { r: 5, strokeWidth: 2, stroke: "var(--background)" }}

@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>GymTracker — stats desktop</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{--page:#f1ebe9;--panel:#fdfaf9;--surface:#f7f3f2;--border:#ece3e1;--fg:#2b2024;--muted:#8a7d79;--accent:#f2711f;--accent-100:#fde7d5;--accent-700:#b3480a;--c2:#2a78d6;--c3:#1baf7a;--c4:#eda100;--c5:#e87ba4;--good:#1baf7a;--bad:#d55181;--h0:#efe8e6}
+  .dark{--page:#0c090a;--panel:#1a1517;--surface:#2a2325;--border:#3a2f32;--fg:#f5eeee;--muted:#b3a5a2;--accent-100:#3a2510;--accent-700:#f8b884;--c2:#3987e5;--good:#199e70;--h0:#2a2325}
+  *{box-sizing:border-box;margin:0}
+  body{font-family:Poppins,sans-serif;background:#ddd;padding:24px;color:#333}
+  .intro{max-width:1240px;margin:0 auto 16px;font-size:14px}
+  .intro h2{font-family:'JetBrains Mono';font-size:18px;margin-bottom:6px}
+  .intro ul{margin:8px 0 0 18px;line-height:1.6}
+  .ctl{display:flex;gap:16px;margin-top:10px;flex-wrap:wrap}
+  .toggle{display:inline-flex;gap:4px}
+  .toggle button{font:inherit;font-size:13px;padding:6px 14px;border-radius:999px;border:1px solid #bbb;background:#fff;cursor:pointer}
+  .toggle button.on{background:#2b2024;color:#fff;border-color:#2b2024}
+  .app{max-width:1240px;margin:0 auto;background:var(--page);color:var(--fg);border-radius:20px;padding:16px;display:grid;grid-template-columns:220px 1fr;gap:16px;min-height:820px}
+  .side{background:var(--panel);border-radius:18px;padding:20px 14px;display:flex;flex-direction:column}
+  .logo{display:flex;align-items:center;gap:10px;font-family:'JetBrains Mono';font-weight:800;font-size:16px;padding:0 8px}
+  .logo i{width:30px;height:30px;border-radius:9px;background:var(--accent);display:grid;place-items:center;color:#fff;font-style:normal}
+  .nav{margin-top:28px;display:flex;flex-direction:column;gap:4px}
+  .nav a{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;font-size:14px;font-weight:500;color:var(--muted)}
+  .nav a.on{background:var(--surface);color:var(--accent)}
+  .nav a span{width:18px;text-align:center}
+  .nav .subnav{margin:2px 0 4px 30px;display:flex;flex-direction:column;gap:2px}
+  .nav .subnav a{padding:6px 12px;font-size:13px}
+  .nav .subnav a.on{background:transparent;color:var(--fg);font-weight:600}
+  .side .bottom{margin-top:auto}
+  .main{display:flex;flex-direction:column;gap:16px;min-width:0}
+  .top{display:flex;align-items:center;gap:12px}
+  .top h1{font-family:'JetBrains Mono';font-size:22px}
+  .sub{font-size:13px;color:var(--muted)}
+  .grow{flex:1}
+  .pill{display:flex;background:var(--panel);border-radius:999px;padding:4px}
+  .pill b{font-size:12px;font-weight:600;padding:6px 12px;border-radius:999px;color:var(--muted);cursor:pointer}
+  .pill b.on{background:var(--accent);color:#fff}
+  .tabs b.on{background:var(--fg);color:var(--panel)}
+  .avatar{width:38px;height:38px;border-radius:50%;background:var(--panel);display:grid;place-items:center;font-weight:700;font-size:13px}
+  .card{background:var(--panel);border-radius:18px;padding:18px;min-width:0}
+  .card h3{font-size:14px;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .card h3 small{font-size:12px;font-weight:500;color:var(--muted)}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+  .kpi h3{font-size:13px;color:var(--muted)}
+  .kpi .v{font-family:'JetBrains Mono';font-size:26px;font-weight:800;margin-top:8px}
+  .kpi .f{font-size:11px;color:var(--muted);margin-top:8px}
+  .trend{font-size:11px;font-weight:600;padding:3px 8px;border-radius:8px;background:var(--surface)}
+  .up{color:var(--good)} .down{color:var(--bad)}
+  .g2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .g57{display:grid;grid-template-columns:5fr 7fr;gap:16px}
+  .g75{display:grid;grid-template-columns:7fr 5fr;gap:16px}
+  .tool{display:flex;gap:8px;margin-top:12px}
+  .in{flex:1;background:var(--surface);border-radius:12px;padding:9px 14px;font-size:13px;color:var(--muted)}
+  .sel{background:var(--surface);border-radius:12px;padding:9px 12px;font-size:13px;color:var(--fg)}
+  table{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px}
+  thead th{background:var(--surface);text-align:left;font-size:11px;font-weight:600;color:var(--muted);padding:8px 10px;text-transform:uppercase;letter-spacing:.03em;white-space:nowrap}
+  thead th:first-child{border-radius:10px 0 0 10px} thead th:last-child{border-radius:0 10px 10px 0}
+  td{padding:9px 10px;border-bottom:1px solid var(--border);white-space:nowrap}
+  td.n,th.n{text-align:right} td.n{font-family:'JetBrains Mono'}
+  tr.sel td{background:var(--accent-100)}
+  tr.sel td:first-child{border-radius:10px 0 0 10px} tr.sel td:last-child{border-radius:0 10px 10px 0}
+  tr:last-child td{border-bottom:0}
+  .chip{font-size:11px;padding:2px 8px;border-radius:999px;background:var(--surface);color:var(--muted);font-weight:600}
+  svg{width:100%;display:block;margin-top:10px}
+  .tg{display:inline-flex;background:var(--surface);border-radius:10px;padding:3px;font-size:11px;font-weight:600}
+  .tg span{padding:4px 10px;border-radius:8px;color:var(--muted)} .tg span.on{background:var(--panel);color:var(--fg)}
+  .rec{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+  .rec div{background:var(--surface);border-radius:12px;padding:10px;font-size:11px;color:var(--muted)}
+  .rec b{display:block;font-family:'JetBrains Mono';font-size:16px;color:var(--fg);margin-top:4px}
+  .bars{margin-top:12px;display:flex;flex-direction:column;gap:9px;font-size:12px}
+  .bars div{display:grid;grid-template-columns:90px 1fr 40px;gap:10px;align-items:center}
+  .bars i{height:10px;border-radius:6px;background:var(--accent)}
+  .bars em{font-style:normal;font-family:'JetBrains Mono';text-align:right}
+  .hm{display:grid;grid-template-columns:90px repeat(12,1fr);gap:4px;margin-top:12px;font-size:11px;color:var(--muted);align-items:center}
+  .hm i{height:20px;border-radius:5px;background:var(--h0)}
+  .hm .x{text-align:center;font-size:10px}
+  .legend{display:flex;gap:12px;font-size:11px;color:var(--muted);margin-top:10px}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+  .view{display:none} .view.on{display:flex;flex-direction:column;gap:16px}
+</style>
+</head>
+<body>
+<div class="intro">
+  <h2>Étape 3 : les stats sur PC</h2>
+  <ul>
+    <li><b>Navigation</b> : les onglets passent dans la barre du haut, à côté de la période. Je retire « Aperçu » sur PC, puisque l'accueil joue déjà ce rôle. Sur PC, <code>/stats</code> ouvre directement Exercices.</li>
+    <li><b>Exercices</b> : la liste à gauche sous forme de tableau triable, et la fiche de l'exercice choisi à droite. On passe d'un exo à l'autre sans changer de page.</li>
+    <li><b>Muscles</b> : une grande heatmap muscles × 12 semaines, avec à côté la répartition (radar) et le classement. Un clic sur un muscle ouvre sa fiche en dessous.</li>
+    <li><b>Séances</b> : des chiffres clés, les objectifs par semaine, le volume et l'équipement, puis l'historique complet en tableau.</li>
+  </ul>
+  <div class="ctl">
+    <div class="toggle" id="vt"><button class="on" onclick="show('ex',this)">Exercices</button><button onclick="show('mu',this)">Muscles</button><button onclick="show('se',this)">Séances</button></div>
+    <div class="toggle" id="tt"><button class="on" onclick="setT(false,this)">Clair</button><button onclick="setT(true,this)">Sombre</button></div>
+  </div>
+</div>
+
+<div class="app" id="app">
+  <aside class="side">
+    <div class="logo"><i>G</i>GymTracker</div>
+    <nav class="nav">
+      <a><span>⌂</span>Accueil</a><a><span>🏋</span>Séances</a><a><span>📖</span>Exercices</a><a class="on"><span>📈</span>Stats</a>
+    </nav>
+    <nav class="nav bottom"><a><span>👤</span>Profil</a><a><span>⚙</span>Réglages</a></nav>
+  </aside>
+
+  <section class="main">
+    <header class="top">
+      <h1>Stats</h1>
+      <div class="pill tabs" id="tabs"><b class="on" onclick="show('ex')">Exercices</b><b onclick="show('mu')">Muscles</b><b onclick="show('se')">Séances</b></div>
+      <div class="grow"></div>
+      <div class="pill"><b>7j</b><b class="on">30j</b><b>3 mois</b><b>Tout</b></div>
+      <div class="avatar">V</div>
+    </header>
+
+    <!-- EXERCICES -->
+    <div class="view on" id="ex">
+      <div class="g57" style="grid-template-columns:6fr 6fr">
+        <div class="card">
+          <h3>Exercices <small>24 pratiqués</small></h3>
+          <div class="tool"><div class="in">🔍 Rechercher un exercice…</div><div class="sel">Muscle ▾</div><div class="sel">Équipement ▾</div></div>
+          <table>
+            <thead><tr><th>Exercice</th><th>Muscle</th><th class="n">Séances</th><th class="n">Charge ▾</th><th class="n">Progr.</th></tr></thead>
+            <tbody>
+              <tr class="sel"><td><b>Développé couché</b></td><td><span class="chip">Pecs</span></td><td class="n">12</td><td class="n">80 kg</td><td class="n up">+6 %</td></tr>
+              <tr><td><b>Pull-up</b></td><td><span class="chip">Dos</span></td><td class="n">11</td><td class="n">82,5 kg</td><td class="n up">+3 %</td></tr>
+              <tr><td><b>Squat</b></td><td><span class="chip">Quadri</span></td><td class="n">6</td><td class="n">100 kg</td><td class="n up">+5 %</td></tr>
+              <tr><td><b>Développé incliné</b></td><td><span class="chip">Pecs</span></td><td class="n">12</td><td class="n">60 kg</td><td class="n">0 %</td></tr>
+              <tr><td><b>Rowing barre</b></td><td><span class="chip">Dos</span></td><td class="n">10</td><td class="n">70 kg</td><td class="n down">−2 %</td></tr>
+              <tr><td><b>Dips</b></td><td><span class="chip">Pecs</span></td><td class="n">12</td><td class="n">PDC</td><td class="n up">+4 %</td></tr>
+              <tr><td><b>Élévations latérales</b></td><td><span class="chip">Épaules</span></td><td class="n">12</td><td class="n">12 kg</td><td class="n up">+9 %</td></tr>
+              <tr><td><b>Curl haltères</b></td><td><span class="chip">Biceps</span></td><td class="n">10</td><td class="n">16 kg</td><td class="n">0 %</td></tr>
+              <tr><td><b>Pushdown poulie</b></td><td><span class="chip">Triceps</span></td><td class="n">12</td><td class="n">35 kg</td><td class="n up">+7 %</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:16px">
+          <div class="card">
+            <h3>Développé couché <small>Pecs · barre</small></h3>
+            <div class="rec" style="grid-template-columns:repeat(3,1fr)"><div>Record<b>85 kg</b></div><div>1RM estimé<b>92,5 kg</b></div><div>Séances<b>12</b></div></div>
+          </div>
+          <div class="card">
+            <h3>Progression <span class="tg"><span class="on">Charge max</span><span>1RM</span></span></h3>
+            <svg viewBox="0 0 500 170" preserveAspectRatio="none">
+              <g stroke="var(--border)"><line x1="30" y1="20" x2="500" y2="20"/><line x1="30" y1="70" x2="500" y2="70"/><line x1="30" y1="120" x2="500" y2="120"/></g>
+              <g fill="var(--muted)" font-size="10" font-family="Poppins"><text x="0" y="24">85</text><text x="0" y="74">75</text><text x="0" y="124">65</text></g>
+              <path d="M35,130 L80,120 L125,120 L170,100 L215,95 L260,95 L305,80 L350,70 L395,60 L440,45 L490,40" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
+              <g fill="var(--accent)"><circle cx="35" cy="130" r="3.5"/><circle cx="170" cy="100" r="3.5"/><circle cx="305" cy="80" r="3.5"/><circle cx="440" cy="45" r="3.5"/><circle cx="490" cy="40" r="3.5"/></g>
+            </svg>
+          </div>
+          <div class="g2">
+            <div class="card"><h3>Records par reps</h3><div class="rec" style="grid-template-columns:1fr 1fr"><div>1–3<b>85 kg</b></div><div>4–6<b>80 kg</b></div><div>7–10<b>72,5 kg</b></div><div>11+<b>60 kg</b></div></div></div>
+            <div class="card"><h3>Volume par séance</h3>
+              <svg viewBox="0 0 220 110" preserveAspectRatio="none"><g fill="var(--accent)">
+                <rect x="5" y="50" width="22" height="60" rx="4"/><rect x="40" y="40" width="22" height="70" rx="4"/><rect x="75" y="45" width="22" height="65" rx="4"/><rect x="110" y="30" width="22" height="80" rx="4"/><rect x="145" y="25" width="22" height="85" rx="4"/><rect x="180" y="15" width="22" height="95" rx="4"/></g></svg>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MUSCLES -->
+    <div class="view" id="mu">
+      <div class="card">
+        <h3>Séries par muscle et par semaine <small>clique un muscle pour sa fiche</small></h3>
+        <div class="hm" id="hm"></div>
+        <div class="legend"><span><i style="background:var(--h0)"></i>0</span><span><i style="background:#f2711f55"></i>&lt; 10</span><span><i style="background:#f2711fbb"></i>10–20</span><span><i style="background:#f2711f"></i>&gt; 20</span></div>
+      </div>
+      <div class="g2">
+        <div class="card"><h3>Répartition par zone <small>vs période d'avant</small></h3>
+          <svg viewBox="0 0 300 220"><g fill="none" stroke="var(--border)"><polygon points="150,20 250,75 250,165 150,210 50,165 50,75"/><polygon points="150,60 215,95 215,150 150,180 85,150 85,95"/></g>
+          <polygon points="150,70 215,95 200,130 150,140 110,140 75,90" fill="var(--muted)" fill-opacity=".15" stroke="var(--muted)" stroke-dasharray="4 3"/>
+          <polygon points="150,40 240,80 210,140 150,150 100,145 70,85" fill="var(--accent)" fill-opacity=".25" stroke="var(--accent)" stroke-width="2"/>
+          <g fill="var(--muted)" font-size="11" font-family="Poppins" text-anchor="middle"><text x="150" y="14">Pecs</text><text x="272" y="75">Dos</text><text x="272" y="172">Épaules</text><text x="150" y="220">Bras</text><text x="28" y="172">Abdos</text><text x="28" y="75">Jambes</text></g></svg>
+        </div>
+        <div class="card"><h3>Classement <small>séries sur 30 j</small></h3>
+          <div class="bars">
+            <div><span>Dos</span><i style="width:100%"></i><em>48</em></div>
+            <div><span>Pectoraux</span><i style="width:88%"></i><em>42</em></div>
+            <div><span>Triceps</span><i style="width:62%"></i><em>30</em></div>
+            <div><span>Quadriceps</span><i style="width:50%"></i><em>24</em></div>
+            <div><span>Épaules</span><i style="width:46%"></i><em>22</em></div>
+            <div><span>Biceps</span><i style="width:40%"></i><em>19</em></div>
+            <div><span>Fessiers</span><i style="width:25%"></i><em>12</em></div>
+            <div><span>Abdos</span><i style="width:12%"></i><em>6</em></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SÉANCES -->
+    <div class="view" id="se">
+      <div class="kpis">
+        <div class="card kpi"><h3>Séances <span class="trend up">↗ +25 %</span></h3><div class="v">10</div><div class="f">sur 30 jours</div></div>
+        <div class="card kpi"><h3>Objectif atteint</h3><div class="v">3 / 4</div><div class="f">semaines terminées</div></div>
+        <div class="card kpi"><h3>Volume moyen <span class="trend up">↗ +4 %</span></h3><div class="v">7,1 t</div><div class="f">par séance</div></div>
+        <div class="card kpi"><h3>Séries <span class="trend down">↘ −3 %</span></h3><div class="v">116</div><div class="f">sur 30 jours</div></div>
+      </div>
+      <div class="g75">
+        <div class="card"><h3>Séances par semaine <small>objectif 3</small></h3>
+          <svg viewBox="0 0 520 170" preserveAspectRatio="none">
+            <line x1="20" y1="40" x2="520" y2="40" stroke="var(--muted)" stroke-dasharray="4 4"/>
+            <g><rect x="40" y="40" width="50" height="120" rx="6" fill="var(--accent)"/><rect x="140" y="40" width="50" height="120" rx="6" fill="var(--accent)"/><rect x="240" y="120" width="50" height="40" rx="6" fill="var(--muted)"/><rect x="340" y="40" width="50" height="120" rx="6" fill="var(--accent)"/><rect x="440" y="120" width="50" height="40" rx="6" fill="var(--border)"/></g>
+          </svg>
+        </div>
+        <div class="card"><h3>Équipement</h3>
+          <div style="display:flex;gap:18px;align-items:center;margin-top:12px">
+            <svg viewBox="0 0 120 120" style="width:130px;margin:0"><circle cx="60" cy="60" r="44" fill="none" stroke="var(--accent)" stroke-width="18" stroke-dasharray="113 277"/><circle cx="60" cy="60" r="44" fill="none" stroke="var(--c2)" stroke-width="18" stroke-dasharray="44 277" stroke-dashoffset="-113"/><circle cx="60" cy="60" r="44" fill="none" stroke="var(--c5)" stroke-width="18" stroke-dasharray="44 277" stroke-dashoffset="-157"/><circle cx="60" cy="60" r="44" fill="none" stroke="var(--c4)" stroke-width="18" stroke-dasharray="22 277" stroke-dashoffset="-201"/><circle cx="60" cy="60" r="44" fill="none" stroke="var(--c3)" stroke-width="18" stroke-dasharray="54 277" stroke-dashoffset="-223"/></svg>
+            <div class="bars" style="flex:1;margin:0;font-size:12px"><div style="grid-template-columns:1fr auto"><span>Barre</span><em>41 %</em></div><div style="grid-template-columns:1fr auto"><span>Haltères</span><em>16 %</em></div><div style="grid-template-columns:1fr auto"><span>Machine</span><em>16 %</em></div><div style="grid-template-columns:1fr auto"><span>Poulie</span><em>8 %</em></div><div style="grid-template-columns:1fr auto"><span>Poids du corps</span><em>20 %</em></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="card"><h3>Historique <small>10 séances</small></h3>
+        <table>
+          <thead><tr><th>Date</th><th>Séance</th><th>Muscles</th><th class="n">Exercices</th><th class="n">Séries</th><th class="n">Volume</th><th class="n">PR</th></tr></thead>
+          <tbody>
+            <tr><td>Jeu. 3 déc.</td><td><b>Pull</b></td><td><span class="chip">Dos</span></td><td class="n">1</td><td class="n">2</td><td class="n">1,2 t</td><td class="n">1</td></tr>
+            <tr><td>Ven. 27 nov.</td><td><b>Jambes</b></td><td><span class="chip">Fessiers</span> <span class="chip">Quadri</span> <span class="chip">Ischios</span></td><td class="n">5</td><td class="n">11</td><td class="n">8,5 t</td><td class="n">–</td></tr>
+            <tr><td>Mer. 25 nov.</td><td><b>Pull</b></td><td><span class="chip">Dos</span> <span class="chip">Biceps</span></td><td class="n">5</td><td class="n">11</td><td class="n">5,2 t</td><td class="n">–</td></tr>
+            <tr><td>Lun. 23 nov.</td><td><b>Push</b></td><td><span class="chip">Pecs</span> <span class="chip">Triceps</span> <span class="chip">Épaules</span></td><td class="n">5</td><td class="n">16</td><td class="n">9,6 t</td><td class="n">2</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</div>
+<script>
+const rows=["Pectoraux","Dos","Épaules","Biceps","Triceps","Abdos","Quadriceps","Ischios","Fessiers","Mollets"];
+let h='<span></span>'+Array.from({length:12},(_,i)=>`<span class="x">S${i+38}</span>`).join('');
+const col=v=>v===0?'var(--h0)':v<10?'#f2711f55':v<=20?'#f2711fbb':'#f2711f';
+rows.forEach((r,i)=>{h+=`<span>${r}</span>`;for(let w=0;w<12;w++){const v=((i*7+w*5)%26)*(w%5===2?0:1);h+=`<i title="${r} · ${v} séries" style="background:${col(v)}"></i>`}});
+document.getElementById('hm').innerHTML=h;
+function show(id,btn){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id===id));const i={ex:0,mu:1,se:2}[id];document.querySelectorAll('#tabs b').forEach((b,j)=>b.classList.toggle('on',j===i));document.querySelectorAll('#vt button').forEach((b,j)=>b.classList.toggle('on',j===i))}
+function setT(d,b){document.getElementById('app').classList.toggle('dark',d);document.querySelectorAll('#tt button').forEach(x=>x.classList.toggle('on',x===b))}
+</script>
+</body>
+</html>

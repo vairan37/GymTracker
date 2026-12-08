@@ -11,8 +11,33 @@ const TABS = [
   { href: "/stats/seances", label: "Séances" },
 ];
 
-export function StatsTabs() {
+/** Desktop has no « Aperçu »: the home page plays that part, and /stats shows Exercices. */
+const DESKTOP_TABS = TABS.slice(1);
+
+export function StatsTabs({ variant = "mobile" }: { variant?: "mobile" | "desktop" }) {
   const pathname = usePathname();
+  if (variant === "desktop") {
+    return (
+      <nav aria-label="Sections des stats" className="flex gap-1.5">
+        {DESKTOP_TABS.map((tab) => {
+          const active = pathname.startsWith(tab.href) || (tab.href === "/stats/exercices" && pathname === "/stats");
+          return (
+            <StatsLink
+              key={tab.href}
+              href={tab.href}
+              aria-current={active ? "page" : undefined}
+              className={clsx(
+                "rounded-pill px-3.5 py-1.5 text-sm font-semibold transition-colors",
+                active ? "bg-accent text-accent-foreground" : "bg-panel text-muted hover:text-foreground"
+              )}
+            >
+              {tab.label}
+            </StatsLink>
+          );
+        })}
+      </nav>
+    );
+  }
   return (
     <nav aria-label="Sections des stats" className="flex gap-1 rounded-btn bg-surface p-1">
       {TABS.map((tab) => {
