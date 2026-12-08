@@ -7,6 +7,7 @@ import clsx from "clsx";
 import { Check, CloudOff, RefreshCw, TriangleAlert } from "lucide-react";
 import { pendingCount, syncNow, syncStatus } from "@/lib/offline/sync";
 import { useOnlineStatus } from "@/lib/offline/useOnlineStatus";
+import { useIslandShown } from "@/components/session/RestIsland";
 
 const HIDDEN_ON = ["/login", "/signup", "/privacy"];
 const isSessionPage = (path: string) => /^\/workouts\/[^/]+\/active\/?$/.test(path);
@@ -17,12 +18,14 @@ const isSessionPage = (path: string) => /^\/workouts\/[^/]+\/active\/?$/.test(pa
  * waiting edits are through, and takes no room otherwise. At the top of
  * every page (MainShell), except the running session, which places it
  * under its header (`inSession`): the rest island covers the top there.
+ * Offline while the island is up, the island shows it instead.
  */
 export function SyncIndicator({ inSession = false }: { inSession?: boolean }) {
   const pathname = usePathname();
   const online = useOnlineStatus();
   const { state } = useSyncExternalStore(syncStatus.subscribe, syncStatus.get, syncStatus.getServer);
   const pending = useLiveQuery(() => pendingCount(), [], 0);
+  const islandShown = useIslandShown();
 
   // « Synchronisé » for 2.5 s once the pending edits have gone through.
   const [justSynced, setJustSynced] = useState(false);
@@ -40,6 +43,8 @@ export function SyncIndicator({ inSession = false }: { inSession?: boolean }) {
   }, [pending, online, state]);
 
   if (HIDDEN_ON.includes(pathname) || isSessionPage(pathname) !== inSession) return null;
+  // The island covers the top: offline shows in it (cloud, details when opened).
+  if (!online && islandShown) return null;
 
   const waiting = pending > 0 ? `${pending} en attente` : null;
   let content: React.ReactNode = null;
