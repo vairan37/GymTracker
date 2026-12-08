@@ -67,7 +67,7 @@ export function ExerciseDetailSheet({
 
             <h1 className="mt-4 flex items-center gap-2 text-xl font-heading font-bold">
               {detail.name}
-              {detail.isCustom && <CustomBadge />}
+              {detail.isCustom && <CustomBadge market={detail.fromMarket} />}
             </h1>
 
             <div className="mt-2 flex flex-wrap gap-2 text-sm">

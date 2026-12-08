@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChartNoAxesColumn } from "lucide-react";
+import { BookOpen, ChartNoAxesColumn } from "lucide-react";
 import {
   DndContext,
   PointerSensor,
@@ -84,6 +84,12 @@ export function WorkoutsDesk({
               className="flex items-center gap-1.5 whitespace-nowrap rounded-btn bg-panel px-4 py-2.5 text-sm font-semibold"
             >
               <ChartNoAxesColumn className="h-4 w-4" /> Simuler ma semaine
+            </Link>
+            <Link
+              href="/exercises"
+              className="flex items-center gap-1.5 whitespace-nowrap rounded-btn bg-panel px-4 py-2.5 text-sm font-semibold"
+            >
+              <BookOpen className="h-4 w-4" /> Exercices
             </Link>
             <Link
               href="/workouts/new"

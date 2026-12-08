@@ -6,6 +6,7 @@ import { ArrowLeft } from "lucide-react";
 import { useState, useTransition } from "react";
 import { LogoutButton } from "@/components/system/LogoutButton";
 import { RestPushToggle } from "./RestPushToggle";
+import { DisplayNameField } from "./DisplayNameField";
 import { DesktopTopBar } from "@/components/desktop/DesktopTopBar";
 import { DeskCard } from "@/components/desktop/DeskCard";
 import {
@@ -28,7 +29,7 @@ export type Prefs = {
   restSeconds: number;
 };
 
-export function SettingsForm({ initial }: { initial: Prefs }) {
+export function SettingsForm({ initial, displayName }: { initial: Prefs; displayName: string | null }) {
   const router = useRouter();
   const [prefs, setPrefs] = useState(initial);
   const [, startTransition] = useTransition();
@@ -86,6 +87,9 @@ export function SettingsForm({ initial }: { initial: Prefs }) {
         </DeskCard>
         <DeskCard title="Compte">
           <div className="mt-3">
+            <div className="mb-3">
+              <DisplayNameField initial={displayName} />
+            </div>
             <AccountLinks />
             <LogoutButton />
           </div>
@@ -132,6 +136,9 @@ export function SettingsForm({ initial }: { initial: Prefs }) {
       <div className="hr my-6 h-px bg-border" />
 
       <h2 className="mb-2 text-xs font-heading font-bold uppercase tracking-wide text-muted">Compte</h2>
+      <div className="mb-3">
+        <DisplayNameField initial={displayName} />
+      </div>
       <AccountLinks />
       <LogoutButton />
     </div>

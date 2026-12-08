@@ -20,7 +20,7 @@ export function BottomNav() {
           const Icon = NAV_ICONS[item.icon];
           const active = isNavActive(item, pathname);
           return (
-            <li key={item.href} className="flex-1">
+            <li key={item.href} className="min-w-0 flex-1 basis-0">
               <Link
                 href={item.href}
                 className={clsx(
@@ -29,7 +29,7 @@ export function BottomNav() {
                 )}
               >
                 <span className="text-xl leading-none"><Icon className="h-5 w-5" /></span>
-                {item.label}
+                <span className="max-w-full truncate">{item.shortLabel ?? item.label}</span>
               </Link>
             </li>
           );

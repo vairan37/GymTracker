@@ -5,6 +5,7 @@ import { deleteUpload, parseCustomExerciseForm, resolveImage, similarError } fro
 import { createCustomExercise, findSimilarExercise, visibleExercises } from "@/lib/server/customExercises";
 import type { Prisma } from "@/generated/prisma";
 import { secondaryMusclesOf } from "@/lib/templates";
+import { originOf, originSelect } from "@/lib/exerciseOrigin";
 
 export async function GET(request: NextRequest) {
   const userId = await requireUserId();
@@ -39,14 +40,14 @@ export async function GET(request: NextRequest) {
       target: true,
       image: true,
       secondaryMuscles: true,
-      ownerId: true,
+      ...originSelect,
     },
   });
 
   return NextResponse.json({
-    exercises: exercises.map(({ ownerId, secondaryMuscles, ...e }) => ({
+    exercises: exercises.map(({ ownerId, custom, secondaryMuscles, ...e }) => ({
       ...e,
-      isCustom: ownerId != null,
+      ...originOf({ ownerId, custom }),
       secondaryMuscles: secondaryMusclesOf(secondaryMuscles),
     })),
   });

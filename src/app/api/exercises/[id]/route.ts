@@ -9,6 +9,7 @@ import {
   visibleExercises,
 } from "@/lib/server/customExercises";
 import { deleteUpload, parseCustomExerciseForm, resolveImage, similarError } from "@/lib/server/customExerciseForm";
+import { originOf, originSelect } from "@/lib/exerciseOrigin";
 
 export async function GET(
   _request: NextRequest,
@@ -33,7 +34,7 @@ export async function GET(
       image: true,
       gifUrl: true,
       attribution: true,
-      ownerId: true,
+      ...originSelect,
     },
   });
 
@@ -41,8 +42,8 @@ export async function GET(
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  const { ownerId, ...rest } = exercise;
-  return NextResponse.json({ exercise: { ...rest, isCustom: ownerId != null } });
+  const { ownerId, custom, ...rest } = exercise;
+  return NextResponse.json({ exercise: { ...rest, ...originOf({ ownerId, custom }) } });
 }
 
 /** Edits the user's custom exercise (same multipart form as creation, plus imageAction "keep"). */
@@ -68,9 +69,14 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   const res = await updateCustomExercise(prisma, userId, id, form.input, image);
   if (!res.ok) {
     if (image?.kind === "upload") await deleteUpload(image.url);
-    return res.reason === "similar"
-      ? similarError(res.similarTo)
-      : NextResponse.json({ error: "Exercice introuvable." }, { status: 404 });
+    if (res.reason === "similar") return similarError(res.similarTo);
+    if (res.reason === "published_url_image") {
+      return NextResponse.json(
+        { error: "Un exercice publié n'accepte que des images envoyées en fichier. Envoie un fichier ou dépublie-le." },
+        { status: 400 }
+      );
+    }
+    return NextResponse.json({ error: "Exercice introuvable." }, { status: 404 });
   }
   await deleteUpload(res.replacedUpload);
   return NextResponse.json({ exerciseId: id });

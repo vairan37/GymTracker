@@ -2,8 +2,10 @@ import { prisma } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma";
 import { visibleExercises } from "@/lib/server/customExercises";
 import { getUserSetLogs } from "@/lib/server/userSetLogs";
+import { publicationStatus, type PublicationStatus } from "@/lib/server/marketplace";
 import { MUSCLE_ZONES, type MuscleZone } from "@/lib/stats";
 import { secondaryMusclesOf } from "@/lib/templates";
+import { originOf, originSelect } from "@/lib/exerciseOrigin";
 import {
   LIBRARY_PARAMS,
   practiceByExercise,
@@ -23,6 +25,7 @@ export type LibraryItem = {
   equipment: string;
   image: string;
   isCustom: boolean;
+  fromMarket: boolean;
   practice: Practice | null;
 };
 
@@ -39,6 +42,8 @@ export type LibraryDetail = {
   attribution: string;
   ownerId: string | null;
   practice: Practice | null;
+  /** The user's own custom exercise's marketplace state; null otherwise. */
+  publication: PublicationStatus | null;
   /** Chosen in the URL (/exercises/[id]), not the list's first one. */
   explicit: boolean;
 };
@@ -80,7 +85,7 @@ export async function loadExerciseLibrary(userId: string | null, sp: Params, sel
     prisma.exercise.findMany({
       where,
       orderBy: { name: "asc" },
-      select: { id: true, name: true, target: true, bodyPart: true, equipment: true, image: true, ownerId: true },
+      select: { id: true, name: true, target: true, bodyPart: true, equipment: true, image: true, ...originSelect },
     }),
     prisma.exercise.count({ where: visible }),
     prisma.exercise.findMany({ where: visible, distinct: ["equipment"], select: { equipment: true }, orderBy: { equipment: "asc" } }),
@@ -106,7 +111,7 @@ export async function loadExerciseLibrary(userId: string | null, sp: Params, sel
     target: e.target,
     equipment: e.equipment,
     image: e.image,
-    isCustom: e.ownerId != null,
+    ...originOf(e),
     practice: practice.get(e.id) ?? null,
   }));
   const { practised, others } = splitPractised(items, practice);
@@ -128,6 +133,7 @@ export async function loadExerciseLibrary(userId: string | null, sp: Params, sel
     attribution: detail.attribution,
     ownerId: detail.ownerId,
     practice: practice.get(detail.id) ?? null,
+    publication: userId && detail.ownerId === userId ? await publicationStatus(prisma, userId, detail.id) : null,
     explicit: selectedId != null,
   };
 

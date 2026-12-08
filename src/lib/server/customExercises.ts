@@ -46,7 +46,8 @@ export async function createCustomExercise(
   prisma: PrismaClient,
   userId: string,
   input: CustomExerciseInput,
-  image: ExerciseImageRef | null
+  image: ExerciseImageRef | null,
+  opts: { sourceId?: string } = {}
 ): Promise<CreateResult> {
   const similarTo = await findSimilarExercise(prisma, userId, input.name);
   if (similarTo) return { ok: false, similarTo };
@@ -61,6 +62,7 @@ export async function createCustomExercise(
         create: {
           ownerId: userId,
           ...customColumns(input, image),
+          sourceId: opts.sourceId,
         },
       },
     },
@@ -71,6 +73,7 @@ export async function createCustomExercise(
 export type UpdateResult =
   | { ok: true; replacedUpload: string | null }
   | { ok: false; reason: "not_found" }
+  | { ok: false; reason: "published_url_image" }
   | { ok: false; reason: "similar"; similarTo: string };
 
 /**
@@ -97,6 +100,8 @@ export async function updateCustomExercise(
         ? { url: current.imageUrl, kind: current.imageKind === "upload" ? "upload" : "url" }
         : null
       : image;
+  // Other users' browsers load a published exercise's image: only our uploads.
+  if (current.publishedAt && next?.kind === "url") return { ok: false, reason: "published_url_image" };
 
   await prisma.exercise.update({
     where: { id: exerciseId },
@@ -118,8 +123,9 @@ export type DeleteResult =
 
 /**
  * Deletes the user's custom exercise. One already used in a workout is only
- * hidden, so past sessions, history and stats keep it; an unused one is
- * removed for good (its CustomExercise row goes with it).
+ * hidden (and unpublished), so past sessions, history and stats keep it; an
+ * unused one is removed for good (its CustomExercise row goes with it, and its
+ * marketplace copies lose their sourceId but stay).
  */
 export async function deleteCustomExercise(
   prisma: PrismaClient,
@@ -131,7 +137,11 @@ export async function deleteCustomExercise(
 
   const used = await prisma.workoutExercise.count({ where: { exerciseId } });
   if (used > 0) {
-    await prisma.exercise.update({ where: { id: exerciseId }, data: { deletedAt: new Date() } });
+    // Hidden from everyone, so off the marketplace too.
+    await prisma.exercise.update({
+      where: { id: exerciseId },
+      data: { deletedAt: new Date(), custom: { update: { publishedAt: null } } },
+    });
     return { ok: true, mode: "hidden" };
   }
 
