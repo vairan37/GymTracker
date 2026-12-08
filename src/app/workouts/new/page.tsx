@@ -1,4 +1,4 @@
-import { NewWorkoutForm } from "@/components/workouts/NewWorkoutForm";
+import { NewWorkoutPage as NewWorkoutPhone } from "@/components/workouts/NewWorkoutPage";
 import { NewWorkoutDesk } from "@/components/workouts/desktop/NewWorkoutDesk";
 
 export default function NewWorkoutPage() {
@@ -7,7 +7,7 @@ export default function NewWorkoutPage() {
   return (
     <>
       <div className="lg:hidden">
-        <NewWorkoutForm />
+        <NewWorkoutPhone />
       </div>
       <div className="hidden lg:block">
         <NewWorkoutDesk />

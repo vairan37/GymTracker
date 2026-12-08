@@ -12,6 +12,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { useToast } from "@/components/system/ToastProvider";
 import { DeleteWorkoutButton } from "./DeleteWorkoutButton";
 import { StartWorkoutButton } from "./StartWorkoutButton";
+import { NewWorkoutSheet } from "./NewWorkoutSheet";
 import { saveTemplateOrder } from "@/lib/workoutActions";
 
 export type WorkoutListItem = {
@@ -71,6 +72,7 @@ export function WorkoutsView({
   const router = useRouter();
   const showToast = useToast();
   const [editing, setEditing] = useState(false);
+  const [creating, setCreating] = useState(false);
   const [templates, setTemplates] = useState(initialTemplates);
   // New data from the server (a delete, a refresh) wins over the local order.
   const [synced, setSynced] = useState(initialTemplates);
@@ -118,12 +120,13 @@ export function WorkoutsView({
           </button>
         ) : (
           <div className="flex items-center gap-2">
-            <Link
-              href="/workouts/new"
+            <button
+              type="button"
+              onClick={() => setCreating(true)}
               className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-foreground"
             >
               + Nouvelle
-            </Link>
+            </button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button
@@ -201,6 +204,7 @@ export function WorkoutsView({
           </ul>
         )}
       </section>
+      <NewWorkoutSheet open={creating} onOpenChange={setCreating} />
     </div>
   );
 }
