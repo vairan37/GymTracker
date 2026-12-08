@@ -7,6 +7,7 @@ import { BottomNav } from "@/components/ui/BottomNav";
 import { SideNav } from "@/components/ui/SideNav";
 import { MainShell } from "@/components/ui/MainShell";
 import { SyncEngine } from "@/components/system/SyncEngine";
+import { SyncIndicator } from "@/components/system/SyncIndicator";
 import { RegisterServiceWorker } from "@/components/system/RegisterServiceWorker";
 import { AuthSessionProvider } from "@/components/system/AuthSessionProvider";
 import { ToastProvider } from "@/components/system/ToastProvider";
@@ -99,6 +100,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <AuthSessionProvider>
           <ToastProvider>
             <SyncEngine />
+            {prefs && <SyncIndicator />}
             <RegisterServiceWorker />
             {prefs && <WhatsNewDialog />}
             {prefs && <RestIsland />}

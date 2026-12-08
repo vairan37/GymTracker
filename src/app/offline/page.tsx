@@ -9,6 +9,8 @@ export default function OfflinePage() {
         Cette page demande une connexion. Tes séances, la séance en cours et
         tes stats restent accessibles hors ligne.
       </p>
+      {/* A full page load on purpose: offline, the service worker serves the cached page. */}
+      {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
       <a href="/workouts" className="mt-4 underline">
         Aller aux séances
       </a>

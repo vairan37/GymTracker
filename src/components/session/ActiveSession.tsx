@@ -8,7 +8,6 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { localDb } from "@/lib/offline/db";
 import { groupSets } from "@/lib/sets";
 import { syncNow } from "@/lib/offline/sync";
-import { useOnlineStatus } from "@/lib/offline/useOnlineStatus";
 import { useToast } from "@/components/system/ToastProvider";
 import { SetLogger } from "./SetLogger";
 import { SessionComplete } from "./SessionComplete";
@@ -50,7 +49,6 @@ export function ActiveSession({
   /** Rest timer after each logged set, in seconds; 0 = off. */
   userRestSeconds: number;
 }) {
-  const online = useOnlineStatus();
   const showToast = useToast();
   const router = useRouter();
   const pathname = usePathname();
@@ -59,15 +57,6 @@ export function ActiveSession({
   const [composerHeight, setComposerHeight] = useState<number | null>(null);
   const isDesktop = useIsDesktop();
 
-  const pendingCount = useLiveQuery(
-    async () =>
-      groupSets(
-        await localDb.setLogs
-          .filter((l) => l.workoutId === workout.id && l.syncedAt === null)
-          .toArray()
-      ).length,
-    [workout.id]
-  );
 
   // Sets done per exercise: a drop set counts once, however many steps it has.
   const doneByExercise = useLiveQuery(async () => {
@@ -178,25 +167,6 @@ export function ActiveSession({
     }
   }
 
-  const syncBanner = (!online || (pendingCount ?? 0) > 0) && (
-    <div
-      className={clsx(
-        "mt-2 flex items-center justify-between rounded-lg px-3 py-2 text-sm",
-        !online ? "bg-amber-500/15 text-amber-600" : "bg-accent/10 text-accent"
-      )}
-    >
-      <span>
-        {!online
-          ? "Hors-ligne — tes séries restent enregistrées sur l'appareil."
-          : `${pendingCount} série(s) en attente de synchronisation...`}
-      </span>
-      {online && (
-        <button onClick={() => void syncNow()} className="underline">
-          Réessayer
-        </button>
-      )}
-    </div>
-  );
 
   if (isDesktop) {
     return (
@@ -212,7 +182,6 @@ export function ActiveSession({
           totalSets={totalSets}
           minutes={elapsedMinutes(startedAts ?? [], now)}
           footerSecondary={footerSecondary}
-          syncBanner={syncBanner}
           onEnd={endSession}
           onLeave={leaveSession}
           userBodyWeightKg={userBodyWeightKg}
@@ -246,7 +215,6 @@ export function ActiveSession({
         </button>
       </div>
 
-      {syncBanner}
 
       {current ? (
         <div className="mt-4">

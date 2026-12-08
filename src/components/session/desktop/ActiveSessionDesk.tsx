@@ -21,7 +21,6 @@ export function ActiveSessionDesk({
   totalSets,
   minutes,
   footerSecondary,
-  syncBanner,
   onEnd,
   onLeave,
   userBodyWeightKg,
@@ -38,7 +37,6 @@ export function ActiveSessionDesk({
   /** Minutes since the first logged set; null before it. */
   minutes: number | null;
   footerSecondary?: FooterSecondary;
-  syncBanner: React.ReactNode;
   onEnd: () => void;
   onLeave: () => void;
   userBodyWeightKg: number | null;
@@ -75,7 +73,6 @@ export function ActiveSessionDesk({
           </div>
         }
       />
-      {syncBanner}
       <div className="grid flex-1 grid-cols-[260px_minmax(0,1fr)] gap-4 xl:grid-cols-[300px_minmax(0,1fr)_300px] 2xl:grid-cols-[340px_minmax(0,1fr)_340px]">
         <SessionExerciseList
           items={workout.exercises}
