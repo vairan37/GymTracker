@@ -5,7 +5,8 @@ import { ExerciseImage } from "@/components/exercises/ExerciseImage";
 import { CustomBadge } from "@/components/exercises/CustomBadge";
 import { Info } from "lucide-react";
 import { ExerciseDetailSheet } from "./ExerciseDetailSheet";
-import { MarketplaceResults } from "./MarketplaceResults";
+import { MarketplacePickRow, useMarketplaceSearch } from "./MarketplacePick";
+import { mergePickerResults } from "@/lib/pickerResults";
 import type { ExerciseSummary } from "@/lib/types";
 
 export function ExercisePicker({
@@ -71,6 +72,9 @@ export function ExercisePicker({
   }, [q, target]);
 
   const shown = excludeIds ? results.filter((e) => !excludeIds.includes(e.id)) : results;
+  // Catalogue, own and marketplace exercises in one list (the muscle filter is the catalogue's).
+  const market = useMarketplaceSearch(q);
+  const items = mergePickerResults(shown, market.cards);
   const muscleOptions = defaultTarget && !targets.includes(defaultTarget) ? [defaultTarget, ...targets] : targets;
 
   return (
@@ -118,43 +122,29 @@ export function ExercisePicker({
         {loading && results.length === 0 && (
           <p className="text-center text-muted">Chargement...</p>
         )}
-        {!loading && shown.length === 0 && (
+        {!loading && items.length === 0 && (
           <p className="text-center text-sm text-muted">
             Aucun exercice{target ? " pour ce muscle" : ""}.
           </p>
         )}
         <ul className="space-y-2">
-          {shown.map((exercise) => (
-            <li
-              key={exercise.id}
-              className="flex items-center gap-2 rounded-xl border border-border bg-surface p-3"
-            >
-              <button
-                onClick={() => onAdd(exercise)}
-                className="flex min-w-0 flex-1 items-center gap-3 text-left active:scale-[0.98] transition-transform"
-              >
-                <ExerciseImage src={exercise.image} alt="" size={48} className="h-12 w-12 shrink-0 rounded-lg object-cover bg-background" />
-                <div className="min-w-0">
-                  <div className="flex min-w-0 items-center gap-1.5">
-                    <p className="truncate font-medium">{exercise.name}</p>
-                    {exercise.isCustom && <CustomBadge />}
-                  </div>
-                  <p className="truncate text-sm text-muted">
-                    {exercise.target} · {exercise.equipment}
-                  </p>
-                </div>
-              </button>
-              <button
-                aria-label={`Voir le détail de ${exercise.name}`}
-                onClick={() => setDetailsFor(exercise)}
-                className="shrink-0 rounded-full border border-border px-3 py-2 text-sm text-muted"
-              >
-                <Info className="h-4 w-4" />
-              </button>
-            </li>
-          ))}
+          {items.map((item) =>
+            item.kind === "market" ? (
+              <li key={`market-${item.card.exerciseId}`}>
+                <MarketplacePickRow
+                  card={item.card}
+                  variant="phone"
+                  onAdd={(exercise) => {
+                    market.drop(item.card.exerciseId);
+                    onAdd(exercise);
+                  }}
+                />
+              </li>
+            ) : (
+              <ExerciseRow key={item.exercise.id} exercise={item.exercise} onAdd={onAdd} onDetails={setDetailsFor} />
+            )
+          )}
         </ul>
-        <MarketplaceResults q={q} onAdd={onAdd} />
       </div>
 
       {detailsFor && (
@@ -169,5 +159,45 @@ export function ExercisePicker({
         />
       )}
     </div>
+  );
+}
+
+/** A library exercise (catalogue or the user's own): tap to add, « i » for its details. */
+function ExerciseRow({
+  exercise,
+  onAdd,
+  onDetails,
+}: {
+  exercise: ExerciseSummary;
+  onAdd: (exercise: ExerciseSummary) => void;
+  onDetails: (exercise: ExerciseSummary) => void;
+}) {
+  return (
+    <li
+      className="flex items-center gap-2 rounded-xl border border-border bg-surface p-3"
+    >
+      <button
+        onClick={() => onAdd(exercise)}
+        className="flex min-w-0 flex-1 items-center gap-3 text-left active:scale-[0.98] transition-transform"
+      >
+        <ExerciseImage src={exercise.image} alt="" size={48} className="h-12 w-12 shrink-0 rounded-lg object-cover bg-background" />
+        <div className="min-w-0">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <p className="truncate font-medium">{exercise.name}</p>
+            {exercise.isCustom && <CustomBadge />}
+          </div>
+          <p className="truncate text-sm text-muted">
+            {exercise.target} · {exercise.equipment}
+          </p>
+        </div>
+      </button>
+      <button
+        aria-label={`Voir le détail de ${exercise.name}`}
+        onClick={() => onDetails(exercise)}
+        className="shrink-0 rounded-full border border-border px-3 py-2 text-sm text-muted"
+      >
+        <Info className="h-4 w-4" />
+      </button>
+    </li>
   );
 }

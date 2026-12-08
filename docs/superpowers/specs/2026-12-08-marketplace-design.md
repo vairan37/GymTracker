@@ -195,10 +195,13 @@ composant visuel que `StatsTabs`). Mes publications : image, nom, groupe ·
 équipement, « Publié · N ajouts » ou « Masqué », bouton « Dépublier ».
 
 **Sélecteur d'exercices** (mobile `ExercisePicker`, desktop `CatalogPanel` et
-`NewWorkoutDesk`) : dès qu'une recherche est tapée, section « Marketplace » sous
-les résultats ; le filtre muscle ne s'y applique pas. Un tap copie l'exercice
-(dialogue de renommage si collision) puis l'ajoute à la séance ; il sort alors
-de la section.
+`NewWorkoutDesk`) — révisé le 2026-12-08 : **une seule liste** avec les exercices
+du catalogue, ceux de l'utilisateur (tag « Perso ») et ceux du marketplace (tag
+« Market »), dans cet ordre : Perso, Market, catalogue (le catalogue est coupé à
+30/100 par le serveur, un tri par nom cacherait les autres). Les exos Market
+n'apparaissent que pendant une recherche ; le filtre muscle ne s'y applique pas.
+Un tap copie l'exercice (dialogue de renommage si collision) puis l'ajoute à la
+séance ; il revient ensuite en « Perso ».
 
 **Mobile — liste**
 ```

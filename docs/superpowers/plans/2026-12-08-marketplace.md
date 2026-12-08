@@ -205,3 +205,7 @@ Validée par l'utilisateur après la vérification finale (avant merge).
 ### Task 15: La bibliothèque quitte la nav
 - `NAV_ITEMS` sans Exercices ; `NavItem.also` garde Séances active sur `/exercises` (tests `nav.test.ts`).
 - Menu ⋯ de `WorkoutsView` : « Bibliothèque d'exercices » ; `WorkoutsDesk` : bouton « Exercices ».
+
+### Task 16: Une seule liste taguée dans les sélecteurs
+- `mergePickerResults(library, market)` dans `src/lib/pickerResults.ts` (Perso, puis Market, puis catalogue), testé d'abord.
+- `MarketplacePick.tsx` : `useMarketplaceSearch`, `MarketBadge`, `MarketplacePickRow` (variantes phone / panel / pick) ; remplace la section séparée.

@@ -13,7 +13,8 @@ import { EQUIPMENT_GROUPS, equipmentGroupOf } from "@/lib/stats";
 import { parisTodayIso } from "@/lib/dates";
 import { createCta } from "@/lib/deskSession";
 import type { ExerciseSummary } from "@/lib/types";
-import { MarketplaceResults } from "../MarketplaceResults";
+import { MarketplacePickRow, useMarketplaceSearch } from "../MarketplacePick";
+import { mergePickerResults } from "@/lib/pickerResults";
 
 type Mode = "muscles" | "exercises";
 
@@ -75,6 +76,10 @@ export function NewWorkoutDesk({ bodyParts }: { bodyParts: string[] }) {
     : mode === "muscles" && query
       ? results.filter((ex) => ex.name.toLowerCase().includes(query.toLowerCase()))
       : results;
+
+  // The catalogue search also offers marketplace exercises, in the same list.
+  const market = useMarketplaceSearch(mode === "exercises" ? q : "");
+  const items = mergePickerResults(shown, market.cards);
 
   const cta = createCta({ checkedCount: picked.size, name });
 
@@ -278,7 +283,22 @@ export function NewWorkoutDesk({ bodyParts }: { bodyParts: string[] }) {
           )}
 
           <ul className="-mx-1 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-1">
-            {shown.map((ex) => {
+            {items.map((item) => {
+              if (item.kind === "market") {
+                return (
+                  <li key={`market-${item.card.exerciseId}`}>
+                    <MarketplacePickRow
+                      card={item.card}
+                      variant="pick"
+                      onAdd={(ex) => {
+                        market.drop(item.card.exerciseId);
+                        if (!picked.has(ex.id)) togglePick(ex);
+                      }}
+                    />
+                  </li>
+                );
+              }
+              const ex = item.exercise;
               const on = picked.has(ex.id);
               return (
                 <li key={ex.id}>
@@ -313,11 +333,6 @@ export function NewWorkoutDesk({ bodyParts }: { bodyParts: string[] }) {
                 </li>
               );
             })}
-            {mode === "exercises" && (
-              <li>
-                <MarketplaceResults compact q={q} onAdd={(ex) => !picked.has(ex.id) && togglePick(ex)} />
-              </li>
-            )}
           </ul>
         </DeskCard>
       </div>

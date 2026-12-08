@@ -10,7 +10,8 @@ import { CustomBadge } from "@/components/exercises/CustomBadge";
 import { useIsDesktop } from "@/lib/useIsDesktop";
 import { bodyPartLabel } from "@/lib/bodyPartLabels";
 import type { ExerciseSummary } from "@/lib/types";
-import { MarketplaceResults } from "../MarketplaceResults";
+import { MarketplacePickRow, useMarketplaceSearch } from "../MarketplacePick";
+import { mergePickerResults } from "@/lib/pickerResults";
 
 export const CATALOG_PREFIX = "catalog:";
 
@@ -154,6 +155,9 @@ export function CatalogPanel({
   const suggest = useExercises({ bodyPart: chosen.join(","), limit: "500" }, tab === "suggest" && chosen.length > 0);
   const { results, loading } = tab === "catalogue" ? catalogue : suggest;
   const shown = tab === "suggest" && chosen.length === 0 ? [] : results;
+  // The catalogue search also offers marketplace exercises, in the same list.
+  const market = useMarketplaceSearch(tab === "catalogue" ? q : "");
+  const items = mergePickerResults(shown, market.cards);
 
   return (
     <DeskCard title="Ajouter" className="max-h-[calc(100dvh-2rem)] overflow-y-auto xl:sticky xl:top-4">
@@ -226,18 +230,35 @@ export function CatalogPanel({
 
       {tab === "suggest" && chosen.length === 0 ? (
         <p className="mt-4 text-center text-xs text-muted">Choisis un ou plusieurs muscles</p>
-      ) : loading && shown.length === 0 ? (
+      ) : loading && items.length === 0 ? (
         <p className="mt-4 text-center text-xs text-muted">Chargement…</p>
-      ) : shown.length === 0 ? (
+      ) : items.length === 0 ? (
         <p className="mt-4 text-center text-xs text-muted">Aucun exercice.</p>
       ) : (
         <ul className="mt-2.5 flex flex-col gap-1.5">
-          {shown.map((e) => (
-            <CatalogRow key={e.id} exercise={e} present={presentIds.has(e.id)} onAdd={onAdd} />
-          ))}
+          {items.map((item) =>
+            item.kind === "market" ? (
+              <li key={`market-${item.card.exerciseId}`}>
+                <MarketplacePickRow
+                  card={item.card}
+                  variant="panel"
+                  onAdd={(exercise) => {
+                    market.drop(item.card.exerciseId);
+                    onAdd(exercise);
+                  }}
+                />
+              </li>
+            ) : (
+              <CatalogRow
+                key={item.exercise.id}
+                exercise={item.exercise}
+                present={presentIds.has(item.exercise.id)}
+                onAdd={onAdd}
+              />
+            )
+          )}
         </ul>
       )}
-      {tab === "catalogue" && <MarketplaceResults compact q={q} onAdd={onAdd} />}
     </DeskCard>
   );
 }
