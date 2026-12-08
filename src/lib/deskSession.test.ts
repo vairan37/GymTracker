@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createCta, elapsedMinutes, hideIslandOnDesk, progressionBars, restCardState } from "./deskSession";
+import { createCta, elapsedMinutes, enterLogsSet, hideIslandOnDesk, MAX_SUGGESTED, progressionBars, restCardState } from "./deskSession";
 
 describe("durée de la séance", () => {
   it("rien avant la première série", () => {
@@ -95,5 +95,40 @@ describe("bouton Créer", () => {
   });
   it("nom vide : désactivé", () => {
     expect(createCta("exercises", { checkedCount: 0, templateName: null, name: "  " }).disabled).toBe(true);
+  });
+});
+
+describe("bouton Créer : plafond", () => {
+  it("au-delà de 50 exercices : désactivé et dit pourquoi", () => {
+    expect(MAX_SUGGESTED).toBe(50);
+    expect(createCta("muscles", { checkedCount: 51, templateName: null, name: "x" })).toEqual({
+      label: "50 exercices au plus",
+      disabled: true,
+    });
+    expect(createCta("muscles", { checkedCount: 50, templateName: null, name: "x" }).disabled).toBe(false);
+  });
+});
+
+describe("Entrée valide la série", () => {
+  const key = { key: "Enter", repeat: false, shiftKey: false, ctrlKey: false, altKey: false, metaKey: false, isComposing: false };
+  const body = { tagName: "BODY", type: "", isContentEditable: false, interactive: false };
+  it("sur le fond de la page", () => {
+    expect(enterLogsSet(key, body)).toBe(true);
+  });
+  it("pas sur un bouton, un lien ou un menu ciblé", () => {
+    expect(enterLogsSet(key, { ...body, tagName: "BUTTON", interactive: true })).toBe(false);
+  });
+  it("pas dans un champ texte ou une zone de note", () => {
+    expect(enterLogsSet(key, { ...body, tagName: "INPUT", type: "text" })).toBe(false);
+    expect(enterLogsSet(key, { ...body, tagName: "TEXTAREA" })).toBe(false);
+    expect(enterLogsSet(key, { ...body, isContentEditable: true })).toBe(false);
+  });
+  it("pas en répétition, avec un modificateur ou pendant une composition", () => {
+    expect(enterLogsSet({ ...key, repeat: true }, body)).toBe(false);
+    expect(enterLogsSet({ ...key, shiftKey: true }, body)).toBe(false);
+    expect(enterLogsSet({ ...key, isComposing: true }, body)).toBe(false);
+  });
+  it("une autre touche ne fait rien", () => {
+    expect(enterLogsSet({ ...key, key: "a" }, body)).toBe(false);
   });
 });

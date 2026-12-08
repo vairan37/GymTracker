@@ -56,6 +56,9 @@ export function restCardState(timer: RestTimer | null, restSeconds: number, now:
 
 export type CreateMode = "muscles" | "exercises" | "template";
 
+/** Most exercises `POST /api/workouts/{id}/suggest-exercises` takes at once. */
+export const MAX_SUGGESTED = 50;
+
 export function createCta(
   mode: CreateMode,
   opts: { checkedCount: number; templateName: string | null; name: string }
@@ -63,6 +66,7 @@ export function createCta(
   const noName = opts.name.trim() === "";
   switch (mode) {
     case "muscles":
+      if (opts.checkedCount > MAX_SUGGESTED) return { label: `${MAX_SUGGESTED} exercices au plus`, disabled: true };
       return {
         label: `Créer avec ${opts.checkedCount} exercice${opts.checkedCount > 1 ? "s" : ""}`,
         disabled: noName || opts.checkedCount === 0,
@@ -75,4 +79,26 @@ export function createCta(
         disabled: noName || opts.templateName == null,
       };
   }
+}
+
+export type EnterKey = Pick<
+  KeyboardEvent,
+  "key" | "repeat" | "shiftKey" | "ctrlKey" | "altKey" | "metaKey" | "isComposing"
+>;
+
+export type EnterTarget = {
+  tagName: string;
+  type: string;
+  isContentEditable: boolean;
+  /** Inside a button, link, menu, dialog…: Enter belongs to that control. */
+  interactive: boolean;
+};
+
+/** Desktop live session: does this Enter press log the set? Only on the page itself, never on a control. */
+export function enterLogsSet(e: EnterKey, t: EnterTarget): boolean {
+  if (e.key !== "Enter" || e.repeat || e.isComposing) return false;
+  if (e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return false;
+  if (t.interactive || t.isContentEditable || t.tagName === "TEXTAREA" || t.tagName === "SELECT") return false;
+  if (t.tagName === "INPUT" && t.type === "text") return false;
+  return true;
 }

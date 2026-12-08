@@ -23,6 +23,7 @@ import { ExerciseDetailSheet } from "@/components/workouts/ExerciseDetailSheet";
 import { startRest } from "@/lib/restTimer";
 import { useToast } from "@/components/system/ToastProvider";
 import { composerDefaults, type DraftStep } from "@/lib/prefill";
+import { enterLogsSet } from "@/lib/deskSession";
 import type { SessionExerciseItem } from "./ActiveSession";
 import { ReplaceExercise } from "./ReplaceExercise";
 import { exerciseSessions, quickStats, type UserSetLogRow } from "@/lib/stats";
@@ -55,6 +56,7 @@ export function SetLogger({
   sessionExerciseIds,
   onReplaced,
   variant = "phone",
+  keyboard = true,
 }: {
   workoutId: string;
   item: SessionExerciseItem;
@@ -71,6 +73,8 @@ export function SetLogger({
   onReplaced: (workoutExerciseId: string) => void;
   /** "desk": composer inside the card (not fixed), big header, Enter logs the set. */
   variant?: "phone" | "desk";
+  /** Desk: Enter logs the set; off while the end-of-session screen shows. */
+  keyboard?: boolean;
 }) {
   const desk = variant === "desk";
   const rows = useLiveQuery(() => liveSetLogs(item.id), [item.id]);
@@ -195,18 +199,22 @@ export function SetLogger({
     logRef.current = handleLogSet;
   });
   useEffect(() => {
-    if (!desk || infoOpen || replaceOpen) return;
+    if (!desk || !keyboard || infoOpen || replaceOpen) return;
     function onKey(e: KeyboardEvent) {
-      if (e.key !== "Enter" || e.repeat || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
-      const t = e.target as HTMLElement | null;
-      if (t && (t.isContentEditable || t.tagName === "TEXTAREA" || (t.tagName === "INPUT" && (t as HTMLInputElement).type === "text"))) return;
-      if (t?.closest("[role=dialog],[role=menu]")) return;
+      const t = e.target instanceof HTMLElement ? e.target : null;
+      const target = {
+        tagName: t?.tagName ?? "BODY",
+        type: t instanceof HTMLInputElement ? t.type : "",
+        isContentEditable: !!t?.isContentEditable,
+        interactive: !!t?.closest("button, a, summary, select, [role=button], [role=dialog], [role=menu], [role=radio]"),
+      };
+      if (!enterLogsSet(e, target)) return;
       e.preventDefault();
       void logRef.current();
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [desk, infoOpen, replaceOpen]);
+  }, [desk, keyboard, infoOpen, replaceOpen]);
 
   function handleAddStepTo(group: SetGroup<LocalSetLog>) {
     const last = group.steps[group.steps.length - 1];

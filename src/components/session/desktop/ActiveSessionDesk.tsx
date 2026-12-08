@@ -28,6 +28,7 @@ export function ActiveSessionDesk({
   userWeightStepKg,
   userRestSeconds,
   onReplaced,
+  keyboard,
 }: {
   workout: ActiveSessionData;
   selected: number;
@@ -44,6 +45,8 @@ export function ActiveSessionDesk({
   userWeightStepKg: number;
   userRestSeconds: number;
   onReplaced: (workoutExerciseId: string) => void;
+  /** False while the end-of-session screen shows: Enter must not log into an ended session. */
+  keyboard: boolean;
 }) {
   const current = workout.exercises[selected];
   const subtitle = ["En cours", minutes != null && `${minutes} min`, `${totalSets} série${totalSets > 1 ? "s" : ""}`]
@@ -84,6 +87,7 @@ export function ActiveSessionDesk({
           {current ? (
             <SetLogger
               variant="desk"
+              keyboard={keyboard}
               workoutId={workout.id}
               item={current}
               footerSecondary={footerSecondary}

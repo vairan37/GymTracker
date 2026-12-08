@@ -247,6 +247,7 @@ export function ActiveSession({
           userWeightStepKg={userWeightStepKg}
           userRestSeconds={userRestSeconds}
           onReplaced={showAfterRefresh}
+          keyboard={!celebrating}
         />
       </>
     );

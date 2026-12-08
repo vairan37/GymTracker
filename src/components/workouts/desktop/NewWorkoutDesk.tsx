@@ -110,7 +110,11 @@ export function NewWorkoutDesk({ templates, bodyParts }: { templates: TemplateOp
       } else {
         const { workout } = await post("/api/workouts", { name: name.trim(), isTemplate, date: dateIso });
         id = workout.id;
-        if (mode === "muscles") await post(`/api/workouts/${id}/suggest-exercises`, { exerciseIds: checkedIds });
+        // The workout exists now: if adding the exercises fails, open it
+        // anyway rather than leave an empty one behind and create another on retry.
+        if (mode === "muscles") {
+          await post(`/api/workouts/${id}/suggest-exercises`, { exerciseIds: checkedIds }).catch(() => {});
+        }
       }
       router.push(`/workouts/${id}`);
     } catch {
