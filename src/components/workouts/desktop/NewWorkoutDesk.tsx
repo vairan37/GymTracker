@@ -278,8 +278,8 @@ export function NewWorkoutDesk({ templates, bodyParts }: { templates: TemplateOp
                           >
                             <ExerciseImage
                               src={ex.image}
-                              size={34}
-                              className="h-[34px] w-[34px] shrink-0 rounded-lg bg-surface object-cover"
+                              size={52}
+                              className="h-[52px] w-[52px] shrink-0 rounded-xl bg-surface object-cover"
                             />
                             <span className="min-w-0 flex-1">
                               <span className="block truncate font-semibold">{ex.name}</span>
