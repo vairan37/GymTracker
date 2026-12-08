@@ -2,7 +2,7 @@ import type { LiftPoint } from "@/lib/stats";
 import { formatRest, progress, remainingMs, type RestTimer } from "@/lib/restTimer";
 
 /**
- * Pure helpers for the desktop new-workout page and live session.
+ * Pure helpers for the desktop live session.
  */
 
 /** Whole minutes since the oldest logged set; null before the first one. */
@@ -52,33 +52,6 @@ export function restCardState(timer: RestTimer | null, restSeconds: number, now:
   if (timer) return { kind: "running", label: formatRest(remainingMs(timer, now)), progress: progress(timer, now) };
   if (restSeconds <= 0) return { kind: "off" };
   return { kind: "idle", label: formatRest(restSeconds * 1000) };
-}
-
-export type CreateMode = "muscles" | "exercises" | "template";
-
-/** Most exercises `POST /api/workouts/{id}/suggest-exercises` takes at once. */
-export const MAX_SUGGESTED = 50;
-
-export function createCta(
-  mode: CreateMode,
-  opts: { checkedCount: number; templateName: string | null; name: string }
-): { label: string; disabled: boolean } {
-  const noName = opts.name.trim() === "";
-  switch (mode) {
-    case "muscles":
-      if (opts.checkedCount > MAX_SUGGESTED) return { label: `${MAX_SUGGESTED} exercices au plus`, disabled: true };
-      return {
-        label: `Créer avec ${opts.checkedCount} exercice${opts.checkedCount > 1 ? "s" : ""}`,
-        disabled: noName || opts.checkedCount === 0,
-      };
-    case "exercises":
-      return { label: "Créer et ajouter des exercices", disabled: noName };
-    case "template":
-      return {
-        label: opts.templateName ? `Créer depuis ${opts.templateName}` : "Créer depuis une séance type",
-        disabled: noName || opts.templateName == null,
-      };
-  }
 }
 
 export type EnterKey = Pick<

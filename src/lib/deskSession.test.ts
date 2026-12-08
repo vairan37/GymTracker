@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createCta, elapsedMinutes, enterLogsSet, hideIslandOnDesk, MAX_SUGGESTED, progressionBars, restCardState } from "./deskSession";
+import { elapsedMinutes, enterLogsSet, hideIslandOnDesk, progressionBars, restCardState } from "./deskSession";
 
 describe("durée de la séance", () => {
   it("rien avant la première série", () => {
@@ -67,45 +67,6 @@ describe("carte Repos", () => {
       kind: "running",
       label: "0:56",
     });
-  });
-});
-
-describe("bouton Créer", () => {
-  it("par muscles : nombre d'exercices", () => {
-    expect(createCta("muscles", { checkedCount: 6, templateName: null, name: "Push B" })).toEqual({
-      label: "Créer avec 6 exercices",
-      disabled: false,
-    });
-    expect(createCta("muscles", { checkedCount: 1, templateName: null, name: "x" }).label).toBe(
-      "Créer avec 1 exercice"
-    );
-    expect(createCta("muscles", { checkedCount: 0, templateName: null, name: "x" }).disabled).toBe(true);
-  });
-  it("par exercices", () => {
-    expect(createCta("exercises", { checkedCount: 0, templateName: null, name: "x" })).toEqual({
-      label: "Créer et ajouter des exercices",
-      disabled: false,
-    });
-  });
-  it("depuis une séance type", () => {
-    expect(createCta("template", { checkedCount: 0, templateName: "Push", name: "x" }).label).toBe(
-      "Créer depuis Push"
-    );
-    expect(createCta("template", { checkedCount: 0, templateName: null, name: "x" }).disabled).toBe(true);
-  });
-  it("nom vide : désactivé", () => {
-    expect(createCta("exercises", { checkedCount: 0, templateName: null, name: "  " }).disabled).toBe(true);
-  });
-});
-
-describe("bouton Créer : plafond", () => {
-  it("au-delà de 50 exercices : désactivé et dit pourquoi", () => {
-    expect(MAX_SUGGESTED).toBe(50);
-    expect(createCta("muscles", { checkedCount: 51, templateName: null, name: "x" })).toEqual({
-      label: "50 exercices au plus",
-      disabled: true,
-    });
-    expect(createCta("muscles", { checkedCount: 50, templateName: null, name: "x" }).disabled).toBe(false);
   });
 });
 
