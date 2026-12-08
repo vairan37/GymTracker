@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
+import { recordTombstones } from "@/lib/server/tombstones";
 import { requireUserId } from "@/lib/session";
 import { setPlanSchema } from "@/lib/sets";
 
@@ -49,6 +50,9 @@ export async function DELETE(
     return NextResponse.json({ error: "not found" }, { status: 404 });
   }
 
-  await prisma.workoutExercise.delete({ where: { id } });
+  await prisma.$transaction(async (tx) => {
+    await tx.workoutExercise.delete({ where: { id } });
+    await recordTombstones(tx, userId, "workoutExercise", [id]);
+  });
   return NextResponse.json({ ok: true });
 }

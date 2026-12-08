@@ -142,3 +142,33 @@ describe("add_last_set_lookup migration", () => {
   });
 });
 
+
+describe("offline_sync migration", () => {
+  const OFFLINE_SYNC_MIGRATION = "20261209120000_offline_sync";
+  let cleanup: (() => Promise<void>) | undefined;
+  afterEach(() => cleanup?.());
+
+  it("stamps existing rows with their creation time as updatedAt", async () => {
+    const db = await createTestDb({ upTo: OFFLINE_SYNC_MIGRATION });
+    cleanup = db.cleanup;
+    await db.client.executeMultiple(`
+      INSERT INTO "User" (id, email, passwordHash) VALUES ('u', 'u@t', 'x');
+      INSERT INTO "Exercise" (id, name, category, bodyPart, equipment, target, muscleGroup, secondaryMuscles, instructionsFr, instructionStepsFr, image, gifUrl, attribution)
+        VALUES ('e', 'n', 'c', 'b', 'barbell', 't', 'm', '[]', '', '[]', '', '', '');
+      INSERT INTO "Workout" (id, userId, name, createdAt) VALUES ('w', 'u', 'Push', '2026-03-01T10:00:00.000+00:00');
+      INSERT INTO "WorkoutExercise" (id, workoutId, exerciseId, "order", plannedSets) VALUES ('we', 'w', 'e', 0, 3);
+      INSERT INTO "SetLog" (id, workoutExerciseId, setNumber, clientId, createdAt)
+        VALUES ('s', 'we', 1, 'cs', '2026-03-01T10:05:00.000+00:00');
+    `);
+    await applyMigration(db.client, OFFLINE_SYNC_MIGRATION);
+
+    const row = async (sql: string) => ({ ...(await db.client.execute(sql)).rows[0] });
+    expect(await row(`SELECT updatedAt, clientUpdatedAt FROM "Workout"`)).toEqual({
+      updatedAt: "2026-03-01T10:00:00.000+00:00",
+      clientUpdatedAt: null,
+    });
+    expect(await row(`SELECT updatedAt FROM "WorkoutExercise"`)).toEqual({ updatedAt: "2026-03-01T10:00:00.000+00:00" });
+    expect(await row(`SELECT updatedAt FROM "SetLog"`)).toEqual({ updatedAt: "2026-03-01T10:05:00.000+00:00" });
+    expect(await row(`SELECT COUNT(*) AS n FROM "Tombstone"`)).toEqual({ n: 0 });
+  });
+});

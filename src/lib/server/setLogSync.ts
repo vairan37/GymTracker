@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { PrismaClient } from "@/generated/prisma";
 import { setTypeSchema } from "@/lib/sets";
+import { recordTombstones } from "./tombstones";
 
 export const SYNC_MAX_ROWS = 500;
 
@@ -91,7 +92,12 @@ export async function applySetLogSync(
     try {
       await prisma.$transaction(async (tx) => {
         if (deletes.length > 0) {
+          const gone = await tx.setLog.findMany({
+            where: { workoutExerciseId, clientId: { in: deletes } },
+            select: { clientId: true },
+          });
           await tx.setLog.deleteMany({ where: { workoutExerciseId, clientId: { in: deletes } } });
+          await recordTombstones(tx, userId, "setLog", gone.map((g) => g.clientId));
         }
 
         // Park incoming rows that already exist on negative numbers first,
