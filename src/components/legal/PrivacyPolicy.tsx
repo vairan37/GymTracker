@@ -3,7 +3,7 @@
 
 const OWNER_NAME = "Raveau Victor";
 const CONTACT_EMAIL = "victor@raveau.dev";
-export const PRIVACY_LAST_UPDATED = "24 septembre 2026";
+export const PRIVACY_LAST_UPDATED = "8 décembre 2026";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -53,7 +53,8 @@ export function PrivacyPolicyContent() {
           </li>
           <li>
             <strong>Profil</strong> : poids du corps (facultatif), objectif hebdomadaire, unités,
-            thème et couleur de l&apos;interface.
+            thème et couleur de l&apos;interface, pseudo (facultatif, demandé seulement pour publier
+            un exercice).
           </li>
         </List>
         <p>Aucune donnée de localisation, de contacts ou de santé autre que celles ci-dessus.</p>
@@ -89,6 +90,12 @@ export function PrivacyPolicyContent() {
         <p>
           Ces prestataires agissent comme sous-traitants et n&apos;accèdent pas à tes données pour
           leur propre compte. Aucune donnée n&apos;est vendue ni transmise à des annonceurs.
+        </p>
+        <p>
+          <strong>Marketplace</strong> : un exercice que tu publies (nom, image, instructions) est
+          visible par tous les utilisateurs, avec ton pseudo. Ton adresse e-mail n&apos;est jamais
+          affichée. Le dépublier le retire du marketplace, mais pas des bibliothèques de ceux qui
+          l&apos;ont déjà ajouté.
         </p>
       </Section>
 

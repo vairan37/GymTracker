@@ -15,6 +15,8 @@ import { nextDropWeight, plannedSetTypeFor, roundToStep, type SetPlan } from "..
 import { describeDatabaseUrl } from "./lib/env";
 import { readExercises, toExerciseData } from "./lib/exercises";
 import { applyMigrations } from "./lib/migrations";
+import { customExerciseSchema } from "../src/lib/customExercises";
+import { createCustomExercise } from "../src/lib/server/customExercises";
 
 const PASSWORD = "password123";
 const BODY_WEIGHT = 75;
@@ -185,6 +187,14 @@ async function resetDatabase(client: Client) {
   await client.execute("PRAGMA foreign_keys = ON");
 }
 
+/** Published by coach@local.dev. Images stand in for Blob uploads (local files, kind "upload"). */
+const MARKETPLACE_DEMO: [name: string, muscleGroup: string, equipment: string, instructions: string, gif: string | null][] = [
+  ["Pendulum squat", "quadriceps", "machine", "Dos et épaules calés contre les appuis\nDescendre lentement, genoux vers l'avant\nRemonter sans verrouiller les genoux", "/media/videos/0743-Qa55kX1.gif"],
+  ["JM press Smith", "triceps", "barre", "Prise serrée, coudes vers l'avant\nDescendre la barre vers le menton\nPousser en dépliant les coudes", "/media/videos/0751-WcHl7ru.gif"],
+  ["RDL machine verticale", "ischios", "machine", "Hanches en arrière, dos plat\nDescendre jusqu'à l'étirement des ischios\nRemonter en poussant les hanches", "/media/videos/0578-GUT8I22.gif"],
+  ["Sissy squat machine", "quadriceps", "machine", "Talons calés, tibias contre le coussin\nPencher le buste en arrière en fléchissant les genoux", null],
+];
+
 async function main() {
   const url = process.env.DATABASE_URL;
   if (!url?.startsWith("file:")) {
@@ -247,11 +257,31 @@ async function main() {
     );
     console.log(`✓ test@local.dev : ${Object.keys(TEMPLATES).length} gabarits, ${HISTORY.length} séances passées (${setCount} lignes), 1 en cours, 1 prévue`);
 
+    // Marketplace: coach_demo publishes exercises the catalogue lacks; test@ copies one; one is reported.
+    await prisma.user.update({ where: { id: user.id }, data: { displayName: "test_demo" } });
+    const coach = await prisma.user.create({
+      data: { email: "coach@local.dev", passwordHash, displayName: "coach_demo", privacyAcceptedAt: new Date() },
+    });
+    const published: Record<string, string> = {};
+    for (const [name, muscleGroup, equipment, instructions, gif] of MARKETPLACE_DEMO) {
+      const input = customExerciseSchema.parse({ name, muscleGroup, equipment, instructions, imageUrl: "" });
+      const res = await createCustomExercise(prisma, coach.id, input, gif ? { url: gif, kind: "upload" } : null);
+      if (!res.ok) throw new Error(`${name} : trop proche de ${res.similarTo}`);
+      await prisma.customExercise.update({ where: { exerciseId: res.exerciseId }, data: { publishedAt: daysAgo(Object.keys(published).length * 2) } });
+      published[name] = res.exerciseId;
+    }
+    const source = await prisma.customExercise.findUniqueOrThrow({ where: { exerciseId: published["Pendulum squat"] } });
+    const copyInput = customExerciseSchema.parse({ name: source.name, muscleGroup: source.muscleGroup, equipment: source.equipment, instructions: source.instructions, imageUrl: "" });
+    await createCustomExercise(prisma, user.id, copyInput, source.imageUrl ? { url: source.imageUrl, kind: "upload" } : null, { sourceId: source.id });
+    const reported = await prisma.customExercise.findUniqueOrThrow({ where: { exerciseId: published["Sissy squat machine"] } });
+    await prisma.exerciseReport.create({ data: { customExerciseId: reported.id, reporterId: user.id } });
+    console.log(`✓ coach@local.dev : ${MARKETPLACE_DEMO.length} exercices publiés (test@ en a ajouté 1 et signalé 1)`);
+
     // Empty account, created before the privacy checkbox existed.
     await prisma.user.create({ data: { email: "vide@local.dev", passwordHash } });
     console.log("✓ vide@local.dev : compte sans données");
 
-    console.log(`\nMot de passe des deux comptes : ${PASSWORD}`);
+    console.log(`\nMot de passe des comptes : ${PASSWORD}`);
   } finally {
     await prisma.$disconnect();
     client.close();

@@ -19,6 +19,14 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.5.0",
+    date: "2026-12-08",
+    changes: [
+      "Marketplace : publie tes exercices perso et ajoute ceux des autres à ta bibliothèque",
+      "Pseudo dans les réglages, affiché sur tes exercices publiés",
+    ],
+  },
+  {
     version: "1.4.0",
     date: "2026-12-08",
     changes: [
