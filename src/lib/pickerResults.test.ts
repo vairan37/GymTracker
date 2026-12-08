@@ -14,21 +14,22 @@ const names = (items: ReturnType<typeof mergePickerResults>) =>
   items.map((i) => (i.kind === "market" ? `market:${i.card.name}` : i.exercise.name));
 
 describe("mergePickerResults", () => {
-  it("puts own exercises first even without marketplace results", () => {
-    const lib = [ex("barbell squat"), ex("pendulum maison", true), ex("sissy squat")];
-    expect(names(mergePickerResults(lib, []))).toEqual(["pendulum maison", "barbell squat", "sissy squat"]);
-  });
-
-  it("lists own exercises, then marketplace ones, then the catalogue", () => {
+  it("sorts everything by name, marketplace and own exercises included, ignoring case", () => {
     const lib = [ex("Squat bulgare", true), ex("barbell squat"), ex("sissy squat"), ex("Hack maison", true)];
     const market = [card("Pendulum squat"), card("Belt squat")];
-    expect(names(mergePickerResults(lib, market))).toEqual([
-      "Squat bulgare",
+    expect(names(mergePickerResults(lib, market, false))).toEqual([
+      "barbell squat",
+      "market:Belt squat",
       "Hack maison",
       "market:Pendulum squat",
-      "market:Belt squat",
-      "barbell squat",
       "sissy squat",
+      "Squat bulgare",
     ]);
+  });
+
+  it("when the catalogue was cut, leaves out marketplace names past its last one", () => {
+    const lib = [ex("ab roller"), ex("cable curl")];
+    const market = [card("Belt squat"), card("Pendulum squat")];
+    expect(names(mergePickerResults(lib, market, true))).toEqual(["ab roller", "market:Belt squat", "cable curl"]);
   });
 });

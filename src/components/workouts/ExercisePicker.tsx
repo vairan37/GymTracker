@@ -9,7 +9,7 @@ import { NO_FILTERS, pickerFilterParams, type PickerFilters } from "@/lib/picker
 import type { MuscleZone } from "@/lib/stats";
 import { ExerciseDetailSheet } from "./ExerciseDetailSheet";
 import { MarketplacePickRow, useMarketplaceSearch } from "./MarketplacePick";
-import { mergePickerResults } from "@/lib/pickerResults";
+import { mergePickerResults, pickerLimit } from "@/lib/pickerResults";
 import type { ExerciseSummary } from "@/lib/types";
 
 export function ExercisePicker({
@@ -47,7 +47,7 @@ export function ExercisePicker({
     const controller = new AbortController();
     const timeout = setTimeout(async () => {
       try {
-        const params = new URLSearchParams({ q, limit: "40", ...Object.fromEntries(new URLSearchParams(filterKey)) });
+        const params = new URLSearchParams({ q, limit: String(pickerLimit(q)), ...Object.fromEntries(new URLSearchParams(filterKey)) });
         const res = await fetch(`/api/exercises?${params}`, { signal: controller.signal });
         const data = await res.json();
         setResults(data.exercises);
@@ -66,7 +66,7 @@ export function ExercisePicker({
   const shown = excludeIds ? results.filter((e) => !excludeIds.includes(e.id)) : results;
   // Catalogue, own and marketplace exercises in one list, under the same filters.
   const market = useMarketplaceSearch(q, filters);
-  const items = mergePickerResults(shown, market.cards);
+  const items = mergePickerResults(shown, market.cards, results.length >= pickerLimit(q));
 
   return (
     <div className="fixed inset-0 z-[56] flex flex-col bg-background">
