@@ -45,6 +45,30 @@ function Ring({ value, size, stroke }: { value: number; size: number; stroke: nu
   );
 }
 
+/**
+ * « Hors ligne · n en attente » at the top of the opened island. Always
+ * mounted while open, its row folds to nothing (grid 0fr) when the network
+ * comes back, so the island shrinks smoothly instead of jumping.
+ */
+function OfflineDetail({ show, pending }: { show: boolean; pending: number }) {
+  return (
+    <div
+      aria-hidden={!show}
+      className={clsx(
+        "grid shrink-0 transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]",
+        show ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+      )}
+    >
+      <div className="min-h-0 overflow-hidden">
+        <p className="mb-2.5 flex items-center justify-center gap-1.5 rounded-full bg-amber-500/20 px-2.5 py-1 text-[13px] font-semibold text-amber-400">
+          <CloudOff aria-hidden className="h-3.5 w-3.5 shrink-0" />
+          Hors ligne{pending > 0 && ` · ${pending} en attente`}
+        </p>
+      </div>
+    </div>
+  );
+}
+
 const BEAD_LABEL = { todo: "pas commencé", started: "commencé", done: "terminé" } as const;
 
 /**
@@ -128,8 +152,8 @@ export function RestIsland() {
   const collapsedRef = useRef<HTMLDivElement>(null);
   const [collapsedWidth, setCollapsedWidth] = useState<number | null>(null);
   const notifiedFor = useRef<number | null>(null);
-  // Offline: a neutral cloud in the closed island, the details (yellow,
-  // like the sync pill) once opened.
+  // Offline: a yellow cloud at the end of the closed island, which can then
+  // be opened even without a rest; the details sit at the top once open.
   const online = useOnlineStatus();
   const pending = useLiveQuery(() => pendingCount(), [], 0);
 
@@ -147,6 +171,14 @@ export function RestIsland() {
   if (hadTimer !== !!timer) {
     setHadTimer(!!timer);
     if (!timer) setExpanded(false);
+  }
+  // Opened only for its offline details: fold it when the network is back,
+  // so it doesn't reopen by itself next time.
+  const openable = !!timer || !online;
+  const [wasOpenable, setWasOpenable] = useState(openable);
+  if (wasOpenable !== openable) {
+    setWasOpenable(openable);
+    if (!openable) setExpanded(false);
   }
 
   // Tick while a timer exists; the remaining time comes from the clock.
@@ -188,7 +220,10 @@ export function RestIsland() {
   // Off the session page: offer the way back to it.
   const backHref = timer?.href && pathname !== timer.href ? timer.href : null;
   const label = done ? "Repos terminé" : `Repos : ${formatRest(remaining)} restantes`;
-  const isExpanded = expanded && !!timer;
+  const isExpanded = expanded && openable;
+  // Explicit heights (an "auto" height can't be animated): the offline row
+  // adds 2.25rem on top of the rest controls.
+  const expandedHeight = timer ? (online ? "h-[7.5rem]" : "h-[9.75rem]") : "h-24";
 
   return (
     <>
@@ -204,41 +239,36 @@ export function RestIsland() {
     )}
     <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+0.5rem)] z-[55] flex justify-center lg:left-[calc(14rem+2rem)] lg:right-4">
       <div
-        onClick={timer ? () => setExpanded((e) => !e) : undefined}
+        onClick={openable ? () => setExpanded((e) => !e) : undefined}
         style={!isExpanded && beads && collapsedWidth != null ? { width: collapsedWidth } : undefined}
         className={clsx(
           "animate-island-in pointer-events-auto overflow-hidden bg-black text-white shadow-lg shadow-black/30",
           "transition-[width,height,border-radius] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]",
-          timer && "cursor-pointer",
+          openable && "cursor-pointer",
           // Radii in px both ways (not rounded-full, an "infinite" radius that
           // only snaps to 28 px at the very end of the transition).
           isExpanded
-            ? "h-[7.5rem] w-[min(20rem,calc(100vw-2rem))] rounded-[1.75rem]"
-            : clsx("h-9 rounded-[18px]", !beads && (online ? "w-36" : "w-44")),
+            ? clsx(expandedHeight, "w-[min(20rem,calc(100vw-2rem))] rounded-[1.75rem]")
+            : clsx("h-9 rounded-[18px]", !beads && (online ? "w-36" : "w-48")),
           done && "text-accent"
         )}
       >
-        {isExpanded && timer ? (
+        {isExpanded ? (
+          <div className="animate-island-content flex h-full flex-col px-4 py-3">
+            <OfflineDetail show={!online} pending={pending} />
+            {timer ? (
           <div
             role="timer"
             aria-live="off"
             aria-label={label}
-            className="animate-island-content flex h-full flex-col justify-between px-4 py-3"
+            className="flex min-h-0 flex-1 flex-col justify-between"
           >
             <div className="flex items-center gap-3">
               <span className="text-accent">
                 <Ring value={value} size={40} stroke={4} />
               </span>
               <div className="shrink-0">
-                <p className="flex items-center gap-1.5 text-xs text-white/60">
-                  {done ? "C'est reparti" : "Repos"}
-                  {!online && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-1.5 py-px font-medium text-amber-400">
-                      <CloudOff aria-hidden className="h-3 w-3" />
-                      Hors ligne{pending > 0 && ` · ${pending} en attente`}
-                    </span>
-                  )}
-                </p>
+                <p className="text-xs text-white/60">{done ? "C'est reparti" : "Repos"}</p>
                 <p className="font-heading text-2xl font-bold tabular-nums leading-tight text-white">
                   {done ? "Terminé" : formatRest(remaining)}
                 </p>
@@ -290,12 +320,22 @@ export function RestIsland() {
               </button>
             </div>
           </div>
+            ) : (
+              beads && (
+                <div className="flex flex-1 items-center justify-center">
+                  <Beads beads={beads.beads} selected={beads.selected} onSelect={beads.onSelect} />
+                </div>
+              )
+            )}
+          </div>
         ) : (
           <div
             ref={collapsedRef}
             className={clsx(
               "animate-island-content flex h-full items-center",
-              beads ? "w-max max-w-[calc(100vw-2rem)] px-2.5" : "justify-between gap-2 pl-2.5 pr-3.5"
+              beads ? "w-max max-w-[calc(100vw-2rem)] pl-2.5" : "justify-between gap-2 pl-2.5",
+              // Offline: the cloud's circle sits 4px from the top, bottom and end.
+              !online ? "pr-1" : beads ? "pr-2.5" : "pr-3.5"
             )}
           >
             {timer && (
@@ -317,8 +357,14 @@ export function RestIsland() {
             {beads && <Beads beads={beads.beads} selected={beads.selected} onSelect={beads.onSelect} />}
             {!online && (
               <>
-                {(timer || beads) && <span aria-hidden className={clsx("h-4 w-px shrink-0 bg-white/25", beads ? "ml-2.5 mr-2" : "")} />}
-                <CloudOff role="img" aria-label="Hors ligne" className="h-4 w-4 shrink-0 text-white/60" />
+                <span aria-hidden className={clsx("animate-island-content h-4 w-px shrink-0 bg-white/25", beads && "ml-2.5 mr-2")} />
+                <span
+                  role="img"
+                  aria-label={pending > 0 ? `Hors ligne, ${pending} en attente` : "Hors ligne"}
+                  className="animate-island-pop flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-500/30 text-amber-400"
+                >
+                  <CloudOff aria-hidden className="h-4 w-4" />
+                </span>
               </>
             )}
           </div>
