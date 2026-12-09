@@ -1,0 +1,303 @@
+import type { PrismaClient } from "@/generated/prisma";
+import { parseSetType } from "@/lib/sets";
+import { secondaryMusclesOf } from "@/lib/templates";
+import {
+  opKey,
+  type SyncOp,
+  type SyncRequest,
+  type SyncResponse,
+  type SyncedExercise,
+  type SyncedSetLog,
+  type SyncedWorkout,
+  type SyncedWorkoutExercise,
+} from "@/lib/sync/protocol";
+import { applySetLogSync } from "./setLogSync";
+import { recordTombstones, type TombstoneEntity } from "./tombstones";
+
+/**
+ * The pull cursor handed back is this much before the server time of the
+ * pull: a write stamped just before the pull but committed just after it is
+ * fetched by the next pull instead of being skipped. Re-fetching a row is
+ * harmless (the device overwrites it, unless it has a pending edit).
+ */
+export const CURSOR_OVERLAP_MS = 30_000;
+
+type OpOf<K extends SyncOp["kind"]> = Extract<SyncOp, { kind: K }>;
+
+const newer = (stored: Date | null, incoming: string) => stored != null && stored > new Date(incoming);
+
+/** Applies the outbox, then reads what changed since `since`. Every query is scoped to `userId`. */
+export async function runSync(
+  prisma: PrismaClient,
+  userId: string,
+  request: SyncRequest,
+  now: () => Date = () => new Date()
+): Promise<SyncResponse | null> {
+  const prefs = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { email: true, units: true, weeklyGoal: true, bodyWeightKg: true, weightStepKg: true, restSeconds: true },
+  });
+  if (!prefs) return null;
+
+  const acked: string[] = [];
+  // Rows whose stored version beat the device's edit: sent back even if older than the cursor.
+  const force = { workout: new Set<string>(), workoutExercise: new Set<string>(), setLog: new Set<string>() };
+  const ops = request.ops;
+  const ofKind = <K extends SyncOp["kind"]>(kind: K) => ops.filter((o): o is OpOf<K> => o.kind === kind);
+
+  // Deleted on another device: the op itself, or the parent it hangs on.
+  const buried = await tombstoned(prisma, [
+    ...ops.map((o): [TombstoneEntity, string] => [o.kind.split(".")[0] as TombstoneEntity, o.id]),
+    ...ofKind("workoutExercise.put").map((o): [TombstoneEntity, string] => ["workout", o.data.workoutId]),
+    ...ofKind("setLog.put").map((o): [TombstoneEntity, string] => ["workoutExercise", o.data.workoutExerciseId]),
+  ]);
+
+  // 1. Workouts, then their exercises: a set can only hang on a stored workout exercise.
+  for (const op of ofKind("workout.put")) {
+    if (buried.has(opKey(op))) {
+      acked.push(opKey(op));
+      continue;
+    }
+    if (await putWorkout(prisma, userId, op, force.workout)) acked.push(opKey(op));
+  }
+  for (const op of ofKind("workoutExercise.put")) {
+    if (buried.has(opKey(op))) {
+      acked.push(opKey(op));
+      continue;
+    }
+    if (await putWorkoutExercise(prisma, userId, op, force.workoutExercise, buried)) acked.push(opKey(op));
+  }
+
+  // 2. Sets, grouped by workout exercise (renumbering lands in one transaction).
+  const setPuts = ofKind("setLog.put");
+  const setDeletes = ofKind("setLog.delete");
+  if (setPuts.length + setDeletes.length > 0) {
+    const { syncedClientIds, staleClientIds } = await applySetLogSync(prisma, userId, {
+      setLogs: setPuts.map((op) => ({ ...op.data, clientId: op.id, clientUpdatedAt: op.clientUpdatedAt })),
+      deleted: setDeletes.map((op) => ({ clientId: op.id, workoutExerciseId: op.workoutExerciseId })),
+    });
+    for (const clientId of syncedClientIds) acked.push(`setLog:${clientId}`);
+    for (const clientId of staleClientIds) force.setLog.add(clientId);
+    // A set whose workout exercise is gone for good: dropped with it.
+    for (const op of setPuts) {
+      if (!syncedClientIds.includes(op.id) && buried.has(`workoutExercise:${op.data.workoutExerciseId}`)) {
+        acked.push(opKey(op));
+      }
+    }
+  }
+
+  // 3. Deletions of workout exercises, then workouts (a deletion always wins).
+  for (const op of ofKind("workoutExercise.delete")) {
+    await prisma.$transaction(async (tx) => {
+      const { count } = await tx.workoutExercise.deleteMany({ where: { id: op.id, workout: { userId } } });
+      if (count > 0) await recordTombstones(tx, userId, "workoutExercise", [op.id]);
+    });
+    acked.push(opKey(op));
+  }
+  for (const op of ofKind("workout.delete")) {
+    await prisma.$transaction(async (tx) => {
+      const { count } = await tx.workout.deleteMany({ where: { id: op.id, userId } });
+      if (count > 0) await recordTombstones(tx, userId, "workout", [op.id]);
+    });
+    acked.push(opKey(op));
+  }
+
+  // 4. Pull. The server time is read after the writes above, so they're included.
+  const pulledAt = now();
+  const pulled = await pull(prisma, userId, request.since ? new Date(request.since) : null, force);
+  return {
+    userId,
+    acked,
+    cursor: new Date(pulledAt.getTime() - CURSOR_OVERLAP_MS).toISOString(),
+    full: request.since === null,
+    ...pulled,
+    prefs,
+  };
+}
+
+/** opKeys ("workout:id"…) that have a tombstone. */
+async function tombstoned(prisma: PrismaClient, keys: [TombstoneEntity, string][]) {
+  if (keys.length === 0) return new Set<string>();
+  return new Set(
+    (
+      await prisma.tombstone.findMany({
+        where: { entityId: { in: [...new Set(keys.map(([, id]) => id))] } },
+        select: { entity: true, entityId: true },
+      })
+    ).map((t) => `${t.entity}:${t.entityId}`)
+  );
+}
+
+async function putWorkout(prisma: PrismaClient, userId: string, op: OpOf<"workout.put">, force: Set<string>) {
+  const stored = await prisma.workout.findUnique({ where: { id: op.id }, select: { userId: true, clientUpdatedAt: true } });
+  if (stored && stored.userId !== userId) return true; // another account's id: never written, dropped
+  if (stored && newer(stored.clientUpdatedAt, op.clientUpdatedAt)) {
+    force.add(op.id);
+    return true;
+  }
+  const d = op.data;
+  // The source may be gone (deleted) or not yet synced: the link is only informative.
+  const source = d.sourceId
+    ? await prisma.workout.findFirst({ where: { id: d.sourceId, userId }, select: { id: true } })
+    : null;
+  const values = {
+    name: d.name,
+    date: d.date ? new Date(d.date) : null,
+    isTemplate: d.isTemplate,
+    sortOrder: d.sortOrder,
+    sourceId: source?.id ?? null,
+    clientUpdatedAt: new Date(op.clientUpdatedAt),
+  };
+  await prisma.workout.upsert({
+    where: { id: op.id },
+    create: { ...values, id: op.id, userId, createdAt: new Date(d.createdAt) },
+    update: values,
+  });
+  return true;
+}
+
+async function putWorkoutExercise(
+  prisma: PrismaClient,
+  userId: string,
+  op: OpOf<"workoutExercise.put">,
+  force: Set<string>,
+  buried: Set<string>
+) {
+  const d = op.data;
+  const workout = await prisma.workout.findUnique({ where: { id: d.workoutId }, select: { userId: true } });
+  if (!workout) {
+    // Workout deleted elsewhere: dropped with it. Not synced yet: retried.
+    return buried.has(`workout:${d.workoutId}`);
+  }
+  if (workout.userId !== userId) return true;
+  const stored = await prisma.workoutExercise.findUnique({
+    where: { id: op.id },
+    select: { userId: true, clientUpdatedAt: true, workout: { select: { userId: true } } },
+  });
+  if (stored && stored.workout.userId !== userId) return true;
+  if (stored && newer(stored.clientUpdatedAt, op.clientUpdatedAt)) {
+    force.add(op.id);
+    return true;
+  }
+  // A catalogue exercise or one of the user's own (a deleted custom exercise
+  // stays usable in the sessions that hold it).
+  const exercise = await prisma.exercise.findFirst({
+    where: { id: d.exerciseId, OR: [{ ownerId: null }, { ownerId: userId }] },
+    select: { id: true },
+  });
+  if (!exercise) {
+    force.add(op.id);
+    return true;
+  }
+  const values = {
+    workoutId: d.workoutId,
+    exerciseId: d.exerciseId,
+    order: d.order,
+    plannedSets: d.plannedSets,
+    plannedSetType: d.plannedSetType,
+    dropSteps: d.dropSteps,
+    dropAmount: d.dropAmount,
+    dropUnit: d.dropUnit,
+    dropScope: d.dropScope,
+    clientUpdatedAt: new Date(op.clientUpdatedAt),
+  };
+  await prisma.workoutExercise.upsert({
+    where: { id: op.id },
+    create: { ...values, id: op.id, userId },
+    update: values,
+  });
+  return true;
+}
+
+type Force = { workout: Set<string>; workoutExercise: Set<string>; setLog: Set<string> };
+
+/** Rows changed after `since` (everything when null), plus the forced ones. */
+async function pull(prisma: PrismaClient, userId: string, since: Date | null, force: Force) {
+  const changed = (ids: Set<string>, idField: "id" | "clientId" = "id") =>
+    since ? { OR: [{ updatedAt: { gt: since } }, { [idField]: { in: [...ids] } }] } : {};
+
+  const [workouts, workoutExercises, setLogs, tombstones] = await Promise.all([
+    prisma.workout.findMany({ where: { userId, ...changed(force.workout) } }),
+    prisma.workoutExercise.findMany({ where: { workout: { userId }, ...changed(force.workoutExercise) } }),
+    prisma.setLog.findMany({
+      where: { workoutExercise: { workout: { userId } }, ...changed(force.setLog, "clientId") },
+    }),
+    since
+      ? prisma.tombstone.findMany({
+          where: { userId, deletedAt: { gt: since } },
+          select: { entity: true, entityId: true },
+        })
+      : Promise.resolve([]),
+  ]);
+
+  const exerciseRows = await prisma.exercise.findMany({
+    where: { id: { in: [...new Set(workoutExercises.map((we) => we.exerciseId))] } },
+    select: {
+      id: true,
+      name: true,
+      category: true,
+      bodyPart: true,
+      equipment: true,
+      target: true,
+      secondaryMuscles: true,
+      image: true,
+      gifUrl: true,
+    },
+  });
+
+  const isoOrNull = (d: Date | null) => (d ? d.toISOString() : null);
+  return {
+    workouts: workouts.map(
+      (w): SyncedWorkout => ({
+        id: w.id,
+        name: w.name,
+        date: isoOrNull(w.date),
+        isTemplate: w.isTemplate,
+        sortOrder: w.sortOrder,
+        sourceId: w.sourceId,
+        createdAt: w.createdAt.toISOString(),
+        updatedAt: isoOrNull(w.updatedAt),
+      })
+    ),
+    workoutExercises: workoutExercises.map(
+      (we): SyncedWorkoutExercise => ({
+        id: we.id,
+        workoutId: we.workoutId,
+        exerciseId: we.exerciseId,
+        order: we.order,
+        plannedSets: we.plannedSets,
+        plannedSetType: parseSetType(we.plannedSetType),
+        dropSteps: we.dropSteps,
+        dropAmount: we.dropAmount,
+        dropUnit: we.dropUnit === "kg" ? "kg" : "percent",
+        dropScope: we.dropScope === "all" ? "all" : "last",
+        updatedAt: isoOrNull(we.updatedAt),
+      })
+    ),
+    setLogs: setLogs.map(
+      (s): SyncedSetLog => ({
+        clientId: s.clientId,
+        workoutExerciseId: s.workoutExerciseId,
+        setNumber: s.setNumber,
+        setType: parseSetType(s.setType),
+        dropIndex: s.dropIndex,
+        unilateral: s.unilateral,
+        reps: s.reps,
+        weight: s.weight,
+        repsRight: s.repsRight,
+        weightRight: s.weightRight,
+        rpe: s.rpe,
+        note: s.note,
+        createdAt: s.createdAt.toISOString(),
+        updatedAt: isoOrNull(s.updatedAt),
+      })
+    ),
+    exercises: exerciseRows.map(
+      (e): SyncedExercise => ({
+        ...e,
+        secondaryMuscles: secondaryMusclesOf(e.secondaryMuscles),
+      })
+    ),
+    tombstones: tombstones as SyncResponse["tombstones"],
+  };
+}

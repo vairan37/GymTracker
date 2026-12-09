@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { MoreHorizontal, Trash2 } from "lucide-react";
 import {
   DropdownMenu,
@@ -20,7 +19,6 @@ export function RowMenu({
   name: string;
   isTemplate: boolean;
 }) {
-  const router = useRouter();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -35,10 +33,7 @@ export function RowMenu({
       <DropdownMenuContent align="end">
         <DropdownMenuItem
           variant="destructive"
-          onSelect={async () => {
-            if (await confirmAndDeleteWorkout({ id, name, isTemplate }))
-              router.refresh();
-          }}
+          onSelect={() => void confirmAndDeleteWorkout({ id, name, isTemplate })}
         >
           <Trash2 /> Supprimer
         </DropdownMenuItem>

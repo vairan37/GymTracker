@@ -4,7 +4,7 @@ import { Check, Clock, CornerDownLeft, Info, Link2, Link2Off, MoreHorizontal, Pl
 import clsx from "clsx";
 import { useLiveQuery } from "dexie-react-hooks";
 import { localDb, liveSetLogs, type LocalSetLog } from "@/lib/offline/db";
-import { addStep, logSetGroup, removeSet, removeStep, updateSet } from "@/lib/offline/sync";
+import { addStep, logSetGroup, removeSet, removeStep, updateSet } from "@/lib/offline/writes";
 import {
   formatStepLoad,
   groupSets,

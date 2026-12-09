@@ -1,0 +1,184 @@
+import "fake-indexeddb/auto";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { localDb } from "./db";
+import { applyResponse, syncNow, takeBatch } from "./sync";
+import { logSetGroup, startSessionFrom, deleteWorkout, updateSet } from "./writes";
+import type { OutboxEntry } from "./db";
+import type { SyncResponse } from "@/lib/sync/protocol";
+
+const prefs = { email: "a@b.c", units: "kg", weeklyGoal: 4, bodyWeightKg: null, weightStepKg: 1.5, restSeconds: 90 };
+
+function response(partial: Partial<SyncResponse> = {}): SyncResponse {
+  return {
+    userId: "u1",
+    acked: [],
+    cursor: "2026-12-01T10:00:00.000Z",
+    full: false,
+    workouts: [],
+    workoutExercises: [],
+    setLogs: [],
+    exercises: [],
+    tombstones: [],
+    prefs,
+    ...partial,
+  };
+}
+
+const template = {
+  id: "t1",
+  name: "Push",
+  date: null,
+  isTemplate: true,
+  sortOrder: 0,
+  sourceId: null,
+  createdAt: "2026-11-01T10:00:00.000Z",
+  updatedAt: null,
+};
+const templateExercise = {
+  id: "twe1",
+  workoutId: "t1",
+  exerciseId: "ex-1",
+  order: 0,
+  plannedSets: 3,
+  plannedSetType: "normal" as const,
+  dropSteps: 3,
+  dropAmount: 20,
+  dropUnit: "percent" as const,
+  dropScope: "last" as const,
+  updatedAt: null,
+};
+
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] }); // no debounced sync in the background
+  await localDb.open();
+  await applyResponse(response({ full: true, workouts: [template], workoutExercises: [templateExercise] }), []);
+});
+afterEach(async () => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  await localDb.delete();
+});
+
+describe("local writes", () => {
+  it("start a session from a template and queue it, the sets with it", async () => {
+    const id = (await startSessionFrom("t1"))!;
+    const [we] = await localDb.workoutExercises.where("workoutId").equals(id).toArray();
+    expect(we.exerciseId).toBe("ex-1");
+    await logSetGroup({
+      workoutId: id,
+      workoutExerciseId: we.id,
+      setType: "normal",
+      unilateral: false,
+      steps: [{ reps: 8, weight: 60, rpe: null, repsRight: null, weightRight: null }],
+    });
+    const kinds = (await localDb.outbox.toArray()).map((e) => e.kind).sort();
+    expect(kinds).toEqual(["setLog.put", "workout.put", "workoutExercise.put"]);
+    expect((await localDb.outbox.toArray()).every((e) => e.userId === "u1")).toBe(true);
+  });
+
+  it("drop a deleted workout's queued children, keep only its deletion", async () => {
+    const id = (await startSessionFrom("t1"))!;
+    await deleteWorkout(id);
+    expect((await localDb.outbox.toArray()).map((e) => e.key)).toEqual([`workout:${id}`]);
+    expect(await localDb.workoutExercises.where("workoutId").equals(id).count()).toBe(0);
+  });
+});
+
+describe("applyResponse", () => {
+  it("keeps an entry edited while its request was in flight", async () => {
+    const id = (await startSessionFrom("t1"))!;
+    const batch = await localDb.outbox.toArray();
+    await localDb.outbox.update(`workout:${id}`, { clientUpdatedAt: "2099-01-01T00:00:00.000Z" });
+    await applyResponse(response({ acked: batch.map((e) => e.key) }), batch);
+    expect((await localDb.outbox.toArray()).map((e) => e.key)).toEqual([`workout:${id}`]);
+  });
+
+  it("never overwrites a row that has a queued edit", async () => {
+    await localDb.setLogs.put({
+      clientId: "s1",
+      workoutId: "t1",
+      workoutExerciseId: "twe1",
+      setNumber: 1,
+      setType: "normal",
+      dropIndex: 0,
+      unilateral: false,
+      reps: 8,
+      weight: 60,
+      repsRight: null,
+      weightRight: null,
+      rpe: null,
+      note: null,
+      createdAt: "2026-12-01T09:00:00.000Z",
+      syncedAt: "2026-12-01T09:00:00.000Z",
+    });
+    await updateSet("s1", { weight: 70 });
+    const server = { ...(await localDb.setLogs.get("s1"))!, weight: 50, updatedAt: null };
+    await applyResponse(response({ setLogs: [server] }), []);
+    expect((await localDb.setLogs.get("s1"))?.weight).toBe(70);
+  });
+
+  it("applies deletions from other devices, cascading to children", async () => {
+    await applyResponse(response({ tombstones: [{ entity: "workout", entityId: "t1" }] }), []);
+    expect(await localDb.workouts.count()).toBe(0);
+    expect(await localDb.workoutExercises.count()).toBe(0);
+  });
+
+  it("full resync replaces synced rows but keeps pending ones", async () => {
+    const id = (await startSessionFrom("t1"))!;
+    await applyResponse(response({ full: true, workouts: [{ ...template, name: "Push v2" }] }), []);
+    expect((await localDb.workouts.get("t1"))?.name).toBe("Push v2");
+    expect(await localDb.workouts.get(id)).toBeDefined();
+    expect(await localDb.workoutExercises.get("twe1")).toBeUndefined();
+  });
+});
+
+describe("takeBatch", () => {
+  const entry = (kind: OutboxEntry["kind"], id: string, workoutExerciseId?: string): OutboxEntry => ({
+    key: `${kind.split(".")[0]}:${id}`,
+    kind,
+    id,
+    workoutExerciseId,
+    clientUpdatedAt: "2026-12-01T10:00:00.000Z",
+    userId: "u1",
+  });
+
+  it("sends parents first and keeps a workout exercise's sets together", () => {
+    const sets = Array.from({ length: 499 }, (_, i) => entry("setLog.put", `a${i}`, "weA"));
+    const batch = takeBatch([entry("setLog.put", "b1", "weB"), entry("setLog.put", "b2", "weB"), ...sets, entry("workout.put", "w")]);
+    expect(batch[0].kind).toBe("workout.put");
+    expect(batch.length).toBe(500);
+    expect(batch.some((e) => e.workoutExerciseId === "weB")).toBe(false);
+  });
+});
+
+describe("syncNow", () => {
+  it("keeps the outbox when the session has expired", async () => {
+    await startSessionFrom("t1");
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("unauthorized", { status: 401 })));
+    await syncNow();
+    expect(await localDb.outbox.count()).toBe(2);
+  });
+
+  it("on another account, drops the local copy, keeps the outbox and resyncs in full", async () => {
+    await startSessionFrom("t1");
+    const bodies: { userId: string | null; since: string | null }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit) => {
+        const body = JSON.parse(init.body as string);
+        bodies.push(body);
+        if (body.userId === "u1") {
+          return Response.json({ error: "account-mismatch", userId: "u2" }, { status: 409 });
+        }
+        return Response.json(response({ userId: "u2", full: true }));
+      })
+    );
+    await syncNow();
+    expect(bodies.map((b) => [b.userId, b.since])).toEqual([
+      ["u1", "2026-12-01T10:00:00.000Z"],
+      ["u2", null],
+    ]);
+    expect(await localDb.outbox.count()).toBe(2); // still u1's
+    expect(await localDb.workouts.get("t1")).toBeUndefined();
+  });
+});

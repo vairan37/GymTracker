@@ -5,6 +5,8 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { useState, useTransition } from "react";
 import { LogoutButton } from "@/components/system/LogoutButton";
+import { ResyncButton } from "@/components/system/ResyncButton";
+import { syncNow } from "@/lib/offline/sync";
 import { RestPushToggle } from "./RestPushToggle";
 import { DisplayNameField } from "./DisplayNameField";
 import { DesktopTopBar } from "@/components/desktop/DesktopTopBar";
@@ -45,6 +47,7 @@ export function SettingsForm({ initial, displayName }: { initial: Prefs; display
         body: JSON.stringify(data),
       });
       router.refresh();
+      void syncNow(); // the pages read the preferences from the device
     });
   }
 
@@ -98,6 +101,7 @@ export function SettingsForm({ initial, displayName }: { initial: Prefs; display
         <DeskCard title="Compte">
           <div className="mt-3">
             <AccountLinks />
+            <ResyncButton />
             <LogoutButton />
           </div>
         </DeskCard>
@@ -148,6 +152,7 @@ export function SettingsForm({ initial, displayName }: { initial: Prefs; display
 
       <h2 className="mb-2 text-xs font-heading font-bold uppercase tracking-wide text-muted">Compte</h2>
       <AccountLinks />
+      <ResyncButton />
       <LogoutButton />
     </div>
     </div>

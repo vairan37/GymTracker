@@ -1,31 +1,42 @@
 "use client";
 
 import { useEffect } from "react";
-import { flushQueue } from "./sync";
+import { localDb } from "./db";
+import { syncNow } from "./sync";
 
 /**
- * Drives the background sync loop: retries whenever the browser regains
- * connectivity, whenever the tab regains focus, and on a slow interval as a
- * catch-all (covers the case where the 'online' event doesn't fire, which
- * happens on some mobile browsers after a Wi-Fi/cellular handoff).
+ * Drives the sync engine: at start, whenever the browser regains
+ * connectivity or the tab regains focus, and on intervals as a
+ * catch-all (the 'online' event doesn't always fire on mobile after a
+ * Wi-Fi/cellular handoff). Local writes ask for a sync themselves.
  */
 export function useSyncEngine() {
   useEffect(() => {
-    flushQueue();
+    // Keep IndexedDB when the browser is short of space: it may hold sets not synced yet.
+    void navigator.storage?.persist?.().catch(() => {});
+    void syncNow();
 
-    const onOnline = () => flushQueue();
+    const onOnline = () => void syncNow();
     const onVisible = () => {
-      if (document.visibilityState === "visible") flushQueue();
+      if (document.visibilityState === "visible") void syncNow();
     };
 
+    // A new service worker (new deployment) dropped the cached pages: re-cache them.
+    navigator.serviceWorker?.addEventListener("controllerchange", onOnline);
     window.addEventListener("online", onOnline);
     document.addEventListener("visibilitychange", onVisible);
-    const interval = setInterval(() => flushQueue(), 20_000);
+    // Pending edits retried every 20 s; changes from other devices pulled every 5 min.
+    const retry = setInterval(async () => {
+      if ((await localDb.outbox.count()) > 0) void syncNow();
+    }, 20_000);
+    const pull = setInterval(() => void syncNow(), 5 * 60_000);
 
     return () => {
+      navigator.serviceWorker?.removeEventListener("controllerchange", onOnline);
       window.removeEventListener("online", onOnline);
       document.removeEventListener("visibilitychange", onVisible);
-      clearInterval(interval);
+      clearInterval(retry);
+      clearInterval(pull);
     };
   }, []);
 }

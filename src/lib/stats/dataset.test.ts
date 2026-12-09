@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mergeLocalSets, toStatRows } from "./dataset";
+import { buildStatsDataset, toStatRows } from "./dataset";
 import { dataset, set } from "@/test/statsFixtures";
 
 const ds = dataset(
@@ -24,49 +24,43 @@ describe("toStatRows", () => {
   });
 });
 
-describe("mergeLocalSets", () => {
-  const pending = (s: ReturnType<typeof set>, extra = {}) => ({ ...s, syncedAt: null, ...extra });
-
-  it("adds a set logged offline and replaces an edited one", () => {
-    const merged = mergeLocalSets(ds, [
-      pending(set({ we: "w1:bench", n: 2, w: 65, r: 6 })),
-      pending(set({ we: "w1:bench", n: 1, w: 62.5, r: 8 })),
-    ]);
-    const bench = merged.sets.filter((s) => s.workoutExerciseId === "w1:bench");
-    expect(bench.map((s) => [s.setNumber, s.weight])).toEqual([
-      [1, 62.5],
-      [2, 65],
-    ]);
+describe("buildStatsDataset", () => {
+  const ex = { id: "bench", name: "Bench", target: "pectorals", bodyPart: "chest", equipment: "barbell", image: "" };
+  const s = (clientId: string, workoutExerciseId: string, createdAt: string) => ({
+    clientId,
+    workoutExerciseId,
+    setNumber: 1,
+    setType: "normal",
+    dropIndex: 0,
+    unilateral: false,
+    reps: 8,
+    weight: 60,
+    repsRight: null,
+    weightRight: null,
+    createdAt,
   });
 
-  it("never counts a set twice when the snapshot and the device both hold it", () => {
-    // Same clientId on both sides: pending edit, then synced after the snapshot.
-    for (const syncedAt of [null, "2026-10-19T00:05:00.000Z"]) {
-      const merged = mergeLocalSets(ds, [{ ...set({ we: "w1:bench", n: 1, w: 62.5, r: 8 }), syncedAt }]);
-      const bench = merged.sets.filter((s) => s.clientId === "w1:bench-1-0");
-      expect(bench).toHaveLength(1);
-      expect(bench[0].weight).toBe(62.5);
-      expect(merged.sets).toHaveLength(ds.sets.length);
-      expect(toStatRows(merged).filter((r) => r.exerciseId === "bench")).toHaveLength(1);
-    }
-  });
-
-  it("removes a tombstoned set", () => {
-    const merged = mergeLocalSets(ds, [{ ...set({ we: "w2:curl", n: 1, w: 12, r: 10 }), syncedAt: "x", deleted: true }]);
-    expect(merged.sets.map((s) => s.workoutExerciseId)).toEqual(["w1:bench"]);
-  });
-
-  it("keeps a set synced after the snapshot was built, which the snapshot can't hold yet", () => {
-    const merged = mergeLocalSets(ds, [{ ...set({ we: "w1:bench", n: 2, w: 65, r: 6 }), syncedAt: "2026-10-19T00:05:00.000Z" }]);
-    expect(merged.sets).toHaveLength(3);
-  });
-
-  it("ignores rows synced before the snapshot and rows of unknown workout exercises", () => {
-    const merged = mergeLocalSets(ds, [
-      { ...set({ we: "w1:bench", n: 1, w: 999, r: 1 }), syncedAt: "2026-10-01T00:00:00.000Z" },
-      pending(set({ we: "elsewhere", n: 1, w: 50, r: 5 })),
-    ]);
-    expect(merged.sets.find((s) => s.workoutExerciseId === "w1:bench")?.weight).toBe(60);
-    expect(merged.sets).toHaveLength(2);
+  it("keeps sessions only, dated by their date or creation, sets oldest first", () => {
+    const built = buildStatsDataset(
+      "u1",
+      { weeklyGoal: 4, bodyWeightKg: null, units: "kg" },
+      {
+        workouts: [
+          { id: "t", name: "Push", date: null, createdAt: "2026-10-01T09:00:00.000Z", isTemplate: true },
+          { id: "w", name: "Push", date: null, createdAt: "2026-10-02T09:00:00.000Z", isTemplate: false },
+        ],
+        workoutExercises: [
+          { id: "twe", workoutId: "t", exerciseId: "bench" },
+          { id: "we", workoutId: "w", exerciseId: "bench" },
+        ],
+        exercises: [ex],
+        sets: [s("b", "we", "2026-10-02T09:10:00.000Z"), s("a", "we", "2026-10-02T09:05:00.000Z"), s("x", "twe", "2026-10-01T09:05:00.000Z")],
+      },
+      "2026-10-03T00:00:00.000Z"
+    );
+    expect(Object.keys(built.sessions)).toEqual(["w"]);
+    expect(built.sessions.w.day).toBe("2026-10-02T09:00:00.000Z");
+    expect(built.sets.map((x) => x.clientId)).toEqual(["a", "b"]);
+    expect(toStatRows(built)).toHaveLength(2);
   });
 });

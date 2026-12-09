@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
 import { confirmAndDeleteWorkout } from "@/lib/workoutActions";
 
@@ -14,16 +13,12 @@ export function DeleteWorkoutButton({
   name: string;
   isTemplate: boolean;
 }) {
-  const router = useRouter();
   const [busy, setBusy] = useState(false);
 
   async function handleDelete() {
     setBusy(true);
-    if (await confirmAndDeleteWorkout({ id: workoutId, name, isTemplate })) {
-      router.refresh();
-    } else {
-      setBusy(false);
-    }
+    // The list reads IndexedDB: the row goes away by itself.
+    if (!(await confirmAndDeleteWorkout({ id: workoutId, name, isTemplate }))) setBusy(false);
   }
 
   return (

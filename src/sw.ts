@@ -9,7 +9,15 @@ import {
   type RuntimeCaching,
 } from "serwist";
 import type { PrecacheEntry, SerwistGlobalConfig } from "serwist";
-import { EXERCISES_API_CACHE, MEDIA_CACHE, STATS_PAGES_CACHE, statsPageCacheKey } from "./lib/offline/cacheNames";
+import {
+  APP_PAGES_CACHE,
+  EXERCISES_API_CACHE,
+  MEDIA_CACHE,
+  STATS_PAGES_CACHE,
+  WORKOUT_MEDIA_CACHE,
+  appPageCacheKey,
+  statsPageCacheKey,
+} from "./lib/offline/cacheNames";
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
@@ -19,19 +27,48 @@ declare global {
 
 declare const self: ServiceWorkerGlobalScope;
 
+// A page answered by a redirect (an expired session sent to /login) or an
+// error is never stored under the page's URL.
+const pagesOnly = {
+  cacheWillUpdate: async ({ response }: { response: Response }) =>
+    response.status === 200 && !response.redirected ? response : null,
+};
+
 // Media (thumbnails + demo GIFs) is 139 MB across the dataset — never
-// precached. It's cached the first time a piece is actually viewed, capped
-// so a long browsing session can't unboundedly grow the cache.
+// precached. The account's workout exercises are fetched into their own
+// cache after each sync (src/lib/offline/warmPages.ts); anything else is
+// cached the first time it's viewed, capped so a long browsing session
+// can't unboundedly grow the cache.
+const viewedMedia = new CacheFirst({
+  cacheName: MEDIA_CACHE,
+  plugins: [
+    new ExpirationPlugin({
+      maxEntries: 400,
+      maxAgeSeconds: 60 * 60 * 24 * 90,
+    }),
+  ],
+});
 const mediaCaching: RuntimeCaching = {
   matcher: /\/media\/(images|videos)\/.+$/,
-  handler: new CacheFirst({
-    cacheName: MEDIA_CACHE,
-    plugins: [
-      new ExpirationPlugin({
-        maxEntries: 400,
-        maxAgeSeconds: 60 * 60 * 24 * 90,
-      }),
-    ],
+  handler: async (options) => {
+    const own = await caches.open(WORKOUT_MEDIA_CACHE).then((c) => c.match(options.request));
+    return own ?? viewedMedia.handle(options);
+  },
+};
+
+// The client shells read from IndexedDB (home, workouts list, running
+// session): complete offline once cached. Documents only — the router's
+// RSC fetches fail offline and Next falls back to a full page load, which
+// lands here.
+const appPagesCaching: RuntimeCaching = {
+  matcher: ({ request, url, sameOrigin }) =>
+    sameOrigin &&
+    request.headers.get("RSC") !== "1" &&
+    /^\/(workouts(\/[^/]+\/active)?)?\/?$/.test(url.pathname),
+  handler: new NetworkFirst({
+    cacheName: APP_PAGES_CACHE,
+    networkTimeoutSeconds: 3,
+    plugins: [{ cacheKeyWillBeUsed: async ({ request }) => appPageCacheKey(request.url) }, pagesOnly],
   }),
 };
 
@@ -49,21 +86,20 @@ const exercisePageCaching: RuntimeCaching = {
   handler: new StaleWhileRevalidate({ cacheName: "gymtracker-exercises-pages" }),
 };
 
-// Workout pages carry live session state — prefer the network, but fall
-// back to whatever was last seen so a workout already opened once can still
-// be reopened offline (the in-progress log itself lives in IndexedDB, not
-// here; see src/lib/offline).
+// The other workout pages (editor, new workout) are rendered on the server
+// and edited online: prefer the network, fall back to the last copy seen.
 const workoutPageCaching: RuntimeCaching = {
   matcher: /\/workouts(\/.*)?$/,
   handler: new NetworkFirst({
     cacheName: "gymtracker-workout-pages",
     networkTimeoutSeconds: 3,
+    plugins: [pagesOnly],
   }),
 };
 
 // Every other /api route answers for the signed-in user under a URL shared
 // by all accounts: never cached (the default "apis" rule below would).
-// What must work offline lives in IndexedDB (sets, stats snapshot).
+// What must work offline lives in IndexedDB (src/lib/offline).
 const userApiNetworkOnly: RuntimeCaching = {
   matcher: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/api/"),
   handler: new NetworkOnly(),
@@ -82,6 +118,7 @@ const statsPageCaching: RuntimeCaching = {
     networkTimeoutSeconds: 3,
     plugins: [
       { cacheKeyWillBeUsed: async ({ request }) => statsPageCacheKey(request.url) },
+      pagesOnly,
       new ExpirationPlugin({ maxEntries: 300, maxAgeSeconds: 60 * 60 * 24 * 60 }),
     ],
   }),
@@ -109,6 +146,7 @@ const serwist = new Serwist({
     exerciseApiCaching,
     exercisePageCaching,
     userApiNetworkOnly,
+    appPagesCaching,
     workoutPageCaching,
     statsPageCaching,
     ...defaultCache,
@@ -124,6 +162,15 @@ const serwist = new Serwist({
 });
 
 serwist.addEventListeners();
+
+// A new deployment: cached pages point at the previous build's chunks,
+// which the precache no longer holds. Dropped here, they're fetched again
+// by the pages' next sync (warmOfflinePages), against this build.
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    Promise.all([APP_PAGES_CACHE, STATS_PAGES_CACHE, "gymtracker-workout-pages"].map((name) => caches.delete(name)))
+  );
+});
 
 // "Repos terminé" sent by /api/push/fire (see src/lib/server/push.ts). It
 // shows even with the screen off or another app in front.

@@ -103,8 +103,6 @@ export function WorkoutsView({
 
   function stopEditing() {
     setEditing(false);
-    // The home page reads the same order.
-    router.refresh();
   }
 
   return (

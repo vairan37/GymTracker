@@ -6,7 +6,7 @@ import clsx from "clsx";
 import { useStatsData } from "./StatsDataProvider";
 import { formatDateTime, formatRelative } from "./format";
 
-/** Discreet line saying how fresh the stats snapshot is. */
+/** Discreet line saying how fresh the synced data is. */
 export function SyncStatus({ className }: { className?: string }) {
   const { fetchedAt, refreshing, online } = useStatsData();
   const [now, setNow] = useState(() => new Date());

@@ -22,6 +22,8 @@ import type { ExerciseSummary } from "@/lib/types";
 import type { SetPlan } from "@/lib/sets";
 import { formatParisDate } from "@/lib/dates";
 import { useWorkoutEditor } from "./useWorkoutEditor";
+import { useOnlineStatus } from "@/lib/offline/useOnlineStatus";
+import { OfflineNotice } from "@/components/system/OfflineNotice";
 
 export type WorkoutExerciseItem = SetPlan & {
   id: string;
@@ -43,6 +45,7 @@ export function WorkoutEditor({ workout, openPicker = false }: { workout: Workou
   const editor = useWorkoutEditor(workout);
   const { items, name, busy, deleting, removeExercise, updatePlan, startFromTemplate } = editor;
   const router = useRouter();
+  const online = useOnlineStatus();
   // Right after « Créer et ajouter des exercices ».
   const [pickerOpen, setPickerOpen] = useState(openPicker);
   // Tapped in the picker, request still running: already shown as added.
@@ -92,6 +95,7 @@ export function WorkoutEditor({ workout, openPicker = false }: { workout: Workou
     <div className="mx-auto max-w-lg px-4 pb-24">
       <div className="flex items-center justify-between pt-4">
         <div className="min-w-0 flex-1">
+          <fieldset disabled={!online} className="contents">
           {editingName ? (
             <input
               autoFocus
@@ -116,6 +120,7 @@ export function WorkoutEditor({ workout, openPicker = false }: { workout: Workou
               <Pencil className="h-3.5 w-3.5 shrink-0 text-muted" />
             </button>
           )}
+          </fieldset>
           {workout.isTemplate ? (
             <p className="text-sm text-muted">Template</p>
           ) : workout.date ? (
@@ -129,7 +134,7 @@ export function WorkoutEditor({ workout, openPicker = false }: { workout: Workou
           <button
             aria-label="Supprimer"
             onClick={deleteWorkout}
-            disabled={deleting}
+            disabled={deleting || !online}
             className="rounded-full border border-border px-3 py-1.5 text-sm text-red-500 disabled:opacity-50"
           >
             <Trash2 className="h-4 w-4" />
@@ -143,6 +148,9 @@ export function WorkoutEditor({ workout, openPicker = false }: { workout: Workou
         </div>
       </div>
 
+      {!online && <OfflineNotice>Hors ligne : modifier la séance demande une connexion. Tu peux la démarrer.</OfflineNotice>}
+
+      <fieldset disabled={!online} className="contents">
       <DndContext id="workout-editor" sensors={sensors} onDragEnd={handleDragEnd}>
         <SortableContext
           items={items.map((i) => i.id)}
@@ -167,6 +175,7 @@ export function WorkoutEditor({ workout, openPicker = false }: { workout: Workou
       >
         + Ajouter un exercice
       </button>
+      </fieldset>
 
       <div className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-0 right-0 z-30 mx-auto max-w-lg px-4">
         <div className="flex gap-2">
@@ -188,7 +197,7 @@ export function WorkoutEditor({ workout, openPicker = false }: { workout: Workou
           )}
           <button
             onClick={duplicateAsTemplate}
-            disabled={busy}
+            disabled={busy || !online}
             className="rounded-full border border-border bg-surface px-4 py-3 text-sm font-medium disabled:opacity-50"
           >
             Dupliquer

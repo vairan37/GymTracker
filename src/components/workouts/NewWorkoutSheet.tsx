@@ -7,12 +7,15 @@ import { ArrowRight, Calendar } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { parisTodayIso } from "@/lib/dates";
 import { dayLabel } from "@/lib/dayLabel";
+import { useOnlineStatus } from "@/lib/offline/useOnlineStatus";
+import { OfflineNotice } from "@/components/system/OfflineNotice";
 
 /**
  * Phone « Nouvelle séance »: a bottom sheet over the page, name, day (or
  * Template) and one button. Créer opens the workout with the exercise picker.
  */
 export function NewWorkoutSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const online = useOnlineStatus();
   const router = useRouter();
   const [name, setName] = useState("");
   // Today in Paris: toISOString() would give the UTC date, i.e. yesterday
@@ -124,12 +127,13 @@ export function NewWorkoutSheet({ open, onOpenChange }: { open: boolean; onOpenC
 
             <button
               type="submit"
-              disabled={!name.trim() || submitting}
+              disabled={!name.trim() || submitting || !online}
               className="mt-[18px] flex w-full items-center justify-center gap-2 rounded-full bg-accent py-4 font-semibold text-accent-foreground transition-transform active:scale-[0.98] disabled:opacity-50"
             >
               {submitting ? "Création…" : "Créer et ajouter des exercices"}
               {!submitting && <ArrowRight className="h-[18px] w-[18px]" aria-hidden="true" />}
             </button>
+            {!online && <OfflineNotice>Hors ligne : créer une séance demande une connexion.</OfflineNotice>}
           </form>
         </Dialog.Content>
       </Dialog.Portal>
