@@ -19,6 +19,18 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.6.0",
+    date: "2026-12-09",
+    changes: [
+      "Mode hors ligne : démarre une séance, note tes séries et consulte tes stats sans réseau, tout se synchronise au retour de la connexion",
+      "Accueil, séances et stats s'ouvrent même sans connexion, avec les GIF de tes exercices",
+      "Indicateur de synchro : hors ligne, modifications en attente, synchronisé",
+      "Pendant une séance hors ligne, l'îlot affiche un nuage ; touche-le pour voir les modifications en attente",
+      "Bouton « Resynchroniser » dans les réglages",
+      "Hors ligne, les actions qui ont besoin du réseau sont grisées",
+    ],
+  },
+  {
     version: "1.5.0",
     date: "2026-12-08",
     changes: [
