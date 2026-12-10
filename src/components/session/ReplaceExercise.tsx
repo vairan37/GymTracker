@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { isEffectivelyOffline } from "@/lib/offline/network";
 import { AlertDialog } from "radix-ui";
 import { ExercisePicker } from "@/components/workouts/ExercisePicker";
 import { zoneOfExercise } from "@/lib/exerciseLibrary";
@@ -37,7 +38,7 @@ export function ReplaceExercise({
   const [busy, setBusy] = useState(false);
 
   async function replace(next: ExerciseSummary, mode: Mode) {
-    if (!navigator.onLine) {
+    if (isEffectivelyOffline()) {
       showToast("Connexion requise pour remplacer un exercice");
       return;
     }

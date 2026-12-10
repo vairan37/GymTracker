@@ -1,7 +1,8 @@
 import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { localDb } from "./db";
-import { applyResponse, syncNow, takeBatch } from "./sync";
+import { applyResponse, syncNow, syncStatus, takeBatch } from "./sync";
+import { SYNC_TIMEOUT_MS, isNetworkSlow, markNetworkOk } from "./network";
 import { logSetGroup, startSessionFrom, deleteWorkout, updateSet } from "./writes";
 import type { OutboxEntry } from "./db";
 import type { SyncResponse } from "@/lib/sync/protocol";
@@ -180,5 +181,47 @@ describe("syncNow", () => {
     ]);
     expect(await localDb.outbox.count()).toBe(2); // still u1's
     expect(await localDb.workouts.get("t1")).toBeUndefined();
+  });
+});
+
+describe("slow network", () => {
+  afterEach(() => markNetworkOk());
+
+  it("a failed request flags the network slow and keeps the outbox", async () => {
+    await startSessionFrom("t1");
+    vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("Failed to fetch"))));
+    await syncNow();
+    expect(isNetworkSlow()).toBe(true);
+    expect(syncStatus.get().state).toBe("offline");
+    expect(await localDb.outbox.count()).toBe(2);
+  });
+
+  it("gives up on a request that hangs", async () => {
+    let called!: () => void;
+    const fetching = new Promise<void>((r) => (called = r));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((_url: string, init: RequestInit) => {
+        called();
+        return new Promise<Response>((_resolve, reject) =>
+          init.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")))
+        );
+      })
+    );
+    const done = syncNow();
+    await fetching;
+    await vi.advanceTimersByTimeAsync(SYNC_TIMEOUT_MS);
+    await done;
+    expect(isNetworkSlow()).toBe(true);
+    expect(syncStatus.get().state).toBe("offline");
+  });
+
+  it("a quick answer clears it", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("Failed to fetch"))));
+    await syncNow();
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json(response())));
+    await syncNow();
+    expect(isNetworkSlow()).toBe(false);
+    expect(syncStatus.get().state).toBe("idle");
   });
 });
