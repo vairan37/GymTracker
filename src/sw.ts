@@ -6,7 +6,9 @@ import {
   NetworkOnly,
   StaleWhileRevalidate,
   ExpirationPlugin,
+  type RouteHandlerCallback,
   type RuntimeCaching,
+  type SerwistPlugin,
 } from "serwist";
 import type { PrecacheEntry, SerwistGlobalConfig } from "serwist";
 import {
@@ -56,20 +58,94 @@ const mediaCaching: RuntimeCaching = {
   },
 };
 
+// A poor connection (a gym basement) keeps navigator.onLine true while
+// requests hang. Once a request has timed out (or the page's sync engine
+// says so, src/lib/offline/network.ts), the network counts as slow for a
+// minute: the client shells are then served from the cache at once and
+// their RSC requests fail straight away, which makes Next fall back to a
+// full page load — served from the cache too.
+const SLOW_WINDOW_MS = 60_000;
+let slowUntil = 0;
+const isSlow = () => Date.now() < slowUntil;
+const markSlow = () => {
+  slowUntil = Date.now() + SLOW_WINDOW_MS;
+};
+const markOk = () => {
+  slowUntil = 0;
+};
+
+self.addEventListener("message", (event) => {
+  const type = (event.data as { type?: string } | null)?.type;
+  if (type === "network-slow") markSlow();
+  else if (type === "network-ok") markOk();
+});
+
+// NetworkFirst reads its cache only when the network failed or timed out.
+const fallbackMarksSlow = {
+  cachedResponseWillBeUsed: async ({ cachedResponse }: { cachedResponse?: Response }) => {
+    markSlow();
+    return cachedResponse;
+  },
+};
+// A quick answer (the background refresh while slow) means the network is back.
+const quickAnswerClearsSlow = {
+  requestWillFetch: async ({ request, state }: { request: Request; state?: Record<string, unknown> }) => {
+    if (state) state.startedAt = Date.now();
+    return request;
+  },
+  fetchDidSucceed: async ({ response, state }: { response: Response; state?: Record<string, unknown> }) => {
+    if (typeof state?.startedAt === "number" && Date.now() - state.startedAt < 1000) markOk();
+    return response;
+  },
+};
+
+/**
+ * A client shell's HTML (the data comes from IndexedDB, so a cached copy is
+ * complete): network first with a 3 s timeout, or the cache at once (then
+ * refreshed in the background) while the network is slow.
+ */
+function shellPages(cacheName: string, cacheKey: (url: string) => string, extraPlugins: SerwistPlugin[] = []) {
+  const plugins: SerwistPlugin[] = [
+    { cacheKeyWillBeUsed: async ({ request }) => cacheKey(request.url) },
+    pagesOnly,
+    quickAnswerClearsSlow,
+    ...extraPlugins,
+  ];
+  const networkFirst = new NetworkFirst({ cacheName, networkTimeoutSeconds: 3, plugins: [...plugins, fallbackMarksSlow] });
+  const cacheFirst = new StaleWhileRevalidate({ cacheName, plugins });
+  return ((options) => (isSlow() ? cacheFirst : networkFirst).handle(options)) satisfies RouteHandlerCallback;
+}
+
+const APP_SHELL_PATH = /^\/(workouts(\/[^/]+\/active)?)?\/?$/;
+const isStatsPath = (pathname: string) => pathname === "/stats" || pathname.startsWith("/stats/");
+
 // The client shells read from IndexedDB (home, workouts list, running
-// session): complete offline once cached. Documents only — the router's
-// RSC fetches fail offline and Next falls back to a full page load, which
-// lands here.
+// session): complete offline once cached. Documents only — their RSC
+// requests are handled by shellRscCaching below.
 const appPagesCaching: RuntimeCaching = {
   matcher: ({ request, url, sameOrigin }) =>
+    sameOrigin && request.headers.get("RSC") !== "1" && APP_SHELL_PATH.test(url.pathname),
+  handler: shellPages(APP_PAGES_CACHE, appPageCacheKey),
+};
+
+// A client navigation to a shell: its RSC payload can't come from the
+// cache, so it fails fast (3 s, or at once while slow) rather than hang;
+// Next then loads the page in full, served by the shell caches.
+const rscNetwork = new NetworkOnly({ networkTimeoutSeconds: 3 });
+const shellRscCaching: RuntimeCaching = {
+  matcher: ({ request, url, sameOrigin }) =>
     sameOrigin &&
-    request.headers.get("RSC") !== "1" &&
-    /^\/(workouts(\/[^/]+\/active)?)?\/?$/.test(url.pathname),
-  handler: new NetworkFirst({
-    cacheName: APP_PAGES_CACHE,
-    networkTimeoutSeconds: 3,
-    plugins: [{ cacheKeyWillBeUsed: async ({ request }) => appPageCacheKey(request.url) }, pagesOnly],
-  }),
+    request.headers.get("RSC") === "1" &&
+    (APP_SHELL_PATH.test(url.pathname) || isStatsPath(url.pathname)),
+  handler: async (options) => {
+    if (isSlow()) return Response.error();
+    try {
+      return await rscNetwork.handle(options);
+    } catch (error) {
+      markSlow();
+      throw error;
+    }
+  },
 };
 
 // The exercise library is read-heavy and rarely changes: serve from cache
@@ -110,18 +186,10 @@ const userApiNetworkOnly: RuntimeCaching = {
 // string doesn't change the HTML.
 const statsPageCaching: RuntimeCaching = {
   matcher: ({ request, url, sameOrigin }) =>
-    sameOrigin &&
-    (url.pathname === "/stats" || url.pathname.startsWith("/stats/")) &&
-    request.headers.get("RSC") !== "1",
-  handler: new NetworkFirst({
-    cacheName: STATS_PAGES_CACHE,
-    networkTimeoutSeconds: 3,
-    plugins: [
-      { cacheKeyWillBeUsed: async ({ request }) => statsPageCacheKey(request.url) },
-      pagesOnly,
-      new ExpirationPlugin({ maxEntries: 300, maxAgeSeconds: 60 * 60 * 24 * 60 }),
-    ],
-  }),
+    sameOrigin && isStatsPath(url.pathname) && request.headers.get("RSC") !== "1",
+  handler: shellPages(STATS_PAGES_CACHE, statsPageCacheKey, [
+    new ExpirationPlugin({ maxEntries: 300, maxAgeSeconds: 60 * 60 * 24 * 60 }),
+  ]),
 };
 
 // The old "Progrès" pages (now /stats, see next.config.ts redirects) may
@@ -146,6 +214,7 @@ const serwist = new Serwist({
     exerciseApiCaching,
     exercisePageCaching,
     userApiNetworkOnly,
+    shellRscCaching,
     appPagesCaching,
     workoutPageCaching,
     statsPageCaching,
