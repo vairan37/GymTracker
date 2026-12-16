@@ -3,6 +3,7 @@
 import { signOut } from "next-auth/react";
 import { clearLocalData, pendingCount, syncNow } from "@/lib/offline/sync";
 import { clearUserCaches } from "@/lib/offline/cacheNames";
+import { clearActiveSession } from "@/lib/resumeSession";
 
 export function LogoutButton() {
   async function logout() {
@@ -24,6 +25,7 @@ export function LogoutButton() {
     await signOut({ redirect: false }).catch(() => {});
     // The next account on this device must never see this one's data.
     await Promise.all([clearLocalData().catch(() => {}), clearUserCaches().catch(() => {})]);
+    clearActiveSession();
     // A full load, not router.push: it also drops the router's in-memory
     // cache of this account's pages.
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination

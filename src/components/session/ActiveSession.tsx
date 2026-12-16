@@ -12,6 +12,7 @@ import { useToast } from "@/components/system/ToastProvider";
 import { SetLogger } from "./SetLogger";
 import { SessionComplete } from "./SessionComplete";
 import { stopRest } from "@/lib/restTimer";
+import { clearActiveSession, markActiveSession } from "@/lib/resumeSession";
 import { beadState, publishSessionProgress } from "@/lib/sessionProgress";
 import type { WorkoutExerciseItem } from "@/components/workouts/WorkoutEditor";
 import type { HistorySet } from "@/lib/sessionHistory";
@@ -89,6 +90,17 @@ export function ActiveSession({
     return () => clearInterval(id);
   }, [isDesktop]);
 
+  // Leaves its address for a relaunch, if the system kills the app in the
+  // background (src/lib/resumeSession.ts): now, and each time it goes there.
+  useEffect(() => {
+    markActiveSession(pathname);
+    const onHide = () => {
+      if (document.visibilityState === "hidden") markActiveSession(pathname);
+    };
+    document.addEventListener("visibilitychange", onHide);
+    return () => document.removeEventListener("visibilitychange", onHide);
+  }, [pathname]);
+
   // Progress beads live in the dynamic island (root layout): publish them.
   // Not on desktop, where the page shows its own exercise list.
   useEffect(() => {
@@ -128,6 +140,7 @@ export function ActiveSession({
 
   const leaveSession = useCallback(() => {
     stopRest();
+    clearActiveSession();
     showToast("Séance enregistrée");
     router.push("/workouts");
   }, [showToast, router]);
@@ -139,6 +152,8 @@ export function ActiveSession({
 
   // Only celebrate if something was actually logged; an empty session just leaves.
   function endSession() {
+    // Over, even if the app is closed during the celebration.
+    clearActiveSession();
     if (totalSets > 0) setCelebrating(true);
     else leaveSession();
   }
