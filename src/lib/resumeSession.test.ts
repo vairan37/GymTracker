@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readMarker, resumeTarget, RESUME_WINDOW_MS } from "./resumeSession";
+import { readMarker, resumeTarget, runningSessionHref, RESUME_WINDOW_MS } from "./resumeSession";
 
 const href = "/workouts/abc/active";
 const now = 1_800_000_000_000;
@@ -33,5 +33,13 @@ describe("readMarker", () => {
     expect(readMarker("{")).toBeNull();
     expect(readMarker(JSON.stringify({ href: "https://evil.example", at: 1 }))).toBeNull();
     expect(readMarker(JSON.stringify({ href }))).toBeNull();
+  });
+});
+
+describe("runningSessionHref", () => {
+  it("is the session's page while it is recent, null otherwise", () => {
+    expect(runningSessionHref({ href, at: now - 60_000 }, now)).toBe(href);
+    expect(runningSessionHref({ href, at: now - RESUME_WINDOW_MS - 1 }, now)).toBeNull();
+    expect(runningSessionHref(null, now)).toBeNull();
   });
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -16,12 +17,16 @@ export function ActiveSessionScreen() {
   const pathname = usePathname();
   const workoutId = decodeURIComponent(/^\/workouts\/([^/]+)\/active/.exec(pathname)?.[1] ?? "");
   const load = useLiveQuery(() => readActiveSession(workoutId), [workoutId]);
+  const missing = load?.status === "missing";
+  // Gone (deleted elsewhere): no island link or relaunch to it any more.
+  useEffect(() => {
+    if (missing) clearActiveSession();
+  }, [missing]);
 
   if (!load || load.status === "loading") {
     return <p className="p-6 text-center text-muted">Chargement de la séance...</p>;
   }
   if (load.status === "missing") {
-    clearActiveSession();
     return (
       <div className="p-6 text-center">
         <p className="text-muted">Cette séance n&apos;existe plus.</p>
