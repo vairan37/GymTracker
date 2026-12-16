@@ -5,6 +5,7 @@ import Link from "next/link";
 import clsx from "clsx";
 import { ArrowLeft, Check, Info, Minus, Plus, X } from "lucide-react";
 import { Dialog } from "radix-ui";
+import { useBackClose } from "@/lib/useBackClose";
 import {
   BALANCE_MAX_RATIO,
   DROP_STEP_SECONDS,
@@ -116,8 +117,10 @@ export function GoalMeter({
 /** The "i" of the page: how every figure is computed, kept out of the page itself. */
 export function SimulationHelp({ restSeconds }: { restSeconds: number }) {
   const ratio = new Intl.NumberFormat("fr-FR").format(BALANCE_MAX_RATIO);
+  const [open, setOpen] = useState(false);
+  useBackClose(open, () => setOpen(false));
   return (
-    <Dialog.Root>
+    <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger asChild>
         <button
           type="button"

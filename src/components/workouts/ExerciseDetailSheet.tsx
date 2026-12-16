@@ -5,6 +5,7 @@ import { ExerciseImage } from "@/components/exercises/ExerciseImage";
 import { CustomBadge } from "@/components/exercises/CustomBadge";
 import { ArrowLeft, Target, Dumbbell } from "lucide-react";
 import type { ExerciseDetail, ExerciseSummary } from "@/lib/types";
+import { useBackClose } from "@/lib/useBackClose";
 
 export function ExerciseDetailSheet({
   exercise,
@@ -18,6 +19,7 @@ export function ExerciseDetailSheet({
   onAction?: () => void;
   onClose: () => void;
 }) {
+  useBackClose(true, onClose);
   const [detail, setDetail] = useState<ExerciseDetail | null>(null);
   const [failed, setFailed] = useState(false);
 

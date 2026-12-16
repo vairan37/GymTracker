@@ -3,7 +3,10 @@
 import { useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
-/** The library's filters in the URL: read one, or set/clear one (same page, in a transition). */
+/**
+ * The library's filters in the URL: read one, or set/clear one (same page, in
+ * a transition). Replaced, not pushed: a search is no page to go back through.
+ */
 export function useUrlParams() {
   const router = useRouter();
   const pathname = usePathname();
@@ -18,7 +21,7 @@ export function useUrlParams() {
       next.delete(key);
     }
     startTransition(() => {
-      router.push(`${pathname}?${next.toString()}`);
+      router.replace(`${pathname}?${next.toString()}`);
     });
   }
 

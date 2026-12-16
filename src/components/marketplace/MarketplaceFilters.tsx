@@ -71,7 +71,7 @@ export function MarketplaceFilters({ layout = "bar" }: { layout?: "bar" | "colum
       {filtered && (
         <button
           type="button"
-          onClick={() => router.push(q ? `${pathname}?q=${encodeURIComponent(q)}` : pathname)}
+          onClick={() => router.replace(q ? `${pathname}?q=${encodeURIComponent(q)}` : pathname)}
           className="shrink-0 rounded-full border border-border px-3 py-2 text-sm text-muted"
         >
           Réinitialiser

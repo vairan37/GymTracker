@@ -9,6 +9,7 @@ import { parisTodayIso } from "@/lib/dates";
 import { dayLabel } from "@/lib/dayLabel";
 import { useOnlineStatus } from "@/lib/offline/useOnlineStatus";
 import { OfflineNotice } from "@/components/system/OfflineNotice";
+import { useBackClose } from "@/lib/useBackClose";
 
 /**
  * Phone « Nouvelle séance »: a bottom sheet over the page, name, day (or
@@ -17,6 +18,7 @@ import { OfflineNotice } from "@/components/system/OfflineNotice";
 export function NewWorkoutSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const online = useOnlineStatus();
   const router = useRouter();
+  useBackClose(open, () => onOpenChange(false));
   const [name, setName] = useState("");
   // Today in Paris: toISOString() would give the UTC date, i.e. yesterday
   // between midnight and 2 a.m.

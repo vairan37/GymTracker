@@ -7,6 +7,7 @@ import { useToast } from "@/components/system/ToastProvider";
 import { localDb } from "@/lib/offline/db";
 import { syncNow } from "@/lib/offline/sync";
 import type { ExerciseSummary } from "@/lib/types";
+import { useBackClose } from "@/lib/useBackClose";
 
 type Mode = "overwrite" | "keep";
 
@@ -35,6 +36,7 @@ export function ReplaceExercise({
 }) {
   const showToast = useToast();
   const [chosen, setChosen] = useState<ExerciseSummary | null>(null);
+  useBackClose(chosen != null, () => setChosen(null));
   const [busy, setBusy] = useState(false);
 
   async function replace(next: ExerciseSummary, mode: Mode) {
