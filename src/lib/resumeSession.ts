@@ -4,6 +4,7 @@
  * opening it again then loads the manifest's start_url (/workouts), not the
  * session page it was on. The session page leaves its address here while it
  * is open and when the app goes to the background; finishing it clears it.
+ * The island reads it too, to offer the way back from anywhere.
  */
 
 const STORAGE_KEY = "gymtracker:activeSession";
@@ -42,8 +43,38 @@ export function resumeTarget({
 }): string | null {
   if (!launched || !marker) return null;
   if (pathname !== START_URL || search) return null;
-  if (now - marker.at > RESUME_WINDOW_MS || marker.at > now) return null;
+  return runningSessionHref(marker, now);
+}
+
+/** The running session's page, or null: none, or left too long ago. */
+export function runningSessionHref(marker: Marker | null, now: number): string | null {
+  if (!marker || now - marker.at > RESUME_WINDOW_MS || marker.at > now) return null;
   return marker.href;
+}
+
+const listeners = new Set<() => void>();
+const emit = () => listeners.forEach((l) => l());
+
+/** Changes of the marker, in this tab and in others (storage event). */
+export function subscribeActiveSession(listener: () => void) {
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === STORAGE_KEY || e.key === null) listener();
+  };
+  listeners.add(listener);
+  window.addEventListener("storage", onStorage);
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+/** The raw marker (a string: a stable snapshot for useSyncExternalStore). */
+export function rawActiveSession(): string | null {
+  try {
+    return localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return null;
+  }
 }
 
 export function markActiveSession(href: string) {
@@ -52,6 +83,7 @@ export function markActiveSession(href: string) {
   } catch {
     // Storage full or blocked: no resume, nothing else breaks.
   }
+  emit();
 }
 
 export function clearActiveSession() {
@@ -60,6 +92,7 @@ export function clearActiveSession() {
   } catch {
     // ignore
   }
+  emit();
 }
 
 export function readActiveSessionMarker(): Marker | null {
