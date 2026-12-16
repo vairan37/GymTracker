@@ -92,7 +92,7 @@ export function FilterBar({ categories, equipments, targets }: FilterBarProps) {
         />
         {hasFilters && (
           <button
-            onClick={() => router.push(pathname)}
+            onClick={() => router.replace(pathname)}
             className={clsx(
               "shrink-0 rounded-full border border-border px-3 py-2 text-sm text-muted"
             )}

@@ -13,6 +13,7 @@ import { useMarketplaceAdd } from "@/components/marketplace/AddButton";
 import { groupLine } from "@/components/marketplace/labels";
 import type { MarketplaceCard, MarketplaceDetail } from "@/lib/server/marketplace";
 import type { ExerciseSummary } from "@/lib/types";
+import { useBackClose } from "@/lib/useBackClose";
 
 /** Marketplace exercises matching a picker's search (none while it is empty). */
 export function useMarketplaceSearch(q: string, filters: PickerFilters = NO_FILTERS) {
@@ -178,6 +179,7 @@ function MarketplacePickSheet({
   onAdd: () => void;
   onClose: () => void;
 }) {
+  useBackClose(true, onClose);
   const [detail, setDetail] = useState<MarketplaceDetail | null>(null);
   const [failed, setFailed] = useState(false);
 

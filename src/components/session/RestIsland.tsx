@@ -18,6 +18,7 @@ import {
 import { useSessionProgress, type Bead } from "@/lib/sessionProgress";
 import { useIsDesktop } from "@/lib/useIsDesktop";
 import { hideIslandOnDesk } from "@/lib/deskSession";
+import { useBackClose } from "@/lib/useBackClose";
 import { useOnlineStatus } from "@/lib/offline/useOnlineStatus";
 import { pendingCount } from "@/lib/offline/sync";
 
@@ -210,11 +211,22 @@ export function RestIsland() {
     return () => clearTimeout(id);
   }, [timer, done]);
 
+  // Fold it when the page changes (« Revenir à la séance »…): an open island
+  // holds a history entry for the back button, which belongs to this page.
+  const [shownOn, setShownOn] = useState(pathname);
+  if (shownOn !== pathname) {
+    setShownOn(pathname);
+    setExpanded(false);
+  }
+
   const beads = session && session.href === pathname && session.beads.length > 0 ? session : null;
-  if (!timer && !beads) return null;
   // Desktop session page: its own rest card and exercise list replace the
   // island. Returned after the effects, which still end the rest.
-  if (hideIslandOnDesk({ isDesktop, pathname, timerHref: timer?.href, sessionHref: session?.href })) return null;
+  const hidden =
+    (!timer && !beads) || hideIslandOnDesk({ isDesktop, pathname, timerHref: timer?.href, sessionHref: session?.href });
+  // Back button: folds the open island instead of leaving the page.
+  useBackClose(expanded && openable && !hidden, () => setExpanded(false));
+  if (hidden) return null;
 
   const value = timer ? progress(timer, now) : 0;
   // Off the session page: offer the way back to it.
