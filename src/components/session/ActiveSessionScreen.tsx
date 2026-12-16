@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import { readActiveSession } from "@/lib/offline/queries";
 import { ActiveSession } from "./ActiveSession";
+import { clearActiveSession } from "@/lib/resumeSession";
 
 /**
  * /workouts/[id]/active, rendered on the device from IndexedDB. The id comes
@@ -20,6 +21,7 @@ export function ActiveSessionScreen() {
     return <p className="p-6 text-center text-muted">Chargement de la séance...</p>;
   }
   if (load.status === "missing") {
+    clearActiveSession();
     return (
       <div className="p-6 text-center">
         <p className="text-muted">Cette séance n&apos;existe plus.</p>
