@@ -143,6 +143,16 @@ export function useIslandShown(): boolean {
 }
 
 /**
+ * Whether pages should leave room at the top for the island: shown, and not
+ * on the session page, which keeps its own room (pt-14) for the beads.
+ */
+export function useIslandRoom(): boolean {
+  const shown = useIslandShown();
+  const pathname = usePathname();
+  return shown && !/^\/workouts\/[^/]+\/active/.test(pathname);
+}
+
+/**
  * Rest countdown as a black pill at the top centre, in the spirit of a
  * "dynamic island": compact while counting, tap to expand into -15 s /
  * +15 s / Passer. Lives in the root layout so it follows the lifter across
