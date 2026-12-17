@@ -373,7 +373,7 @@ export function RestIsland() {
               <span className="absolute inset-0 animate-ping rounded-full bg-accent opacity-60 motion-reduce:hidden" />
               <span className="relative h-2 w-2 rounded-full bg-accent" />
             </span>
-            <span className="text-sm font-semibold">Séance en cours</span>
+            <span className="text-sm font-semibold">Reprendre</span>
             <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-white/60" />
             {!online && (
               <span
