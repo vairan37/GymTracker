@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ExerciseImage } from "@/components/exercises/ExerciseImage";
-import { Check, Clock, CornerDownLeft, Info, Link2, Link2Off, MoreHorizontal, Plus, Replace, X } from "lucide-react";
+import { Check, Clock, CornerDownLeft, Info, Link2, Link2Off, MoreHorizontal, Plus, Replace, StickyNote, X } from "lucide-react";
 import clsx from "clsx";
 import { useLiveQuery } from "dexie-react-hooks";
 import { localDb, liveSetLogs, type LocalSetLog } from "@/lib/offline/db";
@@ -244,6 +244,8 @@ export function SetLogger({
       userBodyWeightKg={userBodyWeightKg}
       onShowInfo={() => setInfoOpen(true)}
       onReplace={() => setReplaceOpen(true)}
+      hasNote={!!note.text}
+      onNote={note.start}
     />
   );
 
@@ -252,10 +254,7 @@ export function SetLogger({
       {desk ? (
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
-            <div className="flex min-w-0 items-center gap-2">
-              <h2 className="truncate font-heading text-2xl font-bold">{item.exercise.name}</h2>
-              {note.pencil}
-            </div>
+            <h2 className="truncate font-heading text-2xl font-bold">{item.exercise.name}</h2>
             <QuickFigures rows={rows} item={item} workoutId={workoutId} userBodyWeightKg={userBodyWeightKg} />
             {note.line && <div className="mt-0.5 flex">{note.line}</div>}
             {note.editor}
@@ -266,10 +265,7 @@ export function SetLogger({
       <div className="flex items-center gap-3 pt-1">
         <ExerciseImage src={item.exercise.image} alt="" size={48} className="h-12 w-12 shrink-0 rounded-lg object-cover bg-surface" />
         <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-center gap-1.5">
-            <p className="truncate font-semibold">{item.exercise.name}</p>
-            {note.pencil}
-          </div>
+          <p className="truncate font-semibold">{item.exercise.name}</p>
           <p className="text-sm text-muted">
             {done}/{target} série{target > 1 ? "s" : ""}
           </p>
@@ -619,6 +615,8 @@ function ExerciseMenu({
   userBodyWeightKg,
   onShowInfo,
   onReplace,
+  hasNote,
+  onNote,
 }: {
   rows: LocalSetLog[] | undefined;
   item: SessionExerciseItem;
@@ -626,7 +624,12 @@ function ExerciseMenu({
   userBodyWeightKg: number | null;
   onShowInfo: () => void;
   onReplace: () => void;
+  hasNote: boolean;
+  onNote: () => void;
 }) {
+  // The note field opens once the menu has closed: its focus going back to
+  // the ⋯ button would blur the field, which saves and closes it at once.
+  const noteRequested = useRef(false);
   const { figures, hasHistory } = useQuickFigures(rows, item, workoutId, userBodyWeightKg);
 
   return (
@@ -640,7 +643,15 @@ function ExerciseMenu({
           <MoreHorizontal className="h-5 w-5" />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
+      <DropdownMenuContent
+        align="end"
+        onCloseAutoFocus={(e) => {
+          if (!noteRequested.current) return;
+          noteRequested.current = false;
+          e.preventDefault();
+          onNote();
+        }}
+      >
         {hasHistory ? (
           <p className="whitespace-nowrap px-2 py-1.5 text-xs text-muted tabular-nums">
             {figures.map((f, i) => (
@@ -669,6 +680,9 @@ function ExerciseMenu({
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={onShowInfo}>
           <Info /> Infos sur l&apos;exercice
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => (noteRequested.current = true)}>
+          <StickyNote /> {hasNote ? "Modifier ma note" : "Ajouter une note"}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

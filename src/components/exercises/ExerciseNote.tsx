@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import clsx from "clsx";
-import { Pencil } from "lucide-react";
+import { Plus, StickyNote } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { localDb } from "@/lib/offline/db";
 import { setExerciseNote } from "@/lib/offline/writes";
@@ -11,24 +11,24 @@ import { EXERCISE_NOTE_MAX } from "@/lib/sync/protocol";
 /**
  * The user's own note on an exercise (machine settings…), read from and
  * written to the device (synced like the sets, offline included). Returns
- * the pieces for the caller to place: the pencil next to the name while
- * there is no note, the muted line under it once there is one, and the
- * field that replaces the line while editing.
+ * the pieces for the caller to place: a muted « + Note » while there is no
+ * note (or `start`, from a menu), the muted line under the name once there
+ * is one, and the field that replaces it while editing. Never a pencil next
+ * to the name: it reads as renaming the exercise.
  */
 export function useExerciseNote(exerciseId: string) {
   const text = useLiveQuery(async () => (await localDb.exerciseNotes.get(exerciseId))?.text ?? "", [exerciseId], "");
   const [editing, setEditing] = useState(false);
   const start = () => setEditing(true);
 
-  const pencil =
+  const add =
     !text && !editing ? (
       <button
         type="button"
         onClick={start}
-        aria-label="Ajouter une note"
-        className="-m-1.5 shrink-0 rounded-full p-1.5 text-muted active:bg-border"
+        className="flex items-center gap-0.5 text-xs text-muted active:opacity-70"
       >
-        <Pencil className="h-3.5 w-3.5" />
+        <Plus aria-hidden className="h-3 w-3" /> Note
       </button>
     ) : null;
 
@@ -40,7 +40,7 @@ export function useExerciseNote(exerciseId: string) {
         aria-label={`Ma note : ${text}. Modifier`}
         className="flex max-w-full min-w-0 items-center gap-1 text-left text-xs text-muted active:opacity-70"
       >
-        <Pencil aria-hidden className="h-3 w-3 shrink-0" />
+        <StickyNote aria-hidden className="h-3 w-3 shrink-0" />
         <span className="truncate">{text}</span>
       </button>
     ) : null;
@@ -55,7 +55,7 @@ export function useExerciseNote(exerciseId: string) {
     />
   ) : null;
 
-  return { text, editing, start, pencil, line, editor };
+  return { text, editing, start, add, line, editor };
 }
 
 /** Saved when it loses the focus; Escape cancels. */
@@ -100,7 +100,7 @@ export function ExerciseNoteSection({ exerciseId, className }: { exerciseId: str
           onClick={note.start}
           className="flex w-full min-w-0 items-start gap-2 rounded-xl border border-border bg-surface px-3 py-2.5 text-left text-sm active:bg-border"
         >
-          <Pencil aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted" />
+          <StickyNote aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted" />
           {note.text ? (
             <span className="min-w-0 whitespace-pre-line break-words">{note.text}</span>
           ) : (

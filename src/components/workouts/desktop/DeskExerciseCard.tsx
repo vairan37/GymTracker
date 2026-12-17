@@ -57,14 +57,11 @@ export function DeskExerciseCard({
         className="h-11 w-11 rounded-[10px] bg-panel object-cover"
       />
       <div className="min-w-0">
-        <div className="flex min-w-0 items-center gap-1.5">
-          <b className="block truncate">{item.exercise.name}</b>
-          {note.pencil}
-        </div>
+        <b className="block truncate">{item.exercise.name}</b>
         <small className="block truncate text-[11px] text-muted">
           {item.exercise.target} · {item.exercise.equipment}
         </small>
-        {note.line && <div className="flex">{note.line}</div>}
+        {(note.line ?? note.add) && <div className="flex">{note.line ?? note.add}</div>}
         {note.editor}
       </div>
       <button
