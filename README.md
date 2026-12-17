@@ -157,5 +157,6 @@ npm run release -- minor --ci   # version, changelog et tag
 
 ## Licences
 
+- **Code de l'application** : licence MIT, voir [`LICENSE`](LICENSE).
 - **Catalogue d'exercices** (`data/exercises.json`) : issu de [hasaneyldrm/exercises-dataset](https://github.com/hasaneyldrm/exercises-dataset), sous licence MIT (texte complet dans [`data/LICENSE`](data/LICENSE)).
 - **Images et animations des exercices** : © Gym visual — https://gymvisual.com/, hors licence MIT. Conditions dans [`data/MEDIA_ATTRIBUTION.md`](data/MEDIA_ATTRIBUTION.md).
