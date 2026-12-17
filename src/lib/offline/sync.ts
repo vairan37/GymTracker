@@ -8,6 +8,8 @@ import {
   type OutboxEntry,
 } from "./db";
 import { warmOfflinePages } from "./warmPages";
+import { clearActiveSession } from "@/lib/resumeSession";
+import { stopRest } from "@/lib/restTimer";
 import { SLOW_SYNC_MS, SYNC_TIMEOUT_MS, markNetworkOk, markNetworkSlow } from "./network";
 import {
   SYNC_MAX_OPS,
@@ -108,6 +110,9 @@ async function syncRound(forceFull: boolean) {
       // Session expired: the proxy redirects to /login (or the route answers 401).
       if (res.status === 401 || res.redirected || !res.headers.get("content-type")?.includes("json")) {
         setStatus({ state: "unauthorized" });
+        // Signed out: no island back to the session, nor its rest timer.
+        clearActiveSession();
+        stopRest();
         return;
       }
       if (res.status === 409) {

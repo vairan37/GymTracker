@@ -1,5 +1,6 @@
 import Link from "next/link";
 import clsx from "clsx";
+import { ForgetRunningSession } from "./ForgetRunningSession";
 
 const HEAT_LEVELS = ["bg-white/10", "bg-white/25", "bg-white/45", "bg-white/75"];
 
@@ -75,6 +76,7 @@ function AuthTabs({ mode }: { mode: "login" | "signup" }) {
 export function AuthLayout({ mode, children }: { mode: "login" | "signup"; children: React.ReactNode }) {
   return (
     <div className="lg:grid lg:min-h-[calc(100dvh-2rem)] lg:grid-cols-2 lg:gap-4 lg:p-4">
+      <ForgetRunningSession />
       <AuthHero />
       <div className="lg:flex lg:items-center lg:justify-center lg:py-8">
         <div className="lg:w-full lg:max-w-sm">
