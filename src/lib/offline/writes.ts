@@ -26,7 +26,14 @@ import { opKey, type SyncOpKind } from "@/lib/sync/protocol";
  * Nothing waits for the network.
  */
 
-const tables = () => [localDb.workouts, localDb.workoutExercises, localDb.setLogs, localDb.outbox, localDb.meta];
+const tables = () => [
+  localDb.workouts,
+  localDb.workoutExercises,
+  localDb.setLogs,
+  localDb.exerciseNotes,
+  localDb.outbox,
+  localDb.meta,
+];
 
 async function enqueue(ops: { kind: SyncOpKind; id: string; workoutExerciseId?: string }[]) {
   const userId = (await getMeta("userId")) ?? null;
@@ -165,5 +172,18 @@ export function setTemplateOrder(ids: readonly string[]) {
         await enqueue([{ kind: "workout.put", id }]);
       }
     }
+  });
+}
+
+// ── Exercise notes ────────────────────────────────────────────────────────
+
+/** Saves the user's note on an exercise; an empty text clears it. */
+export function setExerciseNote(exerciseId: string, text: string) {
+  return localWrite(async () => {
+    const trimmed = text.trim();
+    const stored = await localDb.exerciseNotes.get(exerciseId);
+    if ((stored?.text ?? "") === trimmed) return;
+    await localDb.exerciseNotes.put({ exerciseId, text: trimmed });
+    await enqueue([{ kind: "exerciseNote.put", id: exerciseId }]);
   });
 }

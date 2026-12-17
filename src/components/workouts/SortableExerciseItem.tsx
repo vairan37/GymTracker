@@ -1,6 +1,7 @@
 "use client";
 
 import { ExerciseImage } from "@/components/exercises/ExerciseImage";
+import { useExerciseNote } from "@/components/exercises/ExerciseNote";
 import { GripVertical, X } from "lucide-react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -19,6 +20,7 @@ export function SortableExerciseItem({
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: item.id });
+  const note = useExerciseNote(item.exercise.id);
 
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -44,7 +46,12 @@ export function SortableExerciseItem({
       </button>
       <ExerciseImage src={item.exercise.image} alt="" size={48} className="h-12 w-12 shrink-0 rounded-lg object-cover bg-background" />
       <div className="min-w-0 flex-1">
-        <p className="truncate font-medium">{item.exercise.name}</p>
+        <div className="flex min-w-0 items-center gap-1.5">
+          <p className="truncate font-medium">{item.exercise.name}</p>
+          {note.pencil}
+        </div>
+        {note.line && <div className="flex">{note.line}</div>}
+        {note.editor}
         <SetPlanControls item={item} onPlanChange={onPlanChange} />
       </div>
       <button

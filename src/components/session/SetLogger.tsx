@@ -20,6 +20,7 @@ import {
 } from "@/lib/sets";
 import { Stepper } from "@/components/ui/Stepper";
 import { ExerciseDetailSheet } from "@/components/workouts/ExerciseDetailSheet";
+import { useExerciseNote } from "@/components/exercises/ExerciseNote";
 import { startRest } from "@/lib/restTimer";
 import { useToast } from "@/components/system/ToastProvider";
 import { composerDefaults, type DraftStep } from "@/lib/prefill";
@@ -228,6 +229,9 @@ export function SetLogger({
     });
   }
 
+  // The user's note (machine settings…): a muted line under the name.
+  const note = useExerciseNote(item.exercise.id);
+
   const done = sets.length;
   const target = item.plannedSets;
   const slots = Math.max(target, done);
@@ -248,8 +252,13 @@ export function SetLogger({
       {desk ? (
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
-            <h2 className="truncate font-heading text-2xl font-bold">{item.exercise.name}</h2>
+            <div className="flex min-w-0 items-center gap-2">
+              <h2 className="truncate font-heading text-2xl font-bold">{item.exercise.name}</h2>
+              {note.pencil}
+            </div>
             <QuickFigures rows={rows} item={item} workoutId={workoutId} userBodyWeightKg={userBodyWeightKg} />
+            {note.line && <div className="mt-0.5 flex">{note.line}</div>}
+            {note.editor}
           </div>
           {menu}
         </div>
@@ -257,14 +266,19 @@ export function SetLogger({
       <div className="flex items-center gap-3 pt-1">
         <ExerciseImage src={item.exercise.image} alt="" size={48} className="h-12 w-12 shrink-0 rounded-lg object-cover bg-surface" />
         <div className="min-w-0 flex-1">
-          <p className="truncate font-semibold">{item.exercise.name}</p>
+          <div className="flex min-w-0 items-center gap-1.5">
+            <p className="truncate font-semibold">{item.exercise.name}</p>
+            {note.pencil}
+          </div>
           <p className="text-sm text-muted">
             {done}/{target} série{target > 1 ? "s" : ""}
           </p>
+          {note.line && <div className="flex">{note.line}</div>}
         </div>
         {menu}
       </div>
       )}
+      {!desk && note.editor}
       {infoOpen && <ExerciseDetailSheet exercise={item.exercise} onClose={() => setInfoOpen(false)} />}
       {replaceOpen && (
         <ReplaceExercise

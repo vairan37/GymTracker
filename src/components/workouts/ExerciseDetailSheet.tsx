@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ExerciseImage } from "@/components/exercises/ExerciseImage";
 import { CustomBadge } from "@/components/exercises/CustomBadge";
+import { ExerciseNoteSection } from "@/components/exercises/ExerciseNote";
 import { ArrowLeft, Target, Dumbbell } from "lucide-react";
 import type { ExerciseDetail, ExerciseSummary } from "@/lib/types";
 import { useBackClose } from "@/lib/useBackClose";
@@ -89,6 +90,8 @@ export function ExerciseDetailSheet({
                 Muscles secondaires : {secondaryMuscles.join(", ")}
               </p>
             )}
+
+            <ExerciseNoteSection exerciseId={exercise.id} className="mt-4" />
 
             {steps.length > 0 && (
               <div className="mt-5">

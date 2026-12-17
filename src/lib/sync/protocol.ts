@@ -52,12 +52,19 @@ export const setLogDataSchema = z.object({
   createdAt: iso,
 });
 
+/** The user's own note on an exercise; "" = no note. Its op id is the exerciseId. */
+export const EXERCISE_NOTE_MAX = 1000;
+export const exerciseNoteDataSchema = z.object({
+  text: z.string().max(EXERCISE_NOTE_MAX),
+});
+
 const stamp = { id, clientUpdatedAt: iso };
 
 export const syncOpSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("workout.put"), ...stamp, data: workoutDataSchema }),
   z.object({ kind: z.literal("workoutExercise.put"), ...stamp, data: workoutExerciseDataSchema }),
   z.object({ kind: z.literal("setLog.put"), ...stamp, data: setLogDataSchema }),
+  z.object({ kind: z.literal("exerciseNote.put"), ...stamp, data: exerciseNoteDataSchema }),
   z.object({ kind: z.literal("workout.delete"), ...stamp }),
   z.object({ kind: z.literal("workoutExercise.delete"), ...stamp }),
   // The set's workout exercise travels along: its sets are renumbered together.
@@ -91,6 +98,7 @@ export function opKey(op: Pick<SyncOp, "kind" | "id">): string {
 export type SyncedWorkout = WorkoutData & { id: string; updatedAt: string | null };
 export type SyncedWorkoutExercise = WorkoutExerciseData & { id: string; updatedAt: string | null };
 export type SyncedSetLog = SetLogData & { clientId: string; updatedAt: string | null };
+export type SyncedExerciseNote = { exerciseId: string; text: string };
 
 /** What the device keeps of an exercise used in the user's workouts. */
 export type SyncedExercise = {
@@ -129,6 +137,7 @@ export type SyncResponse = {
   workoutExercises: SyncedWorkoutExercise[];
   setLogs: SyncedSetLog[];
   exercises: SyncedExercise[];
+  exerciseNotes: SyncedExerciseNote[];
   tombstones: { entity: "workout" | "workoutExercise" | "setLog"; entityId: string }[];
   prefs: SyncedPrefs;
 };

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { localDb } from "./db";
 import { applyResponse, syncNow, syncStatus, takeBatch } from "./sync";
 import { SYNC_TIMEOUT_MS, isNetworkSlow, markNetworkOk } from "./network";
-import { logSetGroup, startSessionFrom, deleteWorkout, updateSet } from "./writes";
+import { logSetGroup, startSessionFrom, deleteWorkout, updateSet, setExerciseNote } from "./writes";
 import type { OutboxEntry } from "./db";
 import type { SyncResponse } from "@/lib/sync/protocol";
 
@@ -19,6 +19,7 @@ function response(partial: Partial<SyncResponse> = {}): SyncResponse {
     workoutExercises: [],
     setLogs: [],
     exercises: [],
+    exerciseNotes: [],
     tombstones: [],
     prefs,
     ...partial,
@@ -130,6 +131,31 @@ describe("applyResponse", () => {
     expect((await localDb.workouts.get("t1"))?.name).toBe("Push v2");
     expect(await localDb.workouts.get(id)).toBeDefined();
     expect(await localDb.workoutExercises.get("twe1")).toBeUndefined();
+  });
+});
+
+describe("exercise notes", () => {
+  it("saves a note locally and queues it once, an unchanged save queues nothing", async () => {
+    await setExerciseNote("ex-1", " Cran 4 ");
+    expect(await localDb.exerciseNotes.get("ex-1")).toEqual({ exerciseId: "ex-1", text: "Cran 4" });
+    await localDb.outbox.clear();
+    await setExerciseNote("ex-1", "Cran 4");
+    expect(await localDb.outbox.count()).toBe(0);
+  });
+
+  it("keeps a pending note over the server's, takes the server's otherwise", async () => {
+    await setExerciseNote("ex-1", "Local");
+    await applyResponse(response({ exerciseNotes: [{ exerciseId: "ex-1", text: "Serveur" }, { exerciseId: "ex-2", text: "Autre" }] }), []);
+    expect((await localDb.exerciseNotes.get("ex-1"))?.text).toBe("Local");
+    expect((await localDb.exerciseNotes.get("ex-2"))?.text).toBe("Autre");
+  });
+
+  it("a full resync drops synced notes the server no longer has, keeps pending ones", async () => {
+    await localDb.exerciseNotes.put({ exerciseId: "ex-9", text: "Effacée ailleurs" });
+    await setExerciseNote("ex-1", "En attente");
+    await applyResponse(response({ full: true }), []);
+    expect(await localDb.exerciseNotes.get("ex-9")).toBeUndefined();
+    expect((await localDb.exerciseNotes.get("ex-1"))?.text).toBe("En attente");
   });
 });
 
