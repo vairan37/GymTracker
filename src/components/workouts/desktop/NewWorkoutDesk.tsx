@@ -19,6 +19,7 @@ import { mergePickerResults, pickerLimit } from "@/lib/pickerResults";
 import { NO_FILTERS, pickerFilterParams, type PickerFilters } from "@/lib/pickerFilters";
 import { PickerFilterBar } from "../PickerFilterBar";
 import { QuickCreateExercise, QuickCreateRow } from "../QuickCreateExercise";
+import type { CreateWorkoutInput, CreateWorkoutResponse } from "@/lib/workoutModel";
 
 const equipmentLabel = (equipment: string) =>
   EQUIPMENT_GROUPS.find((g) => g.key === equipmentGroupOf(equipment))?.label ?? equipment;
@@ -103,11 +104,12 @@ export function NewWorkoutDesk() {
     setError(null);
     let id: string;
     try {
-      const { workout } = await post("/api/workouts", {
+      const body: CreateWorkoutInput = {
         name: name.trim(),
         isTemplate,
         date: isTemplate ? null : new Date(date).toISOString(),
-      });
+      };
+      const { workout }: CreateWorkoutResponse = await post("/api/workouts", body);
       id = workout.id;
     } catch {
       setError("Impossible de créer la séance. Réessaie.");

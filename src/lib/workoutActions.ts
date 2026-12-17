@@ -1,9 +1,10 @@
 // Workout actions shared by the phone and desktop views (browser only).
 import { deleteWorkout, setTemplateOrder } from "@/lib/offline/writes";
 import { syncNow } from "@/lib/offline/sync";
+import type { WorkoutSummary } from "@/lib/workoutModel";
 
 /** Asks, then deletes (on the device, synced later). True when the workout is gone. */
-export async function confirmAndDeleteWorkout(w: { id: string; name: string; isTemplate: boolean }): Promise<boolean> {
+export async function confirmAndDeleteWorkout(w: WorkoutSummary): Promise<boolean> {
   const label = w.isTemplate ? "ce template" : "cette séance";
   if (!window.confirm(`Supprimer ${label} "${w.name}" ? C'est définitif.`)) return false;
   await deleteWorkout(w.id);

@@ -8,6 +8,7 @@ import { pickSetPlan, type SetPlan } from "@/lib/sets";
 import { confirmAndDeleteWorkout, duplicateAsTemplate } from "@/lib/workoutActions";
 import type { WorkoutEditorData } from "./WorkoutEditor";
 import { openSession, startSession } from "@/lib/offline/startSession";
+import type { UpdateWorkoutInput } from "@/lib/workoutModel";
 
 /** The workout editor's state and server calls, shared by the phone and desktop editors. */
 export function useWorkoutEditor(workout: WorkoutEditorData) {
@@ -22,10 +23,11 @@ export function useWorkoutEditor(workout: WorkoutEditorData) {
     const trimmed = next.trim();
     if (!trimmed || trimmed === name) return;
     setName(trimmed);
+    const patch: UpdateWorkoutInput = { name: trimmed };
     await fetch(`/api/workouts/${workout.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: trimmed }),
+      body: JSON.stringify(patch),
     });
   }
 
