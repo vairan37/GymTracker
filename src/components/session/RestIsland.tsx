@@ -120,6 +120,9 @@ function Beads({ beads, selected, onSelect }: { beads: Bead[]; selected: number;
   );
 }
 
+/** Signed out there: never an island (see ForgetRunningSession). */
+const isAuthPage = (pathname: string) => pathname === "/login" || pathname === "/signup";
+
 /** The running session's page when it is not this one: the island links to it. */
 function useSessionElsewhere(pathname: string): string | null {
   const href = useRunningSessionHref();
@@ -138,6 +141,7 @@ export function useIslandShown(): boolean {
   const isDesktop = useIsDesktop();
   const elsewhere = useSessionElsewhere(pathname);
   const beads = !!session && session.href === pathname && session.beads.length > 0;
+  if (isAuthPage(pathname)) return false;
   if (!timer && !beads && !elsewhere) return false;
   return !hideIslandOnDesk({ isDesktop, pathname, timerHref: timer?.href, sessionHref: session?.href });
 }
@@ -244,7 +248,9 @@ export function RestIsland() {
   // Desktop session page: its own rest card and exercise list replace the
   // island. Returned after the effects, which still end the rest.
   const hidden =
-    (!timer && !beads && !elsewhere) || hideIslandOnDesk({ isDesktop, pathname, timerHref: timer?.href, sessionHref: session?.href });
+    isAuthPage(pathname) ||
+    (!timer && !beads && !elsewhere) ||
+    hideIslandOnDesk({ isDesktop, pathname, timerHref: timer?.href, sessionHref: session?.href });
   // Back button: folds the open island instead of leaving the page.
   useBackClose(expanded && openable && !hidden, () => setExpanded(false));
   if (hidden) return null;

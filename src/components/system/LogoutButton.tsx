@@ -4,6 +4,7 @@ import { signOut } from "next-auth/react";
 import { clearLocalData, pendingCount, syncNow } from "@/lib/offline/sync";
 import { clearUserCaches } from "@/lib/offline/cacheNames";
 import { clearActiveSession } from "@/lib/resumeSession";
+import { stopRest } from "@/lib/restTimer";
 
 export function LogoutButton() {
   async function logout() {
@@ -22,6 +23,8 @@ export function LogoutButton() {
     // End the session first, so nothing re-caches this account's pages
     // after the caches are cleared. Offline the request fails: the local
     // data is cleared anyway.
+    // While still signed in: the rest notification is cancelled on the server too.
+    stopRest();
     await signOut({ redirect: false }).catch(() => {});
     // The next account on this device must never see this one's data.
     await Promise.all([clearLocalData().catch(() => {}), clearUserCaches().catch(() => {})]);
