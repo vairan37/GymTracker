@@ -8,6 +8,7 @@ import { publicationStatus } from "@/lib/server/marketplace";
 import { PublicationLine, PublishButton } from "@/components/marketplace/usePublish";
 import { ExerciseImage } from "@/components/exercises/ExerciseImage";
 import { CustomBadge } from "@/components/exercises/CustomBadge";
+import { ExerciseNoteSection } from "@/components/exercises/ExerciseNote";
 import { CustomExerciseActions } from "@/components/exercises/CustomExerciseActions";
 import { LibraryDesk } from "@/components/exercises/desktop/LibraryDesk";
 import { loadExerciseLibrary } from "@/lib/server/exerciseLibrary";
@@ -81,6 +82,8 @@ export default async function ExerciseDetailPage({
               Muscles secondaires : {secondaryMuscles.join(", ")}
             </p>
           )}
+
+          <ExerciseNoteSection exerciseId={exercise.id} className="mt-4" />
 
           {steps.length > 0 && (
             <div className="mt-5">

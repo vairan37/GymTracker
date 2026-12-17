@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight, X } from "lucide-react";
 import { DeskCard } from "@/components/desktop/DeskCard";
 import { ExerciseImage } from "@/components/exercises/ExerciseImage";
+import { ExerciseNoteSection } from "@/components/exercises/ExerciseNote";
 import { CustomBadge } from "@/components/exercises/CustomBadge";
 import { CustomExerciseActions } from "@/components/exercises/CustomExerciseActions";
 import { formatLoad } from "@/components/stats/format";
@@ -95,6 +96,7 @@ export function ExerciseSheet({
           Secondaires : {detail.secondaryMuscles.join(", ")}
         </p>
       )}
+      <ExerciseNoteSection key={detail.id} exerciseId={detail.id} className="mt-3" />
       <div className="mt-3 grid grid-cols-3 gap-1.5">
         <Figure
           label="Record"

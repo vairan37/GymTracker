@@ -35,6 +35,7 @@ model User {
   pushSubscriptions PushSubscription[]
   exerciseReports   ExerciseReport[]
   tombstones        Tombstone[]
+  exerciseNotes     ExerciseNote[]
 }
 
 model Exercise {
@@ -61,6 +62,7 @@ model Exercise {
   deletedAt          DateTime?
 
   workoutExercises WorkoutExercise[]
+  notes            ExerciseNote[]
 
   @@index([ownerId])
   @@index([category])
@@ -206,6 +208,25 @@ model SetLog {
   @@unique([workoutExerciseId, setNumber, dropIndex])
   @@index([workoutExerciseId])
   @@index([updatedAt])
+}
+
+/// A user's own note on an exercise (machine settings…), never shown to
+/// anyone else. One per user and exercise; an empty text is "no note" (kept
+/// as a row, so clearing it reaches the other devices without a tombstone).
+model ExerciseNote {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exerciseId String
+  exercise   Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+  text       String
+  // Offline sync (see src/lib/server/sync.ts): updatedAt is the pull cursor,
+  // clientUpdatedAt the device time of the edit ("last write wins").
+  updatedAt       DateTime @updatedAt
+  clientUpdatedAt DateTime
+
+  @@unique([userId, exerciseId])
+  @@index([userId, updatedAt])
 }
 
 /// A deleted Workout, WorkoutExercise or SetLog, so the deletion reaches the

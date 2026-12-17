@@ -174,7 +174,7 @@ export function pushableEntries(userId: string | null) {
   return localDb.outbox.filter((e) => e.userId === null || e.userId === userId).toArray();
 }
 
-const KIND_ORDER: Record<string, number> = { workout: 0, workoutExercise: 1, setLog: 2 };
+const KIND_ORDER: Record<string, number> = { workout: 0, workoutExercise: 1, setLog: 2, exerciseNote: 3 };
 
 /**
  * Up to SYNC_MAX_OPS entries; the sets of one workout exercise always travel
@@ -223,7 +223,13 @@ async function toOps(batch: OutboxEntry[]): Promise<SyncOp[]> {
       case "setLog.delete":
         ops.push({ kind: e.kind, ...stamp, workoutExerciseId: e.workoutExerciseId ?? "" });
         break;
-      default:
+      case "exerciseNote.put": {
+        const n = await localDb.exerciseNotes.get(e.id);
+        ops.push({ kind: e.kind, ...stamp, data: { text: n?.text ?? "" } });
+        break;
+      }
+      case "workout.delete":
+      case "workoutExercise.delete":
         ops.push({ kind: e.kind, ...stamp });
     }
   }
@@ -274,6 +280,7 @@ export async function applyResponse(data: SyncResponse, batch: OutboxEntry[]) {
       await localDb.workoutExercises.filter((r) => free(`workoutExercise:${r.id}`)).delete();
       await localDb.setLogs.filter((r) => free(`setLog:${r.clientId}`)).delete();
       await localDb.exercises.clear();
+      await localDb.exerciseNotes.filter((r) => free(`exerciseNote:${r.exerciseId}`)).delete();
     }
 
     // 3. Deletions made elsewhere win over anything pending here.
@@ -309,6 +316,7 @@ export async function applyResponse(data: SyncResponse, batch: OutboxEntry[]) {
       await localDb.setLogs.where("clientId").equals(key.slice(7)).modify({ syncedAt: now });
     }
     await localDb.exercises.bulkPut(data.exercises);
+    await localDb.exerciseNotes.bulkPut(data.exerciseNotes.filter((n) => free(`exerciseNote:${n.exerciseId}`)));
 
     await localDb.meta.bulkPut([
       { key: "userId", value: data.userId },
