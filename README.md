@@ -154,3 +154,8 @@ Le déploiement se fait sur Vercel à partir de la branche `main` (la branche `d
 npx tsx --env-file=<fichier .env de la base cible> scripts/migrate-remote.ts <nom_de_migration>
 npm run release -- minor --ci   # version, changelog et tag
 ```
+
+## Licences
+
+- **Catalogue d'exercices** (`data/exercises.json`) : issu de [hasaneyldrm/exercises-dataset](https://github.com/hasaneyldrm/exercises-dataset), sous licence MIT (texte complet dans [`data/LICENSE`](data/LICENSE)).
+- **Images et animations des exercices** : © Gym visual — https://gymvisual.com/, hors licence MIT. Conditions dans [`data/MEDIA_ATTRIBUTION.md`](data/MEDIA_ATTRIBUTION.md).
