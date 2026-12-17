@@ -31,6 +31,12 @@ export type PublishResult =
  * Lists the user's own exercise on the marketplace. A name close to the
  * catalogue or to another user's listed exercise is only a warning: the
  * caller confirms with `force`.
+ *
+ * @param opts.force - Publish despite a similar name (the user confirmed).
+ * @returns `ok: true` when listed (or already listed); otherwise the reason
+ *   it can't be, for the UI to explain: a copy, a URL image, no display name,
+ *   the publication limit, or a similar name to confirm with `force`.
+ * @throws If `userId` has no user row (Prisma `findUniqueOrThrow`).
  */
 export async function publishExercise(
   prisma: PrismaClient,
@@ -318,6 +324,13 @@ export type AddResult =
  * Copies a listed exercise into the user's library as their own custom
  * exercise (sourceId → the original), under `name` when given. A name close
  * to one the user already has asks for another, before any image is copied.
+ *
+ * @param opts.name - The name to save the copy under, when the user renamed
+ *   it after a `similar` answer; the original name otherwise.
+ * @param opts.copyImage - Duplicates an uploaded image so the copy survives
+ *   the author deleting theirs (injected: tests don't touch Blob storage).
+ * @returns The new exercise's id, or why nothing was added. `similar` comes
+ *   with the clashing name, `invalid_name` with the validation message.
  */
 export async function addFromMarketplace(
   prisma: PrismaClient,

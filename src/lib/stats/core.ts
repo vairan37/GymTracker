@@ -40,6 +40,10 @@ export function isBodyweightRow(row: Pick<UserSetLogRow, "equipment">): boolean 
  * bodyweight exercise logged before/without a profile body weight — the
  * user's current body weight as a stand-in, so tonnage/PR/progress
  * calculations count it instead of silently treating it as zero load.
+ *
+ * @param userBodyWeightKg - From the profile; `null` when never filled in.
+ * @returns Kilograms, or `null` when the load is unknown (no weight logged,
+ *   and not a bodyweight exercise or no body weight in the profile).
  */
 export function effectiveWeight(
   row: Pick<UserSetLogRow, "weight" | "equipment">,
@@ -140,7 +144,16 @@ export function activeWeeks(sessionDays: Date[], since: Date, today: Date): { ac
   return { active, total: Math.max(1, total) };
 }
 
-/** Estimated one-rep max (Epley): weight × (1 + reps / 30). */
+/**
+ * Estimated one-rep max (Epley formula): weight × (1 + reps / 30). Lets sets
+ * of different rep counts be compared on one progression curve.
+ *
+ * @param weight - Load lifted, in kg.
+ * @param reps - Repetitions done with it.
+ * @returns The estimated max for a single repetition, in kg.
+ * @example
+ * epleyOneRepMax(100, 6); // 120
+ */
 export function epleyOneRepMax(weight: number, reps: number): number {
   return weight * (1 + reps / 30);
 }

@@ -26,7 +26,18 @@ type OpOf<K extends SyncOp["kind"]> = Extract<SyncOp, { kind: K }>;
 
 const newer = (stored: Date | null, incoming: string) => stored != null && stored > new Date(incoming);
 
-/** Applies the outbox, then reads what changed since `since`. Every query is scoped to `userId`. */
+/**
+ * Applies the device's outbox, then reads what changed since its cursor.
+ * Every query is scoped to `userId`.
+ *
+ * @param userId - The session's user; never the one in the request body.
+ * @param request - The device's pending ops and its cursor: `since: null`
+ *   asks for everything (first sync, or after a local schema change).
+ * @param now - Server clock, injectable so tests can pin the cursor.
+ * @returns The changes to apply on the device, or `null` when `userId` no
+ *   longer exists in the database (deleted account, or a session from another
+ *   database): the route answers 401 and the app shows « Session expirée ».
+ */
 export async function runSync(
   prisma: PrismaClient,
   userId: string,
