@@ -176,14 +176,31 @@ self.addEventListener("activate", (event) => {
 // shows even with the screen off or another app in front.
 type RestPushPayload = { title: string; body: string; url: string; tag: string };
 
+/** Whether a push message's JSON is the payload sent by the server. */
+function isRestPushPayload(value: unknown): value is RestPushPayload {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "title" in value &&
+    typeof value.title === "string" &&
+    "body" in value &&
+    typeof value.body === "string" &&
+    "url" in value &&
+    typeof value.url === "string" &&
+    "tag" in value &&
+    typeof value.tag === "string"
+  );
+}
+
 self.addEventListener("push", (event) => {
-  let data: RestPushPayload | null = null;
+  let json: unknown = null;
   try {
-    data = event.data?.json() as RestPushPayload;
+    json = event.data?.json();
   } catch {
-    data = null;
+    json = null;
   }
-  if (!data) return;
+  if (!isRestPushPayload(json)) return;
+  const data = json;
   const options: NotificationOptions & { vibrate?: number[]; renotify?: boolean } = {
     body: data.body,
     tag: data.tag,
@@ -199,7 +216,9 @@ self.addEventListener("push", (event) => {
 // Tap on the notification: back to the session, reusing an open window.
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const path = (event.notification.data as { url?: string } | null)?.url ?? "/workouts";
+  const data: unknown = event.notification.data;
+  const url = typeof data === "object" && data !== null && "url" in data ? data.url : undefined;
+  const path = typeof url === "string" ? url : "/workouts";
   const target = new URL(path.startsWith("/") ? path : "/workouts", self.location.origin).href;
   event.waitUntil(
     (async () => {

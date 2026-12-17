@@ -41,7 +41,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       return token;
     },
     session({ session, token }) {
-      if (session.user) session.user.id = token.id as string;
+      if (session.user && typeof token.id === "string") session.user.id = token.id;
       return session;
     },
   },

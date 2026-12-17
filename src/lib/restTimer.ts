@@ -67,10 +67,12 @@ function read(): RestTimer | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
-    const t = JSON.parse(raw) as RestTimer;
+    const t: unknown = JSON.parse(raw);
+    if (typeof t !== "object" || t === null || !("endAt" in t) || !("duration" in t)) return null;
     if (typeof t.endAt !== "number" || typeof t.duration !== "number") return null;
+    const href = "href" in t ? t.href : undefined;
     // Only ever an in-app path, never something to navigate off-site with.
-    return { endAt: t.endAt, duration: t.duration, href: typeof t.href === "string" && t.href.startsWith("/") ? t.href : undefined };
+    return { endAt: t.endAt, duration: t.duration, href: typeof href === "string" && href.startsWith("/") ? href : undefined };
   } catch {
     return null;
   }

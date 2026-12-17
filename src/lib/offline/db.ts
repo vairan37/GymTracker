@@ -18,7 +18,7 @@ export type LocalWorkout = Omit<SyncedWorkout, "updatedAt">;
 export type LocalWorkoutExercise = Omit<SyncedWorkoutExercise, "updatedAt">;
 export type LocalExercise = SyncedExercise;
 
-export type LocalSetLog = {
+export interface LocalSetLog {
   clientId: string;
   workoutId: string;
   workoutExerciseId: string;
@@ -39,7 +39,7 @@ export type LocalSetLog = {
   syncedAt: string | null;
   /** Rows from before Dexie v5 only (deletions now remove the row). */
   deleted?: boolean;
-};
+}
 
 /**
  * One row written here and not yet acknowledged by the server. Keyed by
@@ -47,7 +47,7 @@ export type LocalSetLog = {
  * a deletion replaces a pending put. A put's data is read from its table
  * when the outbox is pushed, so it always carries the latest values.
  */
-export type OutboxEntry = {
+export interface OutboxEntry {
   key: string;
   kind: SyncOpKind;
   id: string;
@@ -57,7 +57,7 @@ export type OutboxEntry = {
   workoutExerciseId?: string;
   /** The account the edit was made under; null for rows queued before v5. */
   userId: string | null;
-};
+}
 
 /** Small key/value table: sync cursor, account, preferences. */
 type MetaValues = {

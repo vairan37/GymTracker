@@ -41,7 +41,17 @@ function tolerance(a: string, b: string): number {
   return Math.max(1, Math.floor(Math.max(a.length, b.length) / 8));
 }
 
-/** The first existing name too close to `name`, or null when it is free. */
+/**
+ * The first existing name too close to `name`: same words once accents,
+ * case and punctuation are dropped, in any order, give or take a typo.
+ *
+ * @param existing - Names already taken, as stored.
+ * @returns The clashing name as it was stored (to show it to the user), or
+ *   `null` when `name` is free.
+ * @example
+ * findSimilarName("Développé couché", ["developpe couche"]); // "developpe couche"
+ * findSimilarName("Curl haltères", ["Curl barre"]); // null
+ */
 export function findSimilarName(name: string, existing: Iterable<string>): string | null {
   const target = normalizeExerciseName(name);
   const targetSorted = sortedWords(target);

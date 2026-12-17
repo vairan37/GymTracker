@@ -18,7 +18,12 @@ import { callbackBaseUrl, restDelaySeconds, vapidSubject } from "./pushTiming";
 export const REST_PUSH_TITLE = "Repos terminé";
 export const REST_PUSH_BODY = "C'est reparti pour la série suivante 💪";
 
-export type RestPushPayload = { title: string; body: string; url: string; tag: string };
+export interface RestPushPayload {
+  title: string;
+  body: string;
+  url: string;
+  tag: string;
+}
 
 function pushConfigured(): boolean {
   return !!(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY);
@@ -44,7 +49,18 @@ async function cancelMessage(messageId: string | null) {
   }
 }
 
-/** Schedules the push for `endAt`, replacing any pending one for this device. */
+/**
+ * Schedules the « Repos terminé » push for `endAt` through QStash, replacing
+ * any pending one for this device.
+ *
+ * @param endpoint - The device's push subscription endpoint.
+ * @param endAt - End of the rest, in milliseconds since the epoch (device
+ *   clock, already checked by the route).
+ * @param url - In-app path opened when the notification is tapped.
+ * @returns `scheduled: false` with the reason when push isn't configured on
+ *   this deployment or the device isn't subscribed.
+ * @throws If QStash rejects the message (network, quota).
+ */
 export async function scheduleRestPush(userId: string, endpoint: string, endAt: number, url: string) {
   const client = qstash();
   const base = callbackBaseUrl();
@@ -76,7 +92,15 @@ export async function cancelRestPush(userId: string, endpoint: string) {
   await prisma.pushSubscription.update({ where: { id: sub.id }, data: { restMessageId: null } });
 }
 
-/** Checks the QStash signature of a /api/push/fire call. */
+/**
+ * Checks the QStash signature of a /api/push/fire call, the only thing
+ * proving the call comes from our own scheduled message.
+ *
+ * @param signature - The `upstash-signature` header.
+ * @param body - The raw request body, exactly as received.
+ * @returns `false` when the header or the signing keys are missing, or the
+ *   signature doesn't match: never throws.
+ */
 export async function verifyQStash(signature: string | null, body: string): Promise<boolean> {
   const current = process.env.QSTASH_CURRENT_SIGNING_KEY;
   const next = process.env.QSTASH_NEXT_SIGNING_KEY;
@@ -111,7 +135,7 @@ export async function fireRestPush(subscriptionId: string, messageId: string | n
       { TTL: 60, urgency: "high" }
     );
   } catch (err) {
-    const status = (err as { statusCode?: number }).statusCode;
+    const status = typeof err === "object" && err !== null && "statusCode" in err ? err.statusCode : undefined;
     // The browser dropped the subscription (uninstalled, permission revoked).
     if (status === 404 || status === 410) {
       await prisma.pushSubscription.delete({ where: { id: sub.id } }).catch(() => {});

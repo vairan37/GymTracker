@@ -22,9 +22,14 @@ export type PeriodKey = (typeof PERIODS)[number]["key"];
 export const DEFAULT_PERIOD: PeriodKey = "30j";
 export const PERIOD_PARAM = "periode";
 
+/** Whether a search param value is one of the period keys. */
+export function isPeriodKey(value: string | null | undefined): value is PeriodKey {
+  return PERIODS.some((p) => p.key === value);
+}
+
 export function parsePeriod(value: string | string[] | null | undefined): PeriodKey {
   const v = Array.isArray(value) ? value[0] : value;
-  return PERIODS.some((p) => p.key === v) ? (v as PeriodKey) : DEFAULT_PERIOD;
+  return isPeriodKey(v) ? v : DEFAULT_PERIOD;
 }
 
 /**

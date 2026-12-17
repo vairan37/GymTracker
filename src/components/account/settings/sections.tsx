@@ -128,7 +128,7 @@ export function AppearanceControls({ prefs, patch }: Props) {
             { key: "light", label: "Clair" },
             { key: "dark", label: "Sombre" },
             { key: "system", label: "Système" },
-          ] as { key: ThemeMode; label: string }[]
+          ] satisfies { key: ThemeMode; label: string }[]
         ).map((t) => (
           <button
             key={t.key}

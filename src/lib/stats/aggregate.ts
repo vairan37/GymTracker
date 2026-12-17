@@ -572,6 +572,11 @@ export const EXERCISE_SORTS = [
 
 export type ExerciseSort = (typeof EXERCISE_SORTS)[number]["key"];
 
+/** Whether a select's value is one of the exercise list's sorts. */
+export function isExerciseSort(value: string): value is ExerciseSort {
+  return EXERCISE_SORTS.some((s) => s.key === value);
+}
+
 export function sortExercises(list: readonly ExerciseSummary[], sort: ExerciseSort): ExerciseSummary[] {
   const byRecent = (a: ExerciseSummary, b: ExerciseSummary) => b.lastDay.getTime() - a.lastDay.getTime();
   const compare: Record<ExerciseSort, (a: ExerciseSummary, b: ExerciseSummary) => number> = {

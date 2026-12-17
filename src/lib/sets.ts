@@ -15,9 +15,14 @@ export const SET_TYPE_LABELS: Record<SetType, string> = {
   drop: "Dégressive",
 };
 
+/** Whether a stored string is one of the known set types. */
+export function isSetType(value: string | null | undefined): value is SetType {
+  return SET_TYPES.some((t) => t === value);
+}
+
 /** Reads a stored type, falling back to "normal" for anything unknown. */
 export function parseSetType(value: string | null | undefined): SetType {
-  return (SET_TYPES as readonly string[]).includes(value ?? "") ? (value as SetType) : "normal";
+  return isSetType(value) ? value : "normal";
 }
 
 export const DROP_UNITS = ["percent", "kg"] as const;

@@ -2,6 +2,7 @@
   "name": "gymtracker",
   "version": "1.6.0",
   "private": true,
+  "license": "MIT",
   "scripts": {
     "dev": "next dev",
     "build:sw": "tsc --noEmit -p tsconfig.sw.json && serwist build serwist.config.mjs",
