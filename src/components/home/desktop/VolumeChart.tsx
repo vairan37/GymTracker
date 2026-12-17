@@ -44,7 +44,7 @@ export function VolumeChart() {
           height={220}
           axisFormat={axis.format}
           format={(v) => formatVolume(v, unit)}
-          tooltip={(d) => <PointTooltip point={d as unknown as VolumePoint} unit={unit} />}
+          tooltip={(d) => <PointTooltip point={d} unit={unit} />}
           emptyMessage="Pas encore de volume sur cette période"
         />
       </div>

@@ -62,7 +62,7 @@ export function NewWorkoutDesk() {
           setError(null);
         })
         .catch((e: unknown) => {
-          if ((e as Error).name !== "AbortError") setError("Impossible de charger les exercices. Réessaie.");
+          if (!(e instanceof DOMException && e.name === "AbortError")) setError("Impossible de charger les exercices. Réessaie.");
         });
     }, 200);
     return () => {

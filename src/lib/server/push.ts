@@ -111,7 +111,7 @@ export async function fireRestPush(subscriptionId: string, messageId: string | n
       { TTL: 60, urgency: "high" }
     );
   } catch (err) {
-    const status = (err as { statusCode?: number }).statusCode;
+    const status = typeof err === "object" && err !== null && "statusCode" in err ? err.statusCode : undefined;
     // The browser dropped the subscription (uninstalled, permission revoked).
     if (status === 404 || status === 410) {
       await prisma.pushSubscription.delete({ where: { id: sub.id } }).catch(() => {});

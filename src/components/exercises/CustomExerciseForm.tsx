@@ -12,11 +12,11 @@ import { DisplayNameField } from "@/components/account/DisplayNameField";
 import { Modal } from "@/components/marketplace/Modal";
 import { requestPublish } from "@/components/marketplace/publishClient";
 import { MUSCLE_GROUPS } from "@/lib/stats";
-import type { EquipmentGroupKey } from "@/lib/stats/equipment";
 import {
   EQUIPMENT_OPTIONS,
   EQUIPMENT_VALUE,
   IMAGE_TYPES,
+  isEquipmentKey,
   MAX_IMAGE_BYTES,
   MUSCLE_GROUP_OPTIONS,
 } from "@/lib/customExercises";
@@ -149,7 +149,7 @@ export function CustomExerciseForm({
   const backHref = editing ? `/exercises/${initial.exerciseId}` : "/exercises";
   // The preview shows what will be stored, as the library prints it (e.g. « triceps · barbell »).
   const previewTarget = MUSCLE_GROUPS.find((g) => g.slug === muscleGroup)?.targets[0];
-  const previewEquipment = equipment ? EQUIPMENT_VALUE[equipment as EquipmentGroupKey] : undefined;
+  const previewEquipment = equipment && isEquipmentKey(equipment) ? EQUIPMENT_VALUE[equipment] : undefined;
   const submitLabel = submitting ? (editing ? "Enregistrement…" : "Création…") : editing ? "Enregistrer" : "Créer l'exercice";
 
   function done(exerciseId: string, message: string) {

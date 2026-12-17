@@ -6,10 +6,11 @@ import { formatNumber } from "../format";
 import { ChartFrame, hasNoData } from "./ChartFrame";
 import { seriesConfig, tooltipRow, type Series, TOUCH_FOLLOWS_FINGER } from "./series";
 
-type Props = {
+/** `T` is the row type: `barColor` gets the rows as the caller built them, no cast needed. */
+type Props<T extends Record<string, unknown>> = {
   title: string;
   summary: string;
-  data: Record<string, unknown>[];
+  data: T[];
   xKey: string;
   series: Series[];
   /** "horizontal" bars grow left to right, one row per category (rankings). */
@@ -17,7 +18,7 @@ type Props = {
   /** Several series side by side ("grouped") or on top of each other ("stacked"). */
   arrangement?: "grouped" | "stacked";
   /** Per-bar color for a single series (e.g. goal reached or not); must return theme variables. */
-  barColor?: (datum: Record<string, unknown>) => string;
+  barColor?: (datum: T) => string;
   mini?: boolean;
   height?: number;
   /** Tooltip values, with their unit. */
@@ -32,7 +33,7 @@ type Props = {
   isEmpty?: boolean;
 };
 
-export function StatsBarChart({
+export function StatsBarChart<T extends Record<string, unknown>>({
   title,
   summary,
   data,
@@ -49,7 +50,7 @@ export function StatsBarChart({
   reference,
   emptyMessage,
   isEmpty = hasNoData(data, series.map((s) => s.key)),
-}: Props) {
+}: Props<T>) {
   const config = seriesConfig(series);
   const horizontal = orientation === "horizontal";
   const stacked = arrangement === "stacked";

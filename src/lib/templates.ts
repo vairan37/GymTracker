@@ -30,9 +30,14 @@ export function templateMuscles(exercises: readonly { target: string; bodyPart: 
     .map(([label]) => label);
 }
 
+/** A JSON column holding a list of strings, as one (anything else dropped). */
+export function stringListOf(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((m): m is string => typeof m === "string") : [];
+}
+
 /** A JSON `secondaryMuscles` column as a list of muscle names (anything else dropped). */
 export function secondaryMusclesOf(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter((m): m is string => typeof m === "string") : [];
+  return stringListOf(value);
 }
 
 type TemplateRow = {

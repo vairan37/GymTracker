@@ -49,7 +49,7 @@ async function ensureRegistration(): Promise<ServiceWorkerRegistration | null> {
   try {
     return await navigator.serviceWorker.register("/sw.js");
   } catch (err) {
-    pushDiagnostic = `service worker : ${(err as Error).message || String(err)}`;
+    pushDiagnostic = `service worker : ${(err instanceof Error && err.message) || String(err)}`;
     return null;
   }
 }

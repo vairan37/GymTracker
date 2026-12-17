@@ -8,9 +8,9 @@ import type { Prisma, PrismaClient } from "@/generated/prisma";
 import { customFilterWhere } from "./pickerFilters";
 import { hasFilters, NO_FILTERS, type PickerFilters } from "@/lib/pickerFilters";
 import { findSimilarName } from "@/lib/exerciseNames";
-import { MUSCLE_GROUPS, type MuscleSlug } from "@/lib/stats/muscles";
-import { EQUIPMENT_GROUPS, type EquipmentGroupKey } from "@/lib/stats/equipment";
-import { customExerciseSchema, type CustomExerciseInput } from "@/lib/customExercises";
+import type { MuscleSlug } from "@/lib/stats/muscles";
+import type { EquipmentGroupKey } from "@/lib/stats/equipment";
+import { customExerciseSchema, isEquipmentKey, isMuscleSlug, type CustomExerciseInput } from "@/lib/customExercises";
 import { createCustomExercise, findOwnCustomExercise, findSimilarExercise } from "./customExercises";
 
 export const MAX_PUBLISHED = 20;
@@ -107,16 +107,19 @@ export type MarketplaceDetail = MarketplaceCard & {
 
 export type MarketplaceFilters = { q?: string; muscleGroup?: MuscleSlug; equipment?: EquipmentGroupKey; sort: "popular" | "recent" };
 
-const MUSCLE_SLUGS = new Set<string>(MUSCLE_GROUPS.map((g) => g.slug));
-const EQUIPMENT_KEYS = new Set<string>(EQUIPMENT_GROUPS.map((g) => g.key));
 
 /** The filters from the page's search params; unknown values are dropped. */
 export function parseMarketplaceFilters(sp: Record<string, string | string[] | undefined>): MarketplaceFilters {
-  const one = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string).trim() : "");
+  const one = (k: string) => {
+    const v = sp[k];
+    return typeof v === "string" ? v.trim() : "";
+  };
   const f: MarketplaceFilters = { sort: one("sort") === "recent" ? "recent" : "popular" };
   if (one("q")) f.q = one("q").slice(0, 100);
-  if (MUSCLE_SLUGS.has(one("muscleGroup"))) f.muscleGroup = one("muscleGroup") as MuscleSlug;
-  if (EQUIPMENT_KEYS.has(one("equipment"))) f.equipment = one("equipment") as EquipmentGroupKey;
+  const muscleGroup = one("muscleGroup");
+  if (isMuscleSlug(muscleGroup)) f.muscleGroup = muscleGroup;
+  const equipment = one("equipment");
+  if (isEquipmentKey(equipment)) f.equipment = equipment;
   return f;
 }
 
