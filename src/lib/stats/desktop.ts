@@ -4,6 +4,7 @@ import { exerciseSessions, filterRows, setsByMuscle, type ExerciseSummary } from
 import type { StatRow } from "./dataset";
 import { lastWeeks } from "./home";
 import { muscleLabel, type MuscleSlug } from "./muscles";
+import { assertNever } from "../assertNever";
 
 export type MuscleWeeks = {
   weeks: { key: string; start: Date }[];
@@ -74,6 +75,8 @@ export function sortExerciseTable(list: readonly ExerciseSummary[], sort: Exerci
         return e.lastLoad;
       case "progression":
         return e.progression;
+      default:
+        return assertNever(sort.key);
     }
   };
   return [...list].sort((a, b) => {
