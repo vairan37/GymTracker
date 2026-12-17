@@ -18,7 +18,12 @@ import { callbackBaseUrl, restDelaySeconds, vapidSubject } from "./pushTiming";
 export const REST_PUSH_TITLE = "Repos terminé";
 export const REST_PUSH_BODY = "C'est reparti pour la série suivante 💪";
 
-export type RestPushPayload = { title: string; body: string; url: string; tag: string };
+export interface RestPushPayload {
+  title: string;
+  body: string;
+  url: string;
+  tag: string;
+}
 
 function pushConfigured(): boolean {
   return !!(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY);

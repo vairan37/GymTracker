@@ -88,12 +88,25 @@ export function opKey(op: Pick<SyncOp, "kind" | "id">): string {
   return `${op.kind.split(".")[0]}:${op.id}`;
 }
 
-export type SyncedWorkout = WorkoutData & { id: string; updatedAt: string | null };
-export type SyncedWorkoutExercise = WorkoutExerciseData & { id: string; updatedAt: string | null };
-export type SyncedSetLog = SetLogData & { clientId: string; updatedAt: string | null };
+/** A row as the server sends it back: the synced data plus its key and last server update. */
+interface SyncedRow {
+  updatedAt: string | null;
+}
+
+export interface SyncedWorkout extends WorkoutData, SyncedRow {
+  id: string;
+}
+
+export interface SyncedWorkoutExercise extends WorkoutExerciseData, SyncedRow {
+  id: string;
+}
+
+export interface SyncedSetLog extends SetLogData, SyncedRow {
+  clientId: string;
+}
 
 /** What the device keeps of an exercise used in the user's workouts. */
-export type SyncedExercise = {
+export interface SyncedExercise {
   id: string;
   name: string;
   category: string;
@@ -103,21 +116,24 @@ export type SyncedExercise = {
   secondaryMuscles: string[];
   image: string;
   gifUrl: string;
-};
+}
 
 /** 409 body: the device's data belongs to another account than the session's. */
-export type SyncAccountMismatch = { error: "account-mismatch"; userId: string };
+export interface SyncAccountMismatch {
+  error: "account-mismatch";
+  userId: string;
+}
 
-export type SyncedPrefs = {
+export interface SyncedPrefs {
   email: string;
   units: string;
   weeklyGoal: number;
   bodyWeightKg: number | null;
   weightStepKg: number;
   restSeconds: number;
-};
+}
 
-export type SyncResponse = {
+export interface SyncResponse {
   userId: string;
   /** opKey of every op the device can drop from its outbox. */
   acked: string[];
@@ -131,4 +147,4 @@ export type SyncResponse = {
   exercises: SyncedExercise[];
   tombstones: { entity: "workout" | "workoutExercise" | "setLog"; entityId: string }[];
   prefs: SyncedPrefs;
-};
+}

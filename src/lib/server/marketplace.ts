@@ -83,7 +83,7 @@ export async function unpublishExercise(
   return { ok: true };
 }
 
-export type MarketplaceCard = {
+export interface MarketplaceCard {
   exerciseId: string;
   name: string;
   image: string | null;
@@ -96,16 +96,21 @@ export type MarketplaceCard = {
   mine: boolean;
   /** The user already has a (not deleted) copy. */
   added: boolean;
-};
+}
 
-export type MarketplaceDetail = MarketplaceCard & {
+export interface MarketplaceDetail extends MarketplaceCard {
   instructions: string;
   publishedAt: Date;
   /** Hidden by reports: only its author still sees it. */
   hidden: boolean;
-};
+}
 
-export type MarketplaceFilters = { q?: string; muscleGroup?: MuscleSlug; equipment?: EquipmentGroupKey; sort: "popular" | "recent" };
+export interface MarketplaceFilters {
+  q?: string;
+  muscleGroup?: MuscleSlug;
+  equipment?: EquipmentGroupKey;
+  sort: "popular" | "recent";
+}
 
 
 /** The filters from the page's search params; unknown values are dropped. */
@@ -234,7 +239,9 @@ export async function searchMarketplace(
     .slice(0, limit);
 }
 
-export type MyPublication = MarketplaceCard & { hidden: boolean };
+export interface MyPublication extends MarketplaceCard {
+  hidden: boolean;
+}
 
 /** The user's own published exercises, hidden ones included, newest first. */
 export async function listMyPublications(prisma: PrismaClient, userId: string): Promise<MyPublication[]> {
@@ -348,7 +355,7 @@ export async function addFromMarketplace(
   return res.ok ? res : { ok: false, reason: "similar", similarTo: res.similarTo };
 }
 
-export type PublicationStatus = {
+export interface PublicationStatus {
   published: boolean;
   /** Hidden by reports (still published from the author's side). */
   hidden: boolean;
@@ -356,7 +363,7 @@ export type PublicationStatus = {
   isCopy: boolean;
   adds: number;
   displayName: string | null;
-};
+}
 
 /** What the publish toggle shows on the user's own custom exercise; null for any other exercise. */
 export async function publicationStatus(
