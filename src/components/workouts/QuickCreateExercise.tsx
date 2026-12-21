@@ -10,6 +10,7 @@ import { secondaryMusclesOf } from "@/lib/templates";
 import type { PickerFilters } from "@/lib/pickerFilters";
 import type { ExerciseSummary } from "@/lib/types";
 import { useBackClose } from "@/lib/useBackClose";
+import { invalidateCatalog } from "@/lib/offline/catalog";
 
 /** The « + Créer « … » » line under the picker's results. */
 export function QuickCreateRow({ q, onClick, compact = false }: { q: string; onClick: () => void; compact?: boolean }) {
@@ -73,6 +74,7 @@ export function QuickCreateExercise({
         setError(data.error ?? "La création a échoué. Réessaie.");
         return;
       }
+      void invalidateCatalog();
       const got = await fetch(`/api/exercises/${data.exerciseId}`).then((r) => r.json());
       const ex = got.exercise;
       onCreated({

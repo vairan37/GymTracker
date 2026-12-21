@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { localDb } from "./db";
-import { catalogExerciseById, exerciseRowFor, refreshCatalog, searchLocalCatalog, CATALOG_MAX_AGE_MS } from "./catalog";
+import { catalogExerciseById, exerciseRowFor, invalidateCatalog, refreshCatalog, searchLocalCatalog, CATALOG_MAX_AGE_MS } from "./catalog";
 import { NO_FILTERS } from "@/lib/pickerFilters";
 import type { CatalogExercise } from "@/lib/sync/protocol";
 
@@ -42,6 +42,15 @@ describe("refreshCatalog", () => {
     stubFetch([rows[0]]);
     await refreshCatalog(now + CATALOG_MAX_AGE_MS + 1);
     expect(await localDb.catalog.count()).toBe(1);
+  });
+
+  it("fetches again within the day once the user's own exercises changed", async () => {
+    stubFetch(rows);
+    await refreshCatalog(Date.now());
+    const fetchMock = stubFetch([...rows, ex("4", "My Machine", { isCustom: true })]);
+    await invalidateCatalog();
+    await vi.waitFor(async () => expect(await localDb.catalog.count()).toBe(4));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("keeps the old catalogue when the request fails", async () => {

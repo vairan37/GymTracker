@@ -31,6 +31,20 @@ export async function refreshCatalog(now = Date.now()): Promise<void> {
 }
 
 /**
+ * The user's own exercises changed (created, edited, deleted, added from the
+ * marketplace): fetch the catalogue again now, not a day later, so the
+ * offline picker has them.
+ */
+export async function invalidateCatalog(): Promise<void> {
+  try {
+    await localDb.meta.delete("catalogFetchedAt");
+  } catch {
+    // No IndexedDB: nothing kept, nothing to refresh.
+  }
+  void refreshCatalog();
+}
+
+/**
  * The picker's search on the device: part of the name, any case, under the
  * same filters as the server, sorted by name. Before the catalogue ever came,
  * the exercises already on the device (the user's sessions) still show.
