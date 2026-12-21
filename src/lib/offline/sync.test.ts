@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { localDb } from "./db";
 import { applyResponse, syncNow, syncStatus, takeBatch } from "./sync";
 import { SYNC_TIMEOUT_MS, isNetworkSlow, markNetworkOk } from "./network";
-import { logSetGroup, startSessionFrom, deleteWorkout, updateSet, setExerciseNote, addSessionExercise, changeSessionExercise, removeSessionExercise } from "./writes";
+import { logSetGroup, startSessionFrom, deleteWorkout, updateSet, setExerciseNote, addSessionExercise, changeSessionExercise, removeSessionExercise, resetSessionToTemplate } from "./writes";
+import { loadTemplateReset } from "./queries";
 import type { OutboxEntry } from "./db";
 import type { SyncResponse } from "@/lib/sync/protocol";
 
@@ -181,7 +182,59 @@ describe("add / change an exercise in a running session", () => {
     expect(await localDb.workoutExercises.get(first.id)).toBeDefined();
   });
 
+  it("brings the session back to its template, keeping the sets of the exercises it keeps", async () => {
+    const { id, first } = await session();
+    expect((await loadTemplateReset(id))?.reset.changed).toBe(false);
+    await logSetGroup({
+      workoutId: id,
+      workoutExerciseId: first.id,
+      setType: "normal",
+      unilateral: false,
+      steps: [{ reps: 8, weight: 60, rpe: null, repsRight: null, weightRight: null }],
+    });
+    const curlWe = await addSessionExercise(id, first.id, curl);
+    await logSetGroup({
+      workoutId: id,
+      workoutExerciseId: curlWe,
+      setType: "normal",
+      unilateral: false,
+      steps: [{ reps: 10, weight: 12, rpe: null, repsRight: null, weightRight: null }],
+    });
+    await localDb.workoutExercises.update(first.id, { plannedSets: 6 });
+    const before = (await loadTemplateReset(id))!;
+    expect(before.reset.changed).toBe(true);
+    expect(before.lostSets).toBe(1);
+
+    await localDb.outbox.clear();
+    await resetSessionToTemplate(id);
+    expect(await ordered(id)).toEqual([["ex-1", 0]]);
+    expect((await localDb.workoutExercises.get(first.id))?.plannedSets).toBe(3);
+    expect(await localDb.setLogs.where("workoutExerciseId").equals(first.id).count()).toBe(1);
+    expect(await localDb.setLogs.where("workoutExerciseId").equals(curlWe).count()).toBe(0);
+    expect((await localDb.outbox.toArray()).map((e) => [e.key, e.kind]).sort()).toEqual([
+      [`workoutExercise:${curlWe}`, "workoutExercise.delete"],
+      [`workoutExercise:${first.id}`, "workoutExercise.put"],
+    ].sort());
+    expect((await loadTemplateReset(id))?.reset.changed).toBe(false);
+  });
+
+  it("recreates an exercise of the template that was changed, empty", async () => {
+    const { id, first } = await session();
+    await changeSessionExercise(first.id, curl);
+    await resetSessionToTemplate(id);
+    const rows = await localDb.workoutExercises.where("workoutId").equals(id).toArray();
+    expect(rows.map((r) => [r.exerciseId, r.order, r.plannedSets])).toEqual([["ex-1", 0, 3]]);
+    expect(rows[0].id).not.toBe(first.id);
+  });
+
+  it("has no reset for a session whose template is gone", async () => {
+    const { id } = await session();
+    await localDb.workouts.delete("t1");
+    expect(await loadTemplateReset(id)).toBeNull();
+  });
+
   it("never touches a template", async () => {
+    await expect(resetSessionToTemplate("t1")).rejects.toThrow();
     await expect(removeSessionExercise("twe1")).rejects.toThrow();
     await expect(addSessionExercise("t1", "twe1", curl)).rejects.toThrow();
     await expect(changeSessionExercise("twe1", curl)).rejects.toThrow();
