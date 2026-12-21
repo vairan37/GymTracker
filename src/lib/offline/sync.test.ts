@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { localDb } from "./db";
 import { applyResponse, syncNow, syncStatus, takeBatch } from "./sync";
 import { SYNC_TIMEOUT_MS, isNetworkSlow, markNetworkOk } from "./network";
-import { logSetGroup, startSessionFrom, deleteWorkout, updateSet, setExerciseNote } from "./writes";
+import { logSetGroup, startSessionFrom, deleteWorkout, updateSet, setExerciseNote, addSessionExercise, changeSessionExercise } from "./writes";
 import type { OutboxEntry } from "./db";
 import type { SyncResponse } from "@/lib/sync/protocol";
 
@@ -83,6 +83,67 @@ describe("local writes", () => {
     await deleteWorkout(id);
     expect((await localDb.outbox.toArray()).map((e) => e.key)).toEqual([`workout:${id}`]);
     expect(await localDb.workoutExercises.where("workoutId").equals(id).count()).toBe(0);
+  });
+});
+
+describe("add / change an exercise in a running session", () => {
+  const curl = {
+    id: "ex-2", name: "curl", category: "upper arms", bodyPart: "upper arms", equipment: "dumbbell",
+    target: "biceps", secondaryMuscles: [], image: "", gifUrl: "",
+  };
+  const dip = { ...curl, id: "ex-3", name: "dip", target: "triceps" };
+
+  async function session() {
+    const id = (await startSessionFrom("t1"))!;
+    const [first] = await localDb.workoutExercises.where("workoutId").equals(id).toArray();
+    await localDb.outbox.clear();
+    return { id, first };
+  }
+  const ordered = async (id: string) =>
+    (await localDb.workoutExercises.where("workoutId").equals(id).sortBy("order")).map((we) => [we.exerciseId, we.order]);
+
+  it("adds right after the exercise shown, with 3 normal sets, shifting the next ones", async () => {
+    const { id, first } = await session();
+    const curlWe = await addSessionExercise(id, first.id, curl);
+    const dipWe = await addSessionExercise(id, first.id, dip);
+    expect(await ordered(id)).toEqual([["ex-1", 0], ["ex-3", 1], ["ex-2", 2]]);
+    const added = (await localDb.workoutExercises.get(dipWe))!;
+    expect(added.plannedSets).toBe(3);
+    expect(added.plannedSetType).toBe("normal");
+    expect((await localDb.outbox.toArray()).map((e) => e.key).sort()).toEqual(
+      [`workoutExercise:${curlWe}`, `workoutExercise:${dipWe}`].sort()
+    );
+    expect(await localDb.exercises.get("ex-3")).toEqual(dip);
+  });
+
+  it("changes an exercise in place: same plan, its sets gone and their deletion queued", async () => {
+    const { id, first } = await session();
+    await localDb.workoutExercises.update(first.id, { plannedSets: 5, plannedSetType: "drop" });
+    await logSetGroup({
+      workoutId: id,
+      workoutExerciseId: first.id,
+      setType: "normal",
+      unilateral: false,
+      steps: [{ reps: 8, weight: 60, rpe: null, repsRight: null, weightRight: null }],
+    });
+    const [set] = await localDb.setLogs.where("workoutExerciseId").equals(first.id).toArray();
+    await changeSessionExercise(first.id, curl);
+    const changed = (await localDb.workoutExercises.get(first.id))!;
+    expect([changed.exerciseId, changed.plannedSets, changed.plannedSetType]).toEqual(["ex-2", 5, "drop"]);
+    expect(await localDb.setLogs.where("workoutExerciseId").equals(first.id).count()).toBe(0);
+    const outbox = await localDb.outbox.toArray();
+    expect(outbox.find((e) => e.key === `setLog:${set.clientId}`)).toMatchObject({
+      kind: "setLog.delete",
+      workoutExerciseId: first.id,
+    });
+    expect(outbox.some((e) => e.key === `workoutExercise:${first.id}`)).toBe(true);
+    expect(await localDb.exercises.get("ex-2")).toEqual(curl);
+  });
+
+  it("never touches a template", async () => {
+    await expect(addSessionExercise("t1", "twe1", curl)).rejects.toThrow();
+    await expect(changeSessionExercise("twe1", curl)).rejects.toThrow();
+    expect(await localDb.workoutExercises.get("twe1")).toMatchObject({ exerciseId: "ex-1" });
   });
 });
 
