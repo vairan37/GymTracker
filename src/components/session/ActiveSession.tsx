@@ -12,7 +12,13 @@ import { useToast } from "@/components/system/ToastProvider";
 import { SetLogger } from "./SetLogger";
 import { SessionComplete } from "./SessionComplete";
 import { stopRest } from "@/lib/restTimer";
-import { clearActiveSession, markActiveSession } from "@/lib/resumeSession";
+import {
+  clearActiveSession,
+  markActiveSession,
+  rawActiveSessionExercise,
+  rememberActiveSessionExercise,
+  restoredExerciseIndex,
+} from "@/lib/resumeSession";
 import { beadState, publishSessionProgress } from "@/lib/sessionProgress";
 import type { WorkoutExerciseItem } from "@/components/workouts/WorkoutEditor";
 import type { HistorySet } from "@/lib/sessionHistory";
@@ -54,7 +60,14 @@ export function ActiveSession({
   const showToast = useToast();
   const router = useRouter();
   const pathname = usePathname();
-  const [selected, setSelected] = useState(0);
+  // Opens on the exercise last shown in this session (« Reprendre », relaunch).
+  const [selected, setSelected] = useState(() =>
+    restoredExerciseIndex(
+      rawActiveSessionExercise(),
+      workout.id,
+      workout.exercises.map((it) => it.id)
+    )
+  );
   const [celebrating, setCelebrating] = useState(false);
   const [composerHeight, setComposerHeight] = useState<number | null>(null);
   const isDesktop = useIsDesktop();
@@ -146,6 +159,11 @@ export function ActiveSession({
   }, [showToast, router]);
 
   const current = workout.exercises[selected];
+
+  const currentId = current?.id;
+  useEffect(() => {
+    if (currentId) rememberActiveSessionExercise(workout.id, currentId);
+  }, [workout.id, currentId]);
 
   const totalSets = Object.values(doneByExercise ?? {}).reduce((a, b) => a + b, 0);
   const exercisesDone = workout.exercises.filter((it) => (doneByExercise?.[it.id] ?? 0) > 0).length;
