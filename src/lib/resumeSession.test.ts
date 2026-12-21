@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readMarker, resumeTarget, runningSessionHref, RESUME_WINDOW_MS } from "./resumeSession";
+import { readMarker, restoredExerciseIndex, resumeTarget, runningSessionHref, RESUME_WINDOW_MS } from "./resumeSession";
 
 const href = "/workouts/abc/active";
 const now = 1_800_000_000_000;
@@ -41,5 +41,27 @@ describe("runningSessionHref", () => {
     expect(runningSessionHref({ href, at: now - 60_000 }, now)).toBe(href);
     expect(runningSessionHref({ href, at: now - RESUME_WINDOW_MS - 1 }, now)).toBeNull();
     expect(runningSessionHref(null, now)).toBeNull();
+  });
+});
+
+describe("restoredExerciseIndex", () => {
+  const ids = ["we1", "we2", "we3"];
+
+  it("goes back to the exercise last shown in this session", () => {
+    expect(restoredExerciseIndex(JSON.stringify({ workoutId: "w1", exerciseId: "we3" }), "w1", ids)).toBe(2);
+  });
+
+  it("starts at the first exercise for another session", () => {
+    expect(restoredExerciseIndex(JSON.stringify({ workoutId: "w2", exerciseId: "we3" }), "w1", ids)).toBe(0);
+  });
+
+  it("starts at the first exercise when the remembered one is gone (removed or swapped)", () => {
+    expect(restoredExerciseIndex(JSON.stringify({ workoutId: "w1", exerciseId: "gone" }), "w1", ids)).toBe(0);
+  });
+
+  it("starts at the first exercise without a valid memory", () => {
+    expect(restoredExerciseIndex(null, "w1", ids)).toBe(0);
+    expect(restoredExerciseIndex("not json", "w1", ids)).toBe(0);
+    expect(restoredExerciseIndex(JSON.stringify({ workoutId: "w1" }), "w1", ids)).toBe(0);
   });
 });
