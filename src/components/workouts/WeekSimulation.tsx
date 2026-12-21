@@ -13,6 +13,7 @@ import {
   SET_SECONDS,
   WEEKLY_SETS_MAX,
   WEEKLY_SETS_MIN,
+  balanceAdvice,
   muscleBalance,
   sessionMinutes,
   sessionsPerWeekOf,
@@ -300,9 +301,7 @@ export function BalanceList({
               b.ok ? "text-emerald-600" : "text-amber-600",
             )}
           >
-            {b.ok
-              ? "Équilibré"
-              : `Plus de ${b.left.sets > b.right.sets ? b.right.label.toLowerCase() : b.left.label.toLowerCase()}`}
+            {balanceAdvice(b)}
           </span>
         </li>
       ))}
@@ -346,9 +345,7 @@ export function BalanceVersus({
                   b.ok ? "text-emerald-600" : "text-amber-600",
                 )}
               >
-                {b.ok
-                  ? "Équilibré"
-                  : `Plus de ${weak === "left" ? b.left.label.toLowerCase() : b.right.label.toLowerCase()}`}
+                {balanceAdvice(b)}
               </span>
               <span className="truncate text-right">
                 <span className="font-semibold tabular-nums">
