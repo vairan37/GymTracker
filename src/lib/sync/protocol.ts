@@ -130,6 +130,12 @@ export interface SyncedExercise {
   gifUrl: string;
 }
 
+/** An exercise of the offline picker's catalogue (GET /api/exercises/catalog). */
+export interface CatalogExercise extends SyncedExercise {
+  /** The user's own exercise, not the shared catalogue. */
+  isCustom: boolean;
+}
+
 /** 409 body: the device's data belongs to another account than the session's. */
 export interface SyncAccountMismatch {
   error: "account-mismatch";
