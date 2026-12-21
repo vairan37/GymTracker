@@ -1,6 +1,7 @@
 "use client";
 
 import { GripVertical, X } from "lucide-react";
+import { useExerciseNote } from "@/components/exercises/ExerciseNote";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import clsx from "clsx";
@@ -27,6 +28,7 @@ export function DeskExerciseCard({
     transition,
     isDragging,
   } = useSortable({ id: item.id });
+  const note = useExerciseNote(item.exercise.id);
   return (
     <li
       ref={setNodeRef}
@@ -59,6 +61,8 @@ export function DeskExerciseCard({
         <small className="block truncate text-[11px] text-muted">
           {item.exercise.target} · {item.exercise.equipment}
         </small>
+        {(note.line ?? note.add) && <div className="flex">{note.line ?? note.add}</div>}
+        {note.editor}
       </div>
       <button
         aria-label={`Retirer ${item.exercise.name}`}

@@ -3,6 +3,7 @@ import type { SetType } from "@/lib/sets";
 import type {
   SyncOpKind,
   SyncedExercise,
+  SyncedExerciseNote,
   SyncedPrefs,
   SyncedWorkout,
   SyncedWorkoutExercise,
@@ -17,6 +18,7 @@ import type {
 export type LocalWorkout = Omit<SyncedWorkout, "updatedAt">;
 export type LocalWorkoutExercise = Omit<SyncedWorkoutExercise, "updatedAt">;
 export type LocalExercise = SyncedExercise;
+export type LocalExerciseNote = SyncedExerciseNote;
 
 export interface LocalSetLog {
   clientId: string;
@@ -77,6 +79,7 @@ class GymTrackerDB extends Dexie {
   workouts!: EntityTable<LocalWorkout, "id">;
   workoutExercises!: EntityTable<LocalWorkoutExercise, "id">;
   exercises!: EntityTable<LocalExercise, "id">;
+  exerciseNotes!: EntityTable<LocalExerciseNote, "exerciseId">;
   outbox!: EntityTable<OutboxEntry, "key">;
   meta!: EntityTable<MetaRow, "key">;
 
@@ -149,13 +152,22 @@ class GymTrackerDB extends Dexie {
           .filter((l) => l.deleted === true)
           .delete();
       });
+    // The user's notes on exercises. A new version forces a full resync,
+    // which fills the table.
+    this.version(6).stores({ exerciseNotes: "exerciseId" });
   }
 }
 
 export const localDb = new GymTrackerDB();
 
 /** The tables the sync engine replaces on a full resync (never the outbox). */
-export const syncedTables = () => [localDb.workouts, localDb.workoutExercises, localDb.setLogs, localDb.exercises];
+export const syncedTables = () => [
+  localDb.workouts,
+  localDb.workoutExercises,
+  localDb.setLogs,
+  localDb.exercises,
+  localDb.exerciseNotes,
+];
 
 /** Rows of one workout exercise. */
 export function liveSetLogs(workoutExerciseId: string) {

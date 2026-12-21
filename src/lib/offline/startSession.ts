@@ -1,5 +1,6 @@
 import { syncNow } from "./sync";
 import { startSessionFrom } from "./writes";
+import { isEffectivelyOffline } from "./network";
 
 const within = (ms: number, p: Promise<unknown>) => Promise.race([p, new Promise((r) => setTimeout(r, ms))]);
 
@@ -12,19 +13,19 @@ const within = (ms: number, p: Promise<unknown>) => Promise.race([p, new Promise
 export async function startSession(templateId: string, { fresh = false } = {}): Promise<string | null> {
   if (fresh) await within(3000, syncNow());
   const id = await startSessionFrom(templateId);
-  if (id || navigator.onLine === false) return id;
+  if (id || isEffectivelyOffline()) return id;
   await within(5000, syncNow());
   return startSessionFrom(templateId);
 }
 
 /**
- * Opens a session page. Offline, a full page load: the service worker
- * serves the cached page, where a client navigation would fail to fetch
- * the route's data.
+ * Opens a session page. Offline or on a slow network, a full page load:
+ * the service worker serves the cached page, where a client navigation
+ * would wait on the server for the route's data.
  */
 export function openSession(id: string, push: (href: string) => void) {
   const href = `/workouts/${encodeURIComponent(id)}/active`;
   // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-  if (navigator.onLine === false) window.location.assign(href);
+  if (isEffectivelyOffline()) window.location.assign(href);
   else push(href);
 }

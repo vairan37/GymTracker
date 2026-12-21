@@ -16,5 +16,5 @@ export function NewWorkoutPage() {
   const router = useRouter();
   const isDesktop = useIsDesktop();
   const hydrated = useSyncExternalStore(noop, () => true, () => false);
-  return <NewWorkoutSheet open={hydrated && !isDesktop} onOpenChange={(open) => !open && router.push("/workouts")} />;
+  return <NewWorkoutSheet open={hydrated && !isDesktop} onOpenChange={(open) => !open && router.replace("/workouts")} />;
 }

@@ -122,4 +122,52 @@ describe("runSync", () => {
     expect(res.workouts.map((w) => w.id)).not.toContain("w1");
     expect((await db.prisma.workout.findUnique({ where: { id: "w1" } }))?.name).toBe("Push");
   });
+
+  describe("exercise notes", () => {
+    const notePut = (exerciseId: string, text: string, at = T0): SyncOp => ({
+      kind: "exerciseNote.put",
+      id: exerciseId,
+      clientUpdatedAt: at,
+      data: { text },
+    });
+
+    it("stores the user's note and pulls it back, trimmed", async () => {
+      const res = await sync([notePut("ex-1", "  Siège cran 4 ")]);
+      expect(res.acked).toEqual(["exerciseNote:ex-1"]);
+      expect(res.exerciseNotes).toEqual([{ exerciseId: "ex-1", text: "Siège cran 4" }]);
+    });
+
+    it("keeps the newest edit and sends the stored note back", async () => {
+      await sync([notePut("ex-1", "Cran 5", T1)]);
+      const since = new Date(Date.now() + 60_000).toISOString();
+      const res = await sync([notePut("ex-1", "Cran 3", T0)], since);
+      expect(res.acked).toEqual(["exerciseNote:ex-1"]);
+      expect(res.exerciseNotes).toEqual([{ exerciseId: "ex-1", text: "Cran 5" }]);
+    });
+
+    it("clears a note with an empty text, which a later pull carries", async () => {
+      await sync([notePut("ex-1", "Cran 5")]);
+      const since = new Date(Date.now() - 1).toISOString();
+      const res = await sync([notePut("ex-1", "", T1)], since);
+      expect(res.exerciseNotes).toEqual([{ exerciseId: "ex-1", text: "" }]);
+      expect((await sync([])).exerciseNotes).toEqual([]); // a full pull skips empty notes
+    });
+
+    it("is private to its author", async () => {
+      await seedWorkoutExercise(db.prisma, "user-2");
+      await sync([notePut("ex-1", "Note de user-1")]);
+      const other = await sync([], null, "user-2");
+      expect(other.exerciseNotes).toEqual([]);
+      await sync([notePut("ex-1", "Note de user-2", T1)], null, "user-2");
+      expect((await sync([])).exerciseNotes).toEqual([{ exerciseId: "ex-1", text: "Note de user-1" }]);
+    });
+
+    it("drops a note on an unknown exercise or another user's own exercise", async () => {
+      await db.prisma.exercise.update({ where: { id: "ex-1" }, data: { ownerId: "user-1" } });
+      await seedWorkoutExercise(db.prisma, "user-2");
+      const res = await sync([notePut("ex-1", "Pas à moi"), notePut("nope", "?")], null, "user-2");
+      expect(res.acked.sort()).toEqual(["exerciseNote:ex-1", "exerciseNote:nope"]);
+      expect(await db.prisma.exerciseNote.count()).toBe(0);
+    });
+  });
 });

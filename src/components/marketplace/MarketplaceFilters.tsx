@@ -71,7 +71,7 @@ export function MarketplaceFilters({ layout = "bar" }: { layout?: "bar" | "colum
       {filtered && (
         <button
           type="button"
-          onClick={() => router.push(q ? `${pathname}?q=${encodeURIComponent(q)}` : pathname)}
+          onClick={() => router.replace(q ? `${pathname}?q=${encodeURIComponent(q)}` : pathname)}
           className="shrink-0 rounded-full border border-border px-3 py-2 text-sm text-muted"
         >
           Réinitialiser
@@ -100,7 +100,7 @@ export function MarketplaceFilters({ layout = "bar" }: { layout?: "bar" | "colum
     );
   }
   return (
-    <div className="sticky top-[env(safe-area-inset-top)] z-10 space-y-2 bg-background/95 pb-2 pt-3 backdrop-blur">
+    <div className="sticky top-[calc(env(safe-area-inset-top)+var(--island-room,0px))] z-10 space-y-2 bg-background/95 pb-2 pt-3 backdrop-blur">
       {search}
       <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">{selects}</div>
     </div>

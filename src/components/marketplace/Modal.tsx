@@ -2,6 +2,7 @@
 
 import { Dialog } from "radix-ui";
 import { X } from "lucide-react";
+import { useBackClose } from "@/lib/useBackClose";
 
 /** The app's small centred dialog (same look as the simulation's « i »). */
 export function Modal({
@@ -15,6 +16,7 @@ export function Modal({
   title: string;
   children: React.ReactNode;
 }) {
+  useBackClose(open, () => onOpenChange(false));
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>

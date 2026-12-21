@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { localDb } from "./db";
 import { syncNow } from "./sync";
+import { isNetworkSlow } from "./network";
 
 /**
  * Drives the sync engine: at start, whenever the browser regains
@@ -25,9 +26,11 @@ export function useSyncEngine() {
     navigator.serviceWorker?.addEventListener("controllerchange", onOnline);
     window.addEventListener("online", onOnline);
     document.addEventListener("visibilitychange", onVisible);
-    // Pending edits retried every 20 s; changes from other devices pulled every 5 min.
+    // Pending edits retried every 20 s, and a slow network re-tested as often
+    // (it stays "offline" until a sync answers fast); changes from other
+    // devices pulled every 5 min.
     const retry = setInterval(async () => {
-      if ((await localDb.outbox.count()) > 0) void syncNow();
+      if (isNetworkSlow() || (await localDb.outbox.count()) > 0) void syncNow();
     }, 20_000);
     const pull = setInterval(() => void syncNow(), 5 * 60_000);
 

@@ -5,9 +5,13 @@ import { usePathname } from "next/navigation";
 import clsx from "clsx";
 import { NAV_ITEMS, isNavActive, isNavHidden } from "@/lib/nav";
 import { NAV_ICONS } from "./navIcons";
+import { useOnlineStatus } from "@/lib/offline/useOnlineStatus";
 
 export function BottomNav() {
   const pathname = usePathname();
+  // Offline or on a slow network, plain links: a full page load is served
+  // from the service worker's cache, a client navigation waits on the server.
+  const NavLink = useOnlineStatus() ? Link : "a";
   if (isNavHidden(pathname)) return null;
 
   return (
@@ -21,7 +25,7 @@ export function BottomNav() {
           const active = isNavActive(item, pathname);
           return (
             <li key={item.href} className="min-w-0 flex-1 basis-0">
-              <Link
+              <NavLink
                 href={item.href}
                 className={clsx(
                   "flex flex-col items-center gap-0.5 py-2.5 text-xs font-medium transition-colors",
@@ -30,7 +34,7 @@ export function BottomNav() {
               >
                 <span className="text-xl leading-none"><Icon className="h-5 w-5" /></span>
                 <span className="max-w-full truncate">{item.shortLabel ?? item.label}</span>
-              </Link>
+              </NavLink>
             </li>
           );
         })}

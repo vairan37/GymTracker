@@ -9,6 +9,7 @@ import { quickCreateDefaults } from "@/lib/quickCreate";
 import { secondaryMusclesOf } from "@/lib/templates";
 import type { PickerFilters } from "@/lib/pickerFilters";
 import type { ExerciseSummary } from "@/lib/types";
+import { useBackClose } from "@/lib/useBackClose";
 
 /** The « + Créer « … » » line under the picker's results. */
 export function QuickCreateRow({ q, onClick, compact = false }: { q: string; onClick: () => void; compact?: boolean }) {
@@ -46,6 +47,7 @@ export function QuickCreateExercise({
   onCreated: (exercise: ExerciseSummary) => void;
   onClose: () => void;
 }) {
+  useBackClose(true, onClose);
   const [draft, setDraft] = useState(() => quickCreateDefaults(q, filters));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

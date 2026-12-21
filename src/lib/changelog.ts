@@ -19,6 +19,17 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.7.0",
+    date: "2026-12-21",
+    changes: [
+      "Notes d'exercice : écris tes réglages machine (siège, banc…) et retrouve-les sous le nom de l'exercice pendant la séance",
+      "Reprise de séance : si ton téléphone ferme l'app en arrière-plan, tu reviens directement à ta séance, et l'îlot « Reprendre › » te la rappelle partout",
+      "Bouton retour du téléphone : il ferme d'abord le clavier, puis la fenêtre ouverte, au lieu de quitter la page",
+      "Réseau trop faible : l'app passe en mode hors ligne au lieu de rester bloquée",
+      "Corrections : plus de séance à reprendre une fois déconnecté, icône de note plus claire",
+    ],
+  },
+  {
     version: "1.6.0",
     date: "2026-12-09",
     changes: [

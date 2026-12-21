@@ -8,6 +8,9 @@ import {
   type OutboxEntry,
 } from "./db";
 import { warmOfflinePages } from "./warmPages";
+import { clearActiveSession } from "@/lib/resumeSession";
+import { stopRest } from "@/lib/restTimer";
+import { SLOW_SYNC_MS, SYNC_TIMEOUT_MS, markNetworkOk, markNetworkSlow } from "./network";
 import {
   SYNC_MAX_OPS,
   opKey,
@@ -104,26 +107,28 @@ async function syncRound(forceFull: boolean) {
       const ops = await toOps(batch);
       const since = full ? null : ((await getMeta("lastSyncedAt")) ?? null);
 
-      const res = await fetch("/api/sync", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId, since, ops }),
-        cache: "no-store",
-      });
+      const reply = await post({ userId, since, ops });
+      if (reply === "network") {
+        setStatus({ state: "offline" });
+        return;
+      }
+      const { res, body } = reply;
       // Session expired: the proxy redirects to /login (or the route answers 401).
       if (res.status === 401 || res.redirected || !res.headers.get("content-type")?.includes("json")) {
         setStatus({ state: "unauthorized" });
+        // Signed out: no island back to the session, nor its rest timer.
+        clearActiveSession();
+        stopRest();
         return;
       }
       if (res.status === 409) {
-        const body = (await res.json()) as SyncAccountMismatch;
-        await switchAccount(body.userId);
+        await switchAccount((body as SyncAccountMismatch).userId);
         full = true;
         continue;
       }
       if (!res.ok) throw new Error(`sync ${res.status}`);
 
-      const data = (await res.json()) as SyncResponse;
+      const data = body as SyncResponse;
       await applyResponse(data, batch);
       full = false;
       // Everything sent, or nothing accepted (retried at the next trigger).
@@ -133,6 +138,35 @@ async function syncRound(forceFull: boolean) {
     void warmOfflinePages();
   } catch {
     setStatus({ state: typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "error" });
+  }
+}
+
+/**
+ * One /api/sync request, abandoned after SYNC_TIMEOUT_MS. "network" when it
+ * failed or timed out: the network is then flagged slow (or offline), and an
+ * answer that took longer than SLOW_SYNC_MS flags it too; a quick one clears it.
+ */
+async function post(payload: unknown): Promise<{ res: Response; body: unknown } | "network"> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), SYNC_TIMEOUT_MS);
+  const started = Date.now();
+  try {
+    const res = await fetch("/api/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    const body: unknown = res.headers.get("content-type")?.includes("json") ? await res.json() : null;
+    if (Date.now() - started > SLOW_SYNC_MS) markNetworkSlow();
+    else markNetworkOk();
+    return { res, body };
+  } catch {
+    markNetworkSlow();
+    return "network";
+  } finally {
+    clearTimeout(timeout);
   }
 }
 
@@ -151,7 +185,7 @@ export function pushableEntries(userId: string | null) {
   return localDb.outbox.filter((e) => e.userId === null || e.userId === userId).toArray();
 }
 
-const KIND_ORDER: Record<string, number> = { workout: 0, workoutExercise: 1, setLog: 2 };
+const KIND_ORDER: Record<string, number> = { workout: 0, workoutExercise: 1, setLog: 2, exerciseNote: 3 };
 
 /**
  * Up to SYNC_MAX_OPS entries; the sets of one workout exercise always travel
@@ -200,7 +234,13 @@ async function toOps(batch: OutboxEntry[]): Promise<SyncOp[]> {
       case "setLog.delete":
         ops.push({ kind: e.kind, ...stamp, workoutExerciseId: e.workoutExerciseId ?? "" });
         break;
-      default:
+      case "exerciseNote.put": {
+        const n = await localDb.exerciseNotes.get(e.id);
+        ops.push({ kind: e.kind, ...stamp, data: { text: n?.text ?? "" } });
+        break;
+      }
+      case "workout.delete":
+      case "workoutExercise.delete":
         ops.push({ kind: e.kind, ...stamp });
     }
   }
@@ -251,6 +291,7 @@ export async function applyResponse(data: SyncResponse, batch: OutboxEntry[]) {
       await localDb.workoutExercises.filter((r) => free(`workoutExercise:${r.id}`)).delete();
       await localDb.setLogs.filter((r) => free(`setLog:${r.clientId}`)).delete();
       await localDb.exercises.clear();
+      await localDb.exerciseNotes.filter((r) => free(`exerciseNote:${r.exerciseId}`)).delete();
     }
 
     // 3. Deletions made elsewhere win over anything pending here.
@@ -286,6 +327,7 @@ export async function applyResponse(data: SyncResponse, batch: OutboxEntry[]) {
       await localDb.setLogs.where("clientId").equals(key.slice(7)).modify({ syncedAt: now });
     }
     await localDb.exercises.bulkPut(data.exercises);
+    await localDb.exerciseNotes.bulkPut(data.exerciseNotes.filter((n) => free(`exerciseNote:${n.exerciseId}`)));
 
     await localDb.meta.bulkPut([
       { key: "userId", value: data.userId },

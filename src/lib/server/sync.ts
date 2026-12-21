@@ -7,6 +7,7 @@ import {
   type SyncRequest,
   type SyncResponse,
   type SyncedExercise,
+  type SyncedExerciseNote,
   type SyncedSetLog,
   type SyncedWorkout,
   type SyncedWorkoutExercise,
@@ -52,13 +53,19 @@ export async function runSync(
 
   const acked: string[] = [];
   // Rows whose stored version beat the device's edit: sent back even if older than the cursor.
-  const force = { workout: new Set<string>(), workoutExercise: new Set<string>(), setLog: new Set<string>() };
+  const force: Force = {
+    workout: new Set<string>(),
+    workoutExercise: new Set<string>(),
+    setLog: new Set<string>(),
+    exerciseNote: new Set<string>(),
+  };
   const ops = request.ops;
   const ofKind = <K extends SyncOp["kind"]>(kind: K) => ops.filter((o): o is OpOf<K> => o.kind === kind);
 
   // Deleted on another device: the op itself, or the parent it hangs on.
+  // (Notes have no tombstones: clearing one is a put of "".)
   const buried = await tombstoned(prisma, [
-    ...ops.map((o): [TombstoneEntity, string] => [o.kind.split(".")[0] as TombstoneEntity, o.id]),
+    ...ops.filter((o) => o.kind !== "exerciseNote.put").map((o): [TombstoneEntity, string] => [o.kind.split(".")[0] as TombstoneEntity, o.id]),
     ...ofKind("workoutExercise.put").map((o): [TombstoneEntity, string] => ["workout", o.data.workoutId]),
     ...ofKind("setLog.put").map((o): [TombstoneEntity, string] => ["workoutExercise", o.data.workoutExerciseId]),
   ]);
@@ -95,6 +102,12 @@ export async function runSync(
         acked.push(opKey(op));
       }
     }
+  }
+
+  // Notes: on their own, keyed by exercise.
+  for (const op of ofKind("exerciseNote.put")) {
+    await putExerciseNote(prisma, userId, op, force.exerciseNote);
+    acked.push(opKey(op));
   }
 
   // 3. Deletions of workout exercises, then workouts (a deletion always wins).
@@ -220,18 +233,54 @@ async function putWorkoutExercise(
   return true;
 }
 
-type Force = { workout: Set<string>; workoutExercise: Set<string>; setLog: Set<string> };
+/**
+ * A note on an exercise the user can see (the catalogue or their own). An
+ * older edit than the stored one is dropped, and the stored note sent back.
+ */
+async function putExerciseNote(
+  prisma: PrismaClient,
+  userId: string,
+  op: OpOf<"exerciseNote.put">,
+  force: Set<string>
+) {
+  const exercise = await prisma.exercise.findFirst({
+    where: { id: op.id, OR: [{ ownerId: null }, { ownerId: userId }] },
+    select: { id: true },
+  });
+  if (!exercise) return; // unknown or another user's: dropped
+  const where = { userId_exerciseId: { userId, exerciseId: op.id } };
+  const stored = await prisma.exerciseNote.findUnique({ where, select: { clientUpdatedAt: true } });
+  if (stored && newer(stored.clientUpdatedAt, op.clientUpdatedAt)) {
+    force.add(op.id);
+    return;
+  }
+  const values = { text: op.data.text.trim(), clientUpdatedAt: new Date(op.clientUpdatedAt) };
+  await prisma.exerciseNote.upsert({
+    where,
+    create: { ...values, userId, exerciseId: op.id },
+    update: values,
+  });
+}
+
+type Force = { workout: Set<string>; workoutExercise: Set<string>; setLog: Set<string>; exerciseNote: Set<string> };
 
 /** Rows changed after `since` (everything when null), plus the forced ones. */
 async function pull(prisma: PrismaClient, userId: string, since: Date | null, force: Force) {
   const changed = (ids: Set<string>, idField: "id" | "clientId" = "id") =>
     since ? { OR: [{ updatedAt: { gt: since } }, { [idField]: { in: [...ids] } }] } : {};
 
-  const [workouts, workoutExercises, setLogs, tombstones] = await Promise.all([
+  const [workouts, workoutExercises, setLogs, notes, tombstones] = await Promise.all([
     prisma.workout.findMany({ where: { userId, ...changed(force.workout) } }),
     prisma.workoutExercise.findMany({ where: { workout: { userId }, ...changed(force.workoutExercise) } }),
     prisma.setLog.findMany({
       where: { workoutExercise: { workout: { userId } }, ...changed(force.setLog, "clientId") },
+    }),
+    prisma.exerciseNote.findMany({
+      // A full pull skips empty notes: the device starts from nothing.
+      where: since
+        ? { userId, OR: [{ updatedAt: { gt: since } }, { exerciseId: { in: [...force.exerciseNote] } }] }
+        : { userId, text: { not: "" } },
+      select: { exerciseId: true, text: true },
     }),
     since
       ? prisma.tombstone.findMany({
@@ -309,6 +358,7 @@ async function pull(prisma: PrismaClient, userId: string, since: Date | null, fo
         secondaryMuscles: secondaryMusclesOf(e.secondaryMuscles),
       })
     ),
+    exerciseNotes: notes satisfies SyncedExerciseNote[],
     tombstones: tombstones as SyncResponse["tombstones"],
   };
 }

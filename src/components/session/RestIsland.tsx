@@ -18,6 +18,8 @@ import {
 import { useSessionProgress, type Bead } from "@/lib/sessionProgress";
 import { useIsDesktop } from "@/lib/useIsDesktop";
 import { hideIslandOnDesk } from "@/lib/deskSession";
+import { useBackClose } from "@/lib/useBackClose";
+import { useRunningSessionHref } from "@/lib/useRunningSession";
 import { useOnlineStatus } from "@/lib/offline/useOnlineStatus";
 import { pendingCount } from "@/lib/offline/sync";
 
@@ -118,19 +120,40 @@ function Beads({ beads, selected, onSelect }: { beads: Bead[]; selected: number;
   );
 }
 
+/** Signed out there: never an island (see ForgetRunningSession). */
+const isAuthPage = (pathname: string) => pathname === "/login" || pathname === "/signup";
+
+/** The running session's page when it is not this one: the island links to it. */
+function useSessionElsewhere(pathname: string): string | null {
+  const href = useRunningSessionHref();
+  return href && href !== pathname ? href : null;
+}
+
 /**
- * Whether the island is on screen (a rest running, or the beads of the
- * session page). The sync pill steps aside then: offline shows in the
- * island instead (see SyncIndicator).
+ * Whether the island is on screen (a rest running, the beads of the session
+ * page, or the way back to a session in progress). The sync pill steps
+ * aside then: offline shows in the island instead (see SyncIndicator).
  */
 export function useIslandShown(): boolean {
   const timer = useRestTimer();
   const pathname = usePathname();
   const session = useSessionProgress();
   const isDesktop = useIsDesktop();
+  const elsewhere = useSessionElsewhere(pathname);
   const beads = !!session && session.href === pathname && session.beads.length > 0;
-  if (!timer && !beads) return false;
+  if (isAuthPage(pathname)) return false;
+  if (!timer && !beads && !elsewhere) return false;
   return !hideIslandOnDesk({ isDesktop, pathname, timerHref: timer?.href, sessionHref: session?.href });
+}
+
+/**
+ * Whether pages should leave room at the top for the island: shown, and not
+ * on the session page, which keeps its own room (pt-14) for the beads.
+ */
+export function useIslandRoom(): boolean {
+  const shown = useIslandShown();
+  const pathname = usePathname();
+  return shown && !/^\/workouts\/[^/]+\/active/.test(pathname);
 }
 
 /**
@@ -156,6 +179,8 @@ export function RestIsland() {
   // be opened even without a rest; the details sit at the top once open.
   const online = useOnlineStatus();
   const pending = useLiveQuery(() => pendingCount(), [], 0);
+  // A session in progress, off its page: the island stays up to go back to it.
+  const elsewhere = useSessionElsewhere(pathname);
 
   useEffect(() => {
     const el = collapsedRef.current;
@@ -174,7 +199,8 @@ export function RestIsland() {
   }
   // Opened only for its offline details: fold it when the network is back,
   // so it doesn't reopen by itself next time.
-  const openable = !!timer || !online;
+  // Without a rest or beads it is only the link back to the session.
+  const openable = !!timer || (!online && !!session && session.href === pathname);
   const [wasOpenable, setWasOpenable] = useState(openable);
   if (wasOpenable !== openable) {
     setWasOpenable(openable);
@@ -210,15 +236,30 @@ export function RestIsland() {
     return () => clearTimeout(id);
   }, [timer, done]);
 
+  // Fold it when the page changes (« Revenir à la séance »…): an open island
+  // holds a history entry for the back button, which belongs to this page.
+  const [shownOn, setShownOn] = useState(pathname);
+  if (shownOn !== pathname) {
+    setShownOn(pathname);
+    setExpanded(false);
+  }
+
   const beads = session && session.href === pathname && session.beads.length > 0 ? session : null;
-  if (!timer && !beads) return null;
   // Desktop session page: its own rest card and exercise list replace the
   // island. Returned after the effects, which still end the rest.
-  if (hideIslandOnDesk({ isDesktop, pathname, timerHref: timer?.href, sessionHref: session?.href })) return null;
+  const hidden =
+    isAuthPage(pathname) ||
+    (!timer && !beads && !elsewhere) ||
+    hideIslandOnDesk({ isDesktop, pathname, timerHref: timer?.href, sessionHref: session?.href });
+  // Back button: folds the open island instead of leaving the page.
+  useBackClose(expanded && openable && !hidden, () => setExpanded(false));
+  if (hidden) return null;
 
   const value = timer ? progress(timer, now) : 0;
   // Off the session page: offer the way back to it.
-  const backHref = timer?.href && pathname !== timer.href ? timer.href : null;
+  const backHref = elsewhere ?? (timer?.href && pathname !== timer.href ? timer.href : null);
+  // No rest running: the collapsed island is a plain link to the session.
+  const sessionLink = !timer && !beads ? backHref : null;
   const label = done ? "Repos terminé" : `Repos : ${formatRest(remaining)} restantes`;
   const isExpanded = expanded && openable;
   // Explicit heights (an "auto" height can't be animated): the offline row
@@ -249,7 +290,7 @@ export function RestIsland() {
           // only snaps to 28 px at the very end of the transition).
           isExpanded
             ? clsx(expandedHeight, "w-[min(20rem,calc(100vw-2rem))] rounded-[1.75rem]")
-            : clsx("h-9 rounded-[18px]", !beads && (online ? "w-36" : "w-48")),
+            : clsx("h-9 rounded-[18px]", sessionLink ? "w-max" : !beads && (online ? "w-36" : "w-48")),
           done && "text-accent"
         )}
       >
@@ -328,6 +369,28 @@ export function RestIsland() {
               )
             )}
           </div>
+        ) : sessionLink ? (
+          <Link
+            href={sessionLink}
+            aria-label="Revenir à la séance en cours"
+            className={clsx("animate-island-content flex h-full items-center gap-2 pl-3.5", online ? "pr-2.5" : "pr-1")}
+          >
+            <span aria-hidden className="relative flex h-2 w-2 shrink-0">
+              <span className="absolute inset-0 animate-ping rounded-full bg-accent opacity-60 motion-reduce:hidden" />
+              <span className="relative h-2 w-2 rounded-full bg-accent" />
+            </span>
+            <span className="text-sm font-semibold">Reprendre</span>
+            <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-white/60" />
+            {!online && (
+              <span
+                role="img"
+                aria-label={pending > 0 ? `Hors ligne, ${pending} en attente` : "Hors ligne"}
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-500/30 text-amber-400"
+              >
+                <CloudOff aria-hidden className="h-4 w-4" />
+              </span>
+            )}
+          </Link>
         ) : (
           <div
             ref={collapsedRef}

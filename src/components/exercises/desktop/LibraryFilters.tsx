@@ -51,7 +51,7 @@ export function LibraryFilters({
 
   const reset = () => {
     const q = searchParams.get("q");
-    router.push(q ? `${pathname}?q=${encodeURIComponent(q)}` : pathname);
+    router.replace(q ? `${pathname}?q=${encodeURIComponent(q)}` : pathname);
   };
   const pill = (on: boolean) =>
     clsx(

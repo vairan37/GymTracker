@@ -12,6 +12,7 @@ import { ExerciseDetailSheet } from "./ExerciseDetailSheet";
 import { MarketplacePickRow, useMarketplaceSearch } from "./MarketplacePick";
 import { mergePickerResults, pickerLimit } from "@/lib/pickerResults";
 import type { ExerciseSummary } from "@/lib/types";
+import { useBackClose } from "@/lib/useBackClose";
 
 export function ExercisePicker({
   onAdd,
@@ -34,6 +35,7 @@ export function ExercisePicker({
   addedIds?: readonly string[];
   actionLabel?: string;
 }) {
+  useBackClose(true, onClose);
   const [q, setQ] = useState("");
   const [filters, setFilters] = useState<PickerFilters>(() => ({
     ...NO_FILTERS,

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ExerciseImage } from "@/components/exercises/ExerciseImage";
-import { Check, Clock, CornerDownLeft, Info, Link2, Link2Off, MoreHorizontal, Plus, Replace, X } from "lucide-react";
+import { Check, Clock, CornerDownLeft, Info, Link2, Link2Off, MoreHorizontal, Plus, Replace, StickyNote, X } from "lucide-react";
 import clsx from "clsx";
 import { useLiveQuery } from "dexie-react-hooks";
 import { localDb, liveSetLogs, type LocalSetLog } from "@/lib/offline/db";
@@ -20,6 +20,7 @@ import {
 } from "@/lib/sets";
 import { Stepper } from "@/components/ui/Stepper";
 import { ExerciseDetailSheet } from "@/components/workouts/ExerciseDetailSheet";
+import { useExerciseNote } from "@/components/exercises/ExerciseNote";
 import { startRest } from "@/lib/restTimer";
 import { useToast } from "@/components/system/ToastProvider";
 import { composerDefaults, type DraftStep } from "@/lib/prefill";
@@ -228,6 +229,9 @@ export function SetLogger({
     });
   }
 
+  // The user's note (machine settings…): a muted line under the name.
+  const note = useExerciseNote(item.exercise.id);
+
   const done = sets.length;
   const target = item.plannedSets;
   const slots = Math.max(target, done);
@@ -240,6 +244,8 @@ export function SetLogger({
       userBodyWeightKg={userBodyWeightKg}
       onShowInfo={() => setInfoOpen(true)}
       onReplace={() => setReplaceOpen(true)}
+      hasNote={!!note.text}
+      onNote={note.start}
     />
   );
 
@@ -250,6 +256,8 @@ export function SetLogger({
           <div className="min-w-0 flex-1">
             <h2 className="truncate font-heading text-2xl font-bold">{item.exercise.name}</h2>
             <QuickFigures rows={rows} item={item} workoutId={workoutId} userBodyWeightKg={userBodyWeightKg} />
+            {note.line && <div className="mt-0.5 flex">{note.line}</div>}
+            {note.editor}
           </div>
           {menu}
         </div>
@@ -261,10 +269,12 @@ export function SetLogger({
           <p className="text-sm text-muted">
             {done}/{target} série{target > 1 ? "s" : ""}
           </p>
+          {note.line && <div className="flex">{note.line}</div>}
         </div>
         {menu}
       </div>
       )}
+      {!desk && note.editor}
       {infoOpen && <ExerciseDetailSheet exercise={item.exercise} onClose={() => setInfoOpen(false)} />}
       {replaceOpen && (
         <ReplaceExercise
@@ -605,6 +615,8 @@ function ExerciseMenu({
   userBodyWeightKg,
   onShowInfo,
   onReplace,
+  hasNote,
+  onNote,
 }: {
   rows: LocalSetLog[] | undefined;
   item: SessionExerciseItem;
@@ -612,7 +624,12 @@ function ExerciseMenu({
   userBodyWeightKg: number | null;
   onShowInfo: () => void;
   onReplace: () => void;
+  hasNote: boolean;
+  onNote: () => void;
 }) {
+  // The note field opens once the menu has closed: its focus going back to
+  // the ⋯ button would blur the field, which saves and closes it at once.
+  const noteRequested = useRef(false);
   const { figures, hasHistory } = useQuickFigures(rows, item, workoutId, userBodyWeightKg);
 
   return (
@@ -626,7 +643,15 @@ function ExerciseMenu({
           <MoreHorizontal className="h-5 w-5" />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
+      <DropdownMenuContent
+        align="end"
+        onCloseAutoFocus={(e) => {
+          if (!noteRequested.current) return;
+          noteRequested.current = false;
+          e.preventDefault();
+          onNote();
+        }}
+      >
         {hasHistory ? (
           <p className="whitespace-nowrap px-2 py-1.5 text-xs text-muted tabular-nums">
             {figures.map((f, i) => (
@@ -655,6 +680,9 @@ function ExerciseMenu({
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={onShowInfo}>
           <Info /> Infos sur l&apos;exercice
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => (noteRequested.current = true)}>
+          <StickyNote /> {hasNote ? "Modifier ma note" : "Ajouter une note"}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
