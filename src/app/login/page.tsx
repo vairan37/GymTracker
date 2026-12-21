@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { AuthLayout } from "@/components/auth/AuthLayout";
+import { safeCallbackPath } from "@/lib/safeRedirect";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -31,7 +32,7 @@ export default function LoginPage() {
     }
 
     const callbackUrl = new URLSearchParams(window.location.search).get("callbackUrl");
-    router.push(callbackUrl ?? "/workouts");
+    router.push(safeCallbackPath(callbackUrl, window.location.origin));
     router.refresh();
   }
 
