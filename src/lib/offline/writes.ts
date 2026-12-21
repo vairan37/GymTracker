@@ -21,6 +21,7 @@ import {
   type StepValues,
 } from "@/lib/sets";
 import { opKey, type SyncOpKind } from "@/lib/sync/protocol";
+import { planTemplateReset } from "@/lib/sessionReset";
 
 /**
  * Every local write goes through here: the row changes in its table and the
@@ -241,6 +242,51 @@ export function removeSessionExercise(workoutExerciseId: string) {
       { kind: "workoutExercise.delete", id: workoutExerciseId },
       ...shifted.map((it) => ({ kind: "workoutExercise.put" as const, id: it.id })),
     ]);
+  });
+}
+
+/**
+ * « Revenir à la séance type »: the session back to its template exactly
+ * (see planTemplateReset). The exercises it keeps keep their sets; the ones
+ * it removes lose theirs (the user confirmed it when there were any).
+ */
+export function resetSessionToTemplate(workoutId: string) {
+  return localWrite(async () => {
+    const workout = await sessionOf(workoutId);
+    const template = workout.sourceId ? await localDb.workouts.get(workout.sourceId) : undefined;
+    if (!template) throw new Error("La séance type n'existe plus.");
+    const [session, templateRows] = await Promise.all([
+      localDb.workoutExercises.where("workoutId").equals(workoutId).toArray(),
+      localDb.workoutExercises.where("workoutId").equals(template.id).toArray(),
+    ]);
+    const plan = planTemplateReset(session, templateRows);
+    if (!plan.changed) return;
+    const ops: Parameters<typeof enqueue>[0] = [];
+    for (const id of plan.remove) {
+      await removeWorkoutExerciseLocally(id);
+      ops.push({ kind: "workoutExercise.delete", id });
+    }
+    const byId = new Map(session.map((we) => [we.id, we]));
+    const templateById = new Map(templateRows.map((we) => [we.id, we]));
+    // The template row's set plan, typed as the device stores it.
+    const planOf = (templateRowId: string) => {
+      const { plannedSets, plannedSetType, dropSteps, dropAmount, dropUnit, dropScope } = templateById.get(templateRowId)!;
+      return { plannedSets, plannedSetType, dropSteps, dropAmount, dropUnit, dropScope };
+    };
+    for (const k of plan.keep) {
+      const we = byId.get(k.id)!;
+      const next: LocalWorkoutExercise = { ...we, ...planOf(k.from), order: k.order };
+      if (JSON.stringify(next) === JSON.stringify(we)) continue;
+      await localDb.workoutExercises.put(next);
+      ops.push({ kind: "workoutExercise.put", id: k.id });
+    }
+    for (const c of plan.create) {
+      const id = crypto.randomUUID();
+      const row: LocalWorkoutExercise = { id, workoutId, exerciseId: c.exerciseId, order: c.order, ...planOf(c.from) };
+      await localDb.workoutExercises.put(row);
+      ops.push({ kind: "workoutExercise.put", id });
+    }
+    await enqueue(ops);
   });
 }
 

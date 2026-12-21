@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ExerciseImage } from "@/components/exercises/ExerciseImage";
-import { Check, Clock, CornerDownLeft, Info, Link2, Link2Off, MoreHorizontal, Plus, Replace, StickyNote, ListPlus, Trash2, X } from "lucide-react";
+import { Check, Clock, CornerDownLeft, Info, Link2, Link2Off, MoreHorizontal, Plus, Replace, StickyNote, ListPlus, Trash2, RotateCcw, X } from "lucide-react";
 import clsx from "clsx";
 import { useLiveQuery } from "dexie-react-hooks";
 import { localDb, liveSetLogs, type LocalSetLog } from "@/lib/offline/db";
@@ -29,6 +29,7 @@ import type { SessionExerciseItem } from "./ActiveSession";
 import { ChangeExercise } from "./ChangeExercise";
 import { AddExercise } from "./AddExercise";
 import { useRemoveExercise } from "./RemoveExercise";
+import { useResetToTemplate } from "./ResetToTemplate";
 import { exerciseSessions, quickStats, type UserSetLogRow } from "@/lib/stats";
 import {
   DropdownMenu,
@@ -238,6 +239,7 @@ export function SetLogger({
   const target = item.plannedSets;
   const slots = Math.max(target, done);
 
+  const templateReset = useResetToTemplate(workoutId);
   const removal = useRemoveExercise({ workoutExerciseId: item.id, exercise: item.exercise, doneSets: done });
 
   const menu = (
@@ -250,6 +252,7 @@ export function SetLogger({
       onAdd={() => setPicker("add")}
       onChange={() => setPicker("change")}
       onRemove={sessionExerciseIds.length > 1 ? removal.request : null}
+      onResetToTemplate={templateReset.request}
       hasNote={!!note.text}
       onNote={note.start}
     />
@@ -283,6 +286,7 @@ export function SetLogger({
       {!desk && note.editor}
       {infoOpen && <ExerciseDetailSheet exercise={item.exercise} onClose={() => setInfoOpen(false)} />}
       {removal.dialog}
+      {templateReset.dialog}
       {picker === "change" && (
         <ChangeExercise
           workoutExerciseId={item.id}
@@ -632,6 +636,7 @@ function ExerciseMenu({
   onAdd,
   onChange,
   onRemove,
+  onResetToTemplate,
   hasNote,
   onNote,
 }: {
@@ -644,6 +649,8 @@ function ExerciseMenu({
   onChange: () => void;
   /** Null when it is the session's only exercise: a session keeps one. */
   onRemove: (() => void) | null;
+  /** Null while the session matches its template: the entry is not shown. */
+  onResetToTemplate: (() => void) | null;
   hasNote: boolean;
   onNote: () => void;
 }) {
@@ -708,6 +715,11 @@ function ExerciseMenu({
           <StickyNote /> {hasNote ? "Modifier ma note" : "Ajouter une note"}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
+        {onResetToTemplate && (
+          <DropdownMenuItem onSelect={onResetToTemplate}>
+            <RotateCcw /> Revenir à la séance type
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem
           disabled={!onRemove}
           onSelect={() => onRemove?.()}
