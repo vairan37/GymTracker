@@ -32,6 +32,19 @@ export const EQUIPMENT_VALUE: Record<EquipmentGroupKey, string> = {
   autres: "other",
 };
 
+const MUSCLE_SLUG_SET = new Set<string>(MUSCLE_GROUPS.map((g) => g.slug));
+const EQUIPMENT_KEY_SET = new Set<string>(EQUIPMENT_GROUPS.map((g) => g.key));
+
+/** Whether a string (search param, form field, stored column) is a muscle group slug. */
+export function isMuscleSlug(value: string): value is MuscleSlug {
+  return MUSCLE_SLUG_SET.has(value);
+}
+
+/** Whether a string (search param, form field, stored column) is an equipment choice. */
+export function isEquipmentKey(value: string): value is EquipmentGroupKey {
+  return EQUIPMENT_KEY_SET.has(value);
+}
+
 export const MUSCLE_GROUP_OPTIONS = MUSCLE_GROUPS.map((g) => ({ value: g.slug, label: g.label }));
 export const EQUIPMENT_OPTIONS = EQUIPMENT_GROUPS.map((g) => ({ value: g.key, label: g.label }));
 

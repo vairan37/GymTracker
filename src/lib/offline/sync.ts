@@ -54,6 +54,12 @@ let again: { full: boolean } | null = null;
 /**
  * Syncs now. A call while a sync runs schedules one more round after it
  * (a write made mid-sync is pushed without waiting for the next trigger).
+ *
+ * @param full - Drop the cursor and fetch everything (account switch,
+ *   local schema change).
+ * @returns Resolves once this round and any queued one are done. It doesn't
+ *   reject on a network or server error: the outcome is in the sync status
+ *   (offline, error, unauthorized).
  */
 export function syncNow({ full = false }: { full?: boolean } = {}): Promise<void> {
   if (running) {

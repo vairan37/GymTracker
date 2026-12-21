@@ -192,7 +192,7 @@ function LoadProgression({ sessions, unit }: { sessions: ExerciseSession[]; unit
             <p>
               {name}
               {mixed && (d.mode === "unilateral" ? ", meilleur côté" : ", deux côtés")}{" "}
-              <span className="font-mono font-medium tabular-nums text-foreground">{formatLoad(d.value as number, unit)}</span>
+              <span className="font-mono font-medium tabular-nums text-foreground">{formatLoad(d.value, unit)}</span>
               {d.isPr === true && (
                 <span className="ml-1 inline-flex items-center gap-0.5 font-semibold text-foreground">
                   <Trophy aria-hidden className="h-3 w-3" /> PR

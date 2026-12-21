@@ -14,6 +14,7 @@ import { LibraryDesk } from "@/components/exercises/desktop/LibraryDesk";
 import { loadExerciseLibrary } from "@/lib/server/exerciseLibrary";
 import { isPhoneUserAgent } from "@/lib/server/device";
 import { headers } from "next/headers";
+import { secondaryMusclesOf, stringListOf } from "@/lib/templates";
 
 export default async function ExerciseDetailPage({
   params,
@@ -30,8 +31,8 @@ export default async function ExerciseDetailPage({
   if (!exercise) notFound();
 
   const publication = exercise.ownerId === userId ? await publicationStatus(prisma, userId, exercise.id) : null;
-  const secondaryMuscles = exercise.secondaryMuscles as string[];
-  const steps = exercise.instructionStepsFr as string[];
+  const secondaryMuscles = secondaryMusclesOf(exercise.secondaryMuscles);
+  const steps = stringListOf(exercise.instructionStepsFr);
   // A phone never shows the desktop library: skip its catalogue and set-log scan.
   const library = isPhoneUserAgent((await headers()).get("user-agent"))
     ? null

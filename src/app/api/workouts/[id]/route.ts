@@ -3,11 +3,13 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { recordTombstones } from "@/lib/server/tombstones";
 import { requireUserId } from "@/lib/session";
+import type { UpdateWorkoutInput } from "@/lib/workoutModel";
 
+// `satisfies`: the validated body must be an UpdateWorkoutInput.
 const patchSchema = z.object({
   name: z.string().min(1).max(100).optional(),
   date: z.string().datetime().nullable().optional(),
-});
+}) satisfies z.ZodType<UpdateWorkoutInput>;
 
 export async function GET(
   _request: NextRequest,
@@ -53,7 +55,7 @@ export async function PATCH(
     return NextResponse.json({ error: "not found" }, { status: 404 });
   }
 
-  const { name, date } = parsed.data;
+  const { name, date }: UpdateWorkoutInput = parsed.data;
   const workout = await prisma.workout.update({
     where: { id },
     data: {

@@ -10,6 +10,7 @@ import {
   muscleLabel,
   sortExercises,
   type ExerciseSort,
+  isExerciseSort,
   type ExerciseSummary,
 } from "@/lib/stats";
 import { useStatsView } from "../StatsDataProvider";
@@ -72,7 +73,9 @@ export function ExercisesList() {
           <FilterSelect
             label="Tri"
             value={sort}
-            onChange={(v) => setSort(v as ExerciseSort)}
+            onChange={(v) => {
+              if (isExerciseSort(v)) setSort(v);
+            }}
             options={EXERCISE_SORTS.map((s) => ({ value: s.key, label: s.label }))}
             required
           />

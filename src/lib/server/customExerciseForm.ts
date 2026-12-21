@@ -16,7 +16,10 @@ export type ParsedForm =
 
 export async function parseCustomExerciseForm(request: Request): Promise<ParsedForm> {
   const form = await request.formData();
-  const field = (k: string) => (typeof form.get(k) === "string" ? (form.get(k) as string) : "");
+  const field = (k: string) => {
+    const v = form.get(k);
+    return typeof v === "string" ? v : "";
+  };
   const parsed = customExerciseSchema.safeParse({
     name: field("name"),
     muscleGroup: field("muscleGroup"),

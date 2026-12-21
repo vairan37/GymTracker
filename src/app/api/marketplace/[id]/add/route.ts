@@ -6,6 +6,7 @@ import { addFromMarketplace } from "@/lib/server/marketplace";
 import { copyUploadedImage } from "@/lib/server/customExerciseForm";
 import { secondaryMusclesOf } from "@/lib/templates";
 import type { ExerciseSummary } from "@/lib/types";
+import { assertNever } from "@/lib/assertNever";
 
 const bodySchema = z.object({ name: z.string().max(200).optional() });
 
@@ -42,5 +43,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         { error: `Tu as déjà « ${res.similarTo} ».`, reason: res.reason, similarTo: res.similarTo },
         { status: 409 }
       );
+    default:
+      return assertNever(res);
   }
 }

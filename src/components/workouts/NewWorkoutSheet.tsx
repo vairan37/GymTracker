@@ -10,6 +10,7 @@ import { dayLabel } from "@/lib/dayLabel";
 import { useOnlineStatus } from "@/lib/offline/useOnlineStatus";
 import { OfflineNotice } from "@/components/system/OfflineNotice";
 import { useBackClose } from "@/lib/useBackClose";
+import type { CreateWorkoutInput, CreateWorkoutResponse } from "@/lib/workoutModel";
 
 /**
  * Phone « Nouvelle séance »: a bottom sheet over the page, name, day (or
@@ -35,17 +36,18 @@ export function NewWorkoutSheet({ open, onOpenChange }: { open: boolean; onOpenC
     setSubmitting(true);
     setError(null);
     try {
+      const body: CreateWorkoutInput = {
+        name: name.trim(),
+        isTemplate,
+        date: isTemplate ? null : new Date(date).toISOString(),
+      };
       const res = await fetch("/api/workouts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: name.trim(),
-          isTemplate,
-          date: isTemplate ? null : new Date(date).toISOString(),
-        }),
+        body: JSON.stringify(body),
       });
       if (!res.ok) throw new Error("failed");
-      const { workout } = await res.json();
+      const { workout }: CreateWorkoutResponse = await res.json();
       router.push(`/workouts/${workout.id}?add=1`);
     } catch {
       setError("Impossible de créer la séance. Réessaie.");

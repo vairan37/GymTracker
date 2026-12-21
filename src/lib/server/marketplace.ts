@@ -8,9 +8,9 @@ import type { Prisma, PrismaClient } from "@/generated/prisma";
 import { customFilterWhere } from "./pickerFilters";
 import { hasFilters, NO_FILTERS, type PickerFilters } from "@/lib/pickerFilters";
 import { findSimilarName } from "@/lib/exerciseNames";
-import { MUSCLE_GROUPS, type MuscleSlug } from "@/lib/stats/muscles";
-import { EQUIPMENT_GROUPS, type EquipmentGroupKey } from "@/lib/stats/equipment";
-import { customExerciseSchema, type CustomExerciseInput } from "@/lib/customExercises";
+import type { MuscleSlug } from "@/lib/stats/muscles";
+import type { EquipmentGroupKey } from "@/lib/stats/equipment";
+import { customExerciseSchema, isEquipmentKey, isMuscleSlug, type CustomExerciseInput } from "@/lib/customExercises";
 import { createCustomExercise, findOwnCustomExercise, findSimilarExercise } from "./customExercises";
 
 export const MAX_PUBLISHED = 20;
@@ -31,6 +31,12 @@ export type PublishResult =
  * Lists the user's own exercise on the marketplace. A name close to the
  * catalogue or to another user's listed exercise is only a warning: the
  * caller confirms with `force`.
+ *
+ * @param opts.force - Publish despite a similar name (the user confirmed).
+ * @returns `ok: true` when listed (or already listed); otherwise the reason
+ *   it can't be, for the UI to explain: a copy, a URL image, no display name,
+ *   the publication limit, or a similar name to confirm with `force`.
+ * @throws If `userId` has no user row (Prisma `findUniqueOrThrow`).
  */
 export async function publishExercise(
   prisma: PrismaClient,
@@ -83,7 +89,7 @@ export async function unpublishExercise(
   return { ok: true };
 }
 
-export type MarketplaceCard = {
+export interface MarketplaceCard {
   exerciseId: string;
   name: string;
   image: string | null;
@@ -96,27 +102,35 @@ export type MarketplaceCard = {
   mine: boolean;
   /** The user already has a (not deleted) copy. */
   added: boolean;
-};
+}
 
-export type MarketplaceDetail = MarketplaceCard & {
+export interface MarketplaceDetail extends MarketplaceCard {
   instructions: string;
   publishedAt: Date;
   /** Hidden by reports: only its author still sees it. */
   hidden: boolean;
-};
+}
 
-export type MarketplaceFilters = { q?: string; muscleGroup?: MuscleSlug; equipment?: EquipmentGroupKey; sort: "popular" | "recent" };
+export interface MarketplaceFilters {
+  q?: string;
+  muscleGroup?: MuscleSlug;
+  equipment?: EquipmentGroupKey;
+  sort: "popular" | "recent";
+}
 
-const MUSCLE_SLUGS = new Set<string>(MUSCLE_GROUPS.map((g) => g.slug));
-const EQUIPMENT_KEYS = new Set<string>(EQUIPMENT_GROUPS.map((g) => g.key));
 
 /** The filters from the page's search params; unknown values are dropped. */
 export function parseMarketplaceFilters(sp: Record<string, string | string[] | undefined>): MarketplaceFilters {
-  const one = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string).trim() : "");
+  const one = (k: string) => {
+    const v = sp[k];
+    return typeof v === "string" ? v.trim() : "";
+  };
   const f: MarketplaceFilters = { sort: one("sort") === "recent" ? "recent" : "popular" };
   if (one("q")) f.q = one("q").slice(0, 100);
-  if (MUSCLE_SLUGS.has(one("muscleGroup"))) f.muscleGroup = one("muscleGroup") as MuscleSlug;
-  if (EQUIPMENT_KEYS.has(one("equipment"))) f.equipment = one("equipment") as EquipmentGroupKey;
+  const muscleGroup = one("muscleGroup");
+  if (isMuscleSlug(muscleGroup)) f.muscleGroup = muscleGroup;
+  const equipment = one("equipment");
+  if (isEquipmentKey(equipment)) f.equipment = equipment;
   return f;
 }
 
@@ -231,7 +245,9 @@ export async function searchMarketplace(
     .slice(0, limit);
 }
 
-export type MyPublication = MarketplaceCard & { hidden: boolean };
+export interface MyPublication extends MarketplaceCard {
+  hidden: boolean;
+}
 
 /** The user's own published exercises, hidden ones included, newest first. */
 export async function listMyPublications(prisma: PrismaClient, userId: string): Promise<MyPublication[]> {
@@ -308,6 +324,13 @@ export type AddResult =
  * Copies a listed exercise into the user's library as their own custom
  * exercise (sourceId → the original), under `name` when given. A name close
  * to one the user already has asks for another, before any image is copied.
+ *
+ * @param opts.name - The name to save the copy under, when the user renamed
+ *   it after a `similar` answer; the original name otherwise.
+ * @param opts.copyImage - Duplicates an uploaded image so the copy survives
+ *   the author deleting theirs (injected: tests don't touch Blob storage).
+ * @returns The new exercise's id, or why nothing was added. `similar` comes
+ *   with the clashing name, `invalid_name` with the validation message.
  */
 export async function addFromMarketplace(
   prisma: PrismaClient,
@@ -345,7 +368,7 @@ export async function addFromMarketplace(
   return res.ok ? res : { ok: false, reason: "similar", similarTo: res.similarTo };
 }
 
-export type PublicationStatus = {
+export interface PublicationStatus {
   published: boolean;
   /** Hidden by reports (still published from the author's side). */
   hidden: boolean;
@@ -353,7 +376,7 @@ export type PublicationStatus = {
   isCopy: boolean;
   adds: number;
   displayName: string | null;
-};
+}
 
 /** What the publish toggle shows on the user's own custom exercise; null for any other exercise. */
 export async function publicationStatus(

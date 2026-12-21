@@ -6,16 +6,17 @@ import { formatNumber } from "../format";
 import { ChartFrame, hasNoData } from "./ChartFrame";
 import { niceTicks, seriesConfig, tooltipRow, type Series, TOUCH_FOLLOWS_FINGER } from "./series";
 
-type Props = {
+/** `T` is the row type: `tooltip` gets the rows as the caller built them, no cast needed. */
+type Props<T extends Record<string, unknown>> = {
   title: string;
   summary: string;
-  data: Record<string, unknown>[];
+  data: T[];
   xKey: string;
   series: Series[];
   /** Rows where this field is true get a marked point (PRs). */
   markKey?: string;
   /** Replaces the default tooltip rows (e.g. charge, reps, sets and date of a session). */
-  tooltip?: (datum: Record<string, unknown>) => React.ReactNode;
+  tooltip?: (datum: T) => React.ReactNode;
   mini?: boolean;
   /** The surrounding card already shows the title. */
   hideTitle?: boolean;
@@ -30,7 +31,7 @@ type Props = {
 
 type DotProps = { cx?: number; cy?: number; payload?: Record<string, unknown>; index?: number };
 
-export function StatsLineChart({
+export function StatsLineChart<T extends Record<string, unknown>>({
   title,
   summary,
   data,
@@ -45,7 +46,7 @@ export function StatsLineChart({
   axisFormat = formatNumber,
   emptyMessage,
   isEmpty = hasNoData(data, series.map((s) => s.key)),
-}: Props) {
+}: Props<T>) {
   const config = seriesConfig(series);
   const ticks = niceTicks(data.flatMap((d) => series.map((s) => d[s.key]).filter((v): v is number => typeof v === "number")));
   return (
@@ -71,7 +72,7 @@ export function StatsLineChart({
                   <ChartTooltipContent
                     hideLabel
                     formatter={(_v, _n, item, index) =>
-                      index === 0 ? tooltip((item as { payload: Record<string, unknown> }).payload) : null
+                      index === 0 ? tooltip(item.payload) : null
                     }
                   />
                 ) : (

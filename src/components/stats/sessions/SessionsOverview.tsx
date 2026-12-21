@@ -191,8 +191,7 @@ export function GoalWeeksChart({ goalWeeks, goal, height }: { goalWeeks: GoalWee
         data={goalWeeks}
         xKey="label"
         series={[{ key: "sessions", label: "Séances" }]}
-        barColor={(d) => {
-          const w = d as unknown as GoalWeek;
+        barColor={(w) => {
           return w.inProgress ? GOAL_COLORS.inProgress : w.reached ? GOAL_COLORS.reached : GOAL_COLORS.missed;
         }}
         reference={{ value: goal, label: `objectif ${goal}` }}
