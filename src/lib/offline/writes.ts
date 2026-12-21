@@ -3,6 +3,7 @@ import {
   liveSetLogs,
   getMeta,
   removeWorkoutLocally,
+  removeWorkoutExerciseLocally,
   type LocalExercise,
   type LocalSetLog,
   type LocalWorkout,
@@ -216,6 +217,29 @@ export function changeSessionExercise(workoutExerciseId: string, exercise: Local
     await enqueue([
       ...setIds.map((id) => ({ kind: "setLog.delete" as const, id, workoutExerciseId })),
       { kind: "workoutExercise.put", id: workoutExerciseId },
+    ]);
+  });
+}
+
+/**
+ * Removes an exercise from a running session, with its sets (the user
+ * confirmed it when there were any); the next exercises move up one. A
+ * session keeps at least one exercise: to stop, the user ends it.
+ */
+export function removeSessionExercise(workoutExerciseId: string) {
+  return localWrite(async () => {
+    const we = await localDb.workoutExercises.get(workoutExerciseId);
+    if (!we) throw new Error("Exercice introuvable.");
+    await sessionOf(we.workoutId);
+    const items = await localDb.workoutExercises.where("workoutId").equals(we.workoutId).sortBy("order");
+    if (items.length <= 1) throw new Error("Une séance garde au moins un exercice.");
+    // Its sets and their pending edits go with it: the server deletes them with the exercise.
+    await removeWorkoutExerciseLocally(workoutExerciseId);
+    const shifted = items.filter((it) => it.order > we.order);
+    for (const it of shifted) await localDb.workoutExercises.update(it.id, { order: it.order - 1 });
+    await enqueue([
+      { kind: "workoutExercise.delete", id: workoutExerciseId },
+      ...shifted.map((it) => ({ kind: "workoutExercise.put" as const, id: it.id })),
     ]);
   });
 }

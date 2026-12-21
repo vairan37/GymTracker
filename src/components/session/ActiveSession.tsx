@@ -151,6 +151,9 @@ export function ActiveSession({
     router.push("/workouts");
   }, [showToast, router]);
 
+  // An exercise removed at the end of the list: show the one before it.
+  if (selected > 0 && selected >= workout.exercises.length) setSelected(workout.exercises.length - 1);
+
   const current = workout.exercises[selected];
 
   const currentId = current?.id;
