@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { muscleBalance, sessionMinutes, sessionsPerWeekOf, templateSummary, volumeStatus, weeklyMinutes, weeklyMuscleSets, type SimExercise } from "./simulation";
+import { balanceAdvice, muscleBalance, sessionMinutes, sessionsPerWeekOf, templateSummary, volumeStatus, weeklyMinutes, weeklyMuscleSets, type SimExercise } from "./simulation";
 
 const ex = (over: Partial<SimExercise>): SimExercise => ({
   target: "pectorals",
@@ -93,5 +93,22 @@ describe("weeklyMinutes — the simulation's « Temps »", () => {
     const b = { id: "b", name: "B", exercises: [ex({ plannedSets: 5 })] };
     expect(weeklyMinutes([a, b], { a: 2, b: 0 }, 90)).toBe(2 * sessionMinutes(a, 90));
     expect(weeklyMinutes([a, b], { a: 1, b: 1 }, 90)).toBe(sessionMinutes(a, 90) + sessionMinutes(b, 90));
+  });
+});
+
+describe("balanceAdvice", () => {
+  const pair = (l: number, r: number) =>
+    muscleBalance([
+      { slug: "pectoraux", label: "Pectoraux", sets: l },
+      { slug: "dos", label: "Dos", sets: r },
+    ])[0];
+
+  it("names the weak side as the one to work on, never a bare « plus de »", () => {
+    expect(balanceAdvice(pair(10, 3))).toBe("Tirage à renforcer");
+    expect(balanceAdvice(pair(2, 9))).toBe("Poussée à renforcer");
+  });
+
+  it("says balanced when it is", () => {
+    expect(balanceAdvice(pair(8, 7))).toBe("Équilibré");
   });
 });
