@@ -27,7 +27,7 @@
 
 ---
 
-### Tâche 1 : route catalogue (serveur)
+### Task 1: route catalogue (serveur)
 **Fichiers :** créer `src/lib/server/catalog.ts`, `src/lib/server/catalog.test.ts`, `src/app/api/exercises/catalog/route.ts`.
 **Produit :** `catalogExercises(prisma, userId): Promise<CatalogExercise[]>` ; `CatalogExercise = SyncedExercise & { isCustom: boolean }` (type dans `src/lib/sync/protocol.ts`).
 - [ ] Test : renvoie les exercices du catalogue et les perso de l'utilisateur, pas ceux d'un autre utilisateur ni les perso supprimés (`deletedAt`), avec `secondaryMuscles` en tableau et `isCustom` correct.
@@ -35,14 +35,14 @@
 - [ ] Route GET : 401 sans session, `{ exercises }` sinon.
 - [ ] Tests au vert, puis commit.
 
-### Tâche 2 : filtres du sélecteur côté client
+### Task 2: filtres du sélecteur côté client
 **Fichiers :** modifier `src/lib/pickerFilters.ts`, `src/lib/server/pickerFilters.test.ts`.
 **Produit :** `matchesPickerFilters(e: { target: string; bodyPart: string; equipment: string }, f: PickerFilters): boolean`.
 - [ ] Test de parité dans `pickerFilters.test.ts` : pour chaque combinaison déjà testée, `rows.filter(matchesPickerFilters)` donne les mêmes noms que `exerciseFilterWhere`.
 - [ ] Implémentation, avec la même logique que `exerciseFilterWhere` (zone = cibles des groupes, ou partie du corps pour une cible inconnue ; « autres » = équipement non listé).
 - [ ] Tests au vert, puis commit.
 
-### Tâche 3 : catalogue local (Dexie)
+### Task 3: catalogue local (Dexie)
 **Fichiers :** modifier `src/lib/offline/db.ts` (version 7 : `catalog: "id"`, meta `catalogFetchedAt: string`), `src/lib/offline/sync.ts` (appel après une synchro réussie, `clearLocalData` vide aussi `catalog`) ; créer `src/lib/offline/catalog.ts` et `catalog.test.ts`.
 **Produit :**
 - `refreshCatalog(now?: number): Promise<void>` : ne fait rien si la dernière récupération date de moins de 24 h. Sinon, fetch `/api/exercises/catalog` puis remplace la table, sans bruit en cas d'erreur.
@@ -51,7 +51,7 @@
 - [ ] Tests : recherche insensible à la casse et partielle ; filtres appliqués ; repli sur `localDb.exercises` quand le catalogue est vide ; `refreshCatalog` ne refait pas de fetch avant 24 h et le refait après.
 - [ ] Implémentation, tests au vert, puis commit.
 
-### Tâche 4 : écritures locales Ajouter et Modifier
+### Task 4: écritures locales Ajouter et Modifier
 **Fichiers :** modifier `src/lib/offline/writes.ts` (et `tables()` avec `localDb.exercises`), `src/lib/offline/sync.test.ts`.
 **Produit :**
 - `addSessionExercise(workoutId: string, afterWorkoutExerciseId: string, exercise: LocalExercise): Promise<string>` : renvoie l'id du nouveau `WorkoutExercise`.
@@ -63,19 +63,19 @@
   - Un template est refusé.
 - [ ] Implémentation, tests au vert, puis commit.
 
-### Tâche 5 : sélecteur hors ligne
+### Task 5: sélecteur hors ligne
 **Fichiers :** modifier `src/components/workouts/ExercisePicker.tsx`, `src/components/workouts/MarketplacePick.tsx` (pas de recherche marketplace hors ligne).
 - [ ] Hors ligne (`isEffectivelyOffline()`), ou si le fetch échoue : résultats tirés de `searchLocalCatalog(q, filters, pickerLimit(q))`, mention « Hors ligne : catalogue local », pas de `QuickCreateRow`, pas de section marketplace.
 - [ ] tsc et lint au vert, puis commit.
 
-### Tâche 6 : interface Ajouter / Modifier et nettoyage
+### Task 6: interface Ajouter / Modifier et nettoyage
 **Fichiers :** renommer `src/components/session/ReplaceExercise.tsx` en `ChangeExercise.tsx` ; créer `src/components/session/AddExercise.tsx` ; modifier `src/components/session/SetLogger.tsx` (menu : « Ajouter un exercice », « Modifier l'exercice ») et `src/components/session/ActiveSession.tsx` (`onReplaced` devient `onShow(workoutExerciseId)` : bascule locale sans `syncNow`) ; supprimer `src/app/api/workout-exercises/[id]/replace/route.ts`.
 - [ ] ChangeExercise : sélecteur filtré sur la zone ; avec des séries faites, l'AlertDialog de confirmation, puis `changeSessionExercise`, puis le toast « Modifié : X ».
 - [ ] AddExercise : sélecteur sans filtre, puis `addSessionExercise`, le toast « X ajouté » et la bascule sur le nouvel exercice.
 - [ ] Ajouter une séance qui contient l'exercice (`localDb.exercises`) : la fiche vient de `catalogExerciseById` ou de l'`ExerciseSummary`, avec `gifUrl` vide à défaut.
 - [ ] Tous les tests, tsc et lint au vert, puis commit.
 
-### Tâche 7 : contrôle de bout en bout et changelog
+### Task 7: contrôle de bout en bout et changelog
 - [ ] Playwright (iPhone 13, compte de test) : séance en cours, mode hors ligne (`context.setOffline(true)`), Ajouter un exercice trouvé dans le catalogue local, Modifier un exercice avec séries puis confirmer, retour du réseau, attendre la synchro, puis vérifier dans `dev.db` (sqlite3) le nouvel exercice, le changement et les séries supprimées.
 - [ ] Ajouter la nouveauté à la prochaine entrée de changelog seulement quand l'utilisateur prépare la release (pas maintenant).
 - [ ] Merge `--no-ff` dans dev, sans push.
