@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { localDb } from "./db";
 import { applyResponse, syncNow, syncStatus, takeBatch } from "./sync";
 import { SYNC_TIMEOUT_MS, isNetworkSlow, markNetworkOk } from "./network";
-import { logSetGroup, startSessionFrom, deleteWorkout, updateSet, setExerciseNote, addSessionExercise, changeSessionExercise } from "./writes";
+import { logSetGroup, startSessionFrom, deleteWorkout, updateSet, setExerciseNote, addSessionExercise, changeSessionExercise, removeSessionExercise } from "./writes";
 import type { OutboxEntry } from "./db";
 import type { SyncResponse } from "@/lib/sync/protocol";
 
@@ -140,7 +140,49 @@ describe("add / change an exercise in a running session", () => {
     expect(await localDb.exercises.get("ex-2")).toEqual(curl);
   });
 
+  it("removes an exercise with its sets, the next ones moving up", async () => {
+    const { id, first } = await session();
+    const curlWe = await addSessionExercise(id, first.id, curl);
+    const dipWe = await addSessionExercise(id, curlWe, dip);
+    await logSetGroup({
+      workoutId: id,
+      workoutExerciseId: curlWe,
+      setType: "normal",
+      unilateral: false,
+      steps: [{ reps: 8, weight: 12, rpe: null, repsRight: null, weightRight: null }],
+    });
+    await localDb.outbox.clear();
+    await removeSessionExercise(curlWe);
+    expect(await ordered(id)).toEqual([["ex-1", 0], ["ex-3", 1]]);
+    expect(await localDb.setLogs.where("workoutExerciseId").equals(curlWe).count()).toBe(0);
+    expect((await localDb.outbox.toArray()).map((e) => [e.key, e.kind]).sort()).toEqual([
+      [`workoutExercise:${curlWe}`, "workoutExercise.delete"],
+      [`workoutExercise:${dipWe}`, "workoutExercise.put"],
+    ].sort());
+  });
+
+  it("drops the queued sets of a removed exercise that never reached the server", async () => {
+    const { id, first } = await session();
+    const curlWe = await addSessionExercise(id, first.id, curl);
+    await logSetGroup({
+      workoutId: id,
+      workoutExerciseId: curlWe,
+      setType: "normal",
+      unilateral: false,
+      steps: [{ reps: 8, weight: 12, rpe: null, repsRight: null, weightRight: null }],
+    });
+    await removeSessionExercise(curlWe);
+    expect((await localDb.outbox.toArray()).some((e) => e.kind === "setLog.put")).toBe(false);
+  });
+
+  it("never removes the last exercise of a session", async () => {
+    const { first } = await session();
+    await expect(removeSessionExercise(first.id)).rejects.toThrow();
+    expect(await localDb.workoutExercises.get(first.id)).toBeDefined();
+  });
+
   it("never touches a template", async () => {
+    await expect(removeSessionExercise("twe1")).rejects.toThrow();
     await expect(addSessionExercise("t1", "twe1", curl)).rejects.toThrow();
     await expect(changeSessionExercise("twe1", curl)).rejects.toThrow();
     expect(await localDb.workoutExercises.get("twe1")).toMatchObject({ exerciseId: "ex-1" });
