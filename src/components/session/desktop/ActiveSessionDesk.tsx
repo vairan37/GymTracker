@@ -27,7 +27,7 @@ export function ActiveSessionDesk({
   userBodyWeightKg,
   userWeightStepKg,
   userRestSeconds,
-  onReplaced,
+  onShow,
   keyboard,
 }: {
   workout: ActiveSessionData;
@@ -43,7 +43,7 @@ export function ActiveSessionDesk({
   userBodyWeightKg: number | null;
   userWeightStepKg: number;
   userRestSeconds: number;
-  onReplaced: (workoutExerciseId: string) => void;
+  onShow: (workoutExerciseId: string) => void;
   /** False while the end-of-session screen shows: Enter must not log into an ended session. */
   keyboard: boolean;
 }) {
@@ -94,7 +94,7 @@ export function ActiveSessionDesk({
               userWeightStepKg={userWeightStepKg}
               userRestSeconds={userRestSeconds}
               sessionExerciseIds={workout.exercises.map((it) => it.exercise.id)}
-              onReplaced={onReplaced}
+              onShow={onShow}
             />
           ) : (
             <p className="m-auto text-center text-muted">Aucun exercice dans cette séance.</p>

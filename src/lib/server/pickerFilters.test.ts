@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTestDb } from "@/test/sqlite";
 import { exerciseFilterWhere } from "./pickerFilters";
-import { parsePickerFilters, pickerFilterParams } from "@/lib/pickerFilters";
+import { matchesPickerFilters, parsePickerFilters, pickerFilterParams } from "@/lib/pickerFilters";
 
 let db: Awaited<ReturnType<typeof createTestDb>>;
 beforeEach(async () => {
@@ -29,7 +29,11 @@ afterEach(() => db.cleanup());
 async function names(zones: string[], equipment: string[]) {
   const f = parsePickerFilters(new URLSearchParams({ zone: zones.join(","), equip: equipment.join(",") }));
   const rows = await db.prisma.exercise.findMany({ where: { AND: exerciseFilterWhere(f) }, orderBy: { name: "asc" } });
-  return rows.map((r) => r.name);
+  const server = rows.map((r) => r.name);
+  // The offline picker filters on the device: same answer as the server, always.
+  const all = await db.prisma.exercise.findMany({ orderBy: { name: "asc" } });
+  expect(all.filter((e) => matchesPickerFilters(e, f)).map((e) => e.name)).toEqual(server);
+  return server;
 }
 
 describe("picker filters", () => {

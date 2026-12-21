@@ -1,6 +1,7 @@
 import Dexie, { type EntityTable } from "dexie";
 import type { SetType } from "@/lib/sets";
 import type {
+  CatalogExercise,
   SyncOpKind,
   SyncedExercise,
   SyncedExerciseNote,
@@ -70,6 +71,8 @@ type MetaValues = {
   /** Dexie version the data was synced under: another one forces a full resync. */
   schemaVersion: number;
   prefs: SyncedPrefs;
+  /** When the offline picker's catalogue was last fetched (ms since epoch). */
+  catalogFetchedAt: number;
 };
 export type MetaRow = { [K in keyof MetaValues]: { key: K; value: MetaValues[K] } }[keyof MetaValues];
 
@@ -80,6 +83,8 @@ class GymTrackerDB extends Dexie {
   workoutExercises!: EntityTable<LocalWorkoutExercise, "id">;
   exercises!: EntityTable<LocalExercise, "id">;
   exerciseNotes!: EntityTable<LocalExerciseNote, "exerciseId">;
+  /** Every exercise the user can pick, for the picker offline (src/lib/offline/catalog.ts). */
+  catalog!: EntityTable<CatalogExercise, "id">;
   outbox!: EntityTable<OutboxEntry, "key">;
   meta!: EntityTable<MetaRow, "key">;
 
@@ -155,6 +160,8 @@ class GymTrackerDB extends Dexie {
     // The user's notes on exercises. A new version forces a full resync,
     // which fills the table.
     this.version(6).stores({ exerciseNotes: "exerciseId" });
+    // The offline picker's catalogue, filled after a sync (not a synced table).
+    this.version(7).stores({ catalog: "id" });
   }
 }
 

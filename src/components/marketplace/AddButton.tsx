@@ -8,6 +8,7 @@ import clsx from "clsx";
 import { useToast } from "@/components/system/ToastProvider";
 import type { ExerciseSummary } from "@/lib/types";
 import { Modal } from "./Modal";
+import { invalidateCatalog } from "@/lib/offline/catalog";
 
 /**
  * Adds a marketplace exercise to the user's library. When they already have
@@ -37,6 +38,7 @@ export function useMarketplaceAdd({
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
+        void invalidateCatalog();
         setRename(null);
         onAdded(data);
       } else if (data.reason === "similar") {

@@ -6,13 +6,15 @@ import { CustomBadge } from "@/components/exercises/CustomBadge";
 import { Check, Info } from "lucide-react";
 import { PickerFilterBar } from "./PickerFilterBar";
 import { QuickCreateExercise, QuickCreateRow } from "./QuickCreateExercise";
-import { NO_FILTERS, pickerFilterParams, type PickerFilters } from "@/lib/pickerFilters";
+import { NO_FILTERS, parsePickerFilters, pickerFilterParams, type PickerFilters } from "@/lib/pickerFilters";
 import type { MuscleZone } from "@/lib/stats";
 import { ExerciseDetailSheet } from "./ExerciseDetailSheet";
 import { MarketplacePickRow, useMarketplaceSearch } from "./MarketplacePick";
 import { mergePickerResults, pickerLimit } from "@/lib/pickerResults";
 import type { ExerciseSummary } from "@/lib/types";
 import { useBackClose } from "@/lib/useBackClose";
+import { isEffectivelyOffline } from "@/lib/offline/network";
+import { searchLocalCatalog } from "@/lib/offline/catalog";
 
 export function ExercisePicker({
   onAdd,
@@ -45,6 +47,8 @@ export function ExercisePicker({
   const [loading, setLoading] = useState(true);
   const [detailsFor, setDetailsFor] = useState<ExerciseSummary | null>(null);
   const [creating, setCreating] = useState(false);
+  // No network: the catalogue kept on the device, no marketplace, no quick creation.
+  const [offline, setOffline] = useState(false);
   // Bumped after a creation, so the new exercise shows in the list.
   const [reload, setReload] = useState(0);
   const filterKey = new URLSearchParams(pickerFilterParams(filters)).toString();
@@ -52,13 +56,26 @@ export function ExercisePicker({
   useEffect(() => {
     const controller = new AbortController();
     const timeout = setTimeout(async () => {
+      const searchOnDevice = async () => {
+        const local = await searchLocalCatalog(q, parsePickerFilters(new URLSearchParams(filterKey)), pickerLimit(q));
+        if (controller.signal.aborted) return;
+        setResults(local);
+        setOffline(true);
+      };
       try {
+        if (isEffectivelyOffline()) {
+          await searchOnDevice();
+          return;
+        }
         const params = new URLSearchParams({ q, limit: String(pickerLimit(q)), ...Object.fromEntries(new URLSearchParams(filterKey)) });
         const res = await fetch(`/api/exercises?${params}`, { signal: controller.signal });
+        if (!res.ok) throw new Error(`exercises ${res.status}`);
         const data = await res.json();
         setResults(data.exercises);
+        setOffline(false);
       } catch {
-        // aborted or offline — keep previous results
+        // The request failed (offline, server down), unless it was aborted: search on the device.
+        if (!controller.signal.aborted) await searchOnDevice().catch(() => {});
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
@@ -71,8 +88,8 @@ export function ExercisePicker({
 
   const shown = excludeIds ? results.filter((e) => !excludeIds.includes(e.id)) : results;
   // Catalogue, own and marketplace exercises in one list, under the same filters.
-  const market = useMarketplaceSearch(q, filters);
-  const items = mergePickerResults(shown, market.cards, results.length >= pickerLimit(q));
+  const market = useMarketplaceSearch(offline ? "" : q, offline ? NO_FILTERS : filters);
+  const items = mergePickerResults(shown, offline ? [] : market.cards, results.length >= pickerLimit(q));
 
   return (
     <div className="fixed inset-0 z-[56] flex flex-col bg-background">
@@ -96,6 +113,7 @@ export function ExercisePicker({
       </div>
       <div className="flex-1 overflow-y-auto p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
         {title && <p className="mb-2 truncate font-semibold">{title}</p>}
+        {offline && <p className="mb-2 text-xs text-muted">Hors ligne : catalogue local</p>}
         <div className="mb-3">
           <PickerFilterBar
             layout="phone"
@@ -138,7 +156,7 @@ export function ExercisePicker({
             )
           )}
         </ul>
-        {!loading && (
+        {!loading && !offline && (
           <div className="mt-3">
             <QuickCreateRow q={q} onClick={() => setCreating(true)} />
           </div>
