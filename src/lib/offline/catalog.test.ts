@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { localDb } from "./db";
-import { catalogExerciseById, refreshCatalog, searchLocalCatalog, CATALOG_MAX_AGE_MS } from "./catalog";
+import { catalogExerciseById, exerciseRowFor, refreshCatalog, searchLocalCatalog, CATALOG_MAX_AGE_MS } from "./catalog";
 import { NO_FILTERS } from "@/lib/pickerFilters";
 import type { CatalogExercise } from "@/lib/sync/protocol";
 
@@ -75,6 +75,13 @@ describe("searchLocalCatalog", () => {
     const { isCustom: _, ...synced } = ex("9", "Leg Press", { bodyPart: "upper legs", target: "quads" });
     await localDb.exercises.put(synced);
     expect((await searchLocalCatalog("leg", NO_FILTERS, 50)).map((e) => e.id)).toEqual(["9"]);
+  });
+
+  it("turns a picked exercise into the row a session needs, from the catalogue when it has it", async () => {
+    await localDb.catalog.put(ex("2", "dumbbell curl", { gifUrl: "/media/videos/2.gif" }));
+    expect((await exerciseRowFor({ ...ex("2", "dumbbell curl"), secondaryMuscles: undefined })).gifUrl).toBe("/media/videos/2.gif");
+    const fresh = await exerciseRowFor({ id: "new", name: "Mine", category: "", bodyPart: "back", equipment: "other", target: "lats", image: "" });
+    expect(fresh).toEqual({ id: "new", name: "Mine", category: "", bodyPart: "back", equipment: "other", target: "lats", image: "", secondaryMuscles: [], gifUrl: "" });
   });
 
   it("gives the full row of one exercise", async () => {

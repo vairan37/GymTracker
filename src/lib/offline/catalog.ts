@@ -55,3 +55,16 @@ export async function catalogExerciseById(id: string): Promise<LocalExercise | u
   const { id: rowId, name, category, bodyPart, equipment, target, secondaryMuscles, image, gifUrl } = row;
   return { id: rowId, name, category, bodyPart, equipment, target, secondaryMuscles, image, gifUrl };
 }
+
+/**
+ * The row a session needs for an exercise picked in the picker: the
+ * device's copy when it has one (it knows the GIF), else built from the
+ * picker's summary (a just-created or marketplace exercise; the next sync
+ * brings the rest).
+ */
+export async function exerciseRowFor(e: ExerciseSummary): Promise<LocalExercise> {
+  const known = await catalogExerciseById(e.id);
+  if (known) return known;
+  const { id, name, category, bodyPart, equipment, target, image } = e;
+  return { id, name, category, bodyPart, equipment, target, image, secondaryMuscles: e.secondaryMuscles ?? [], gifUrl: "" };
+}

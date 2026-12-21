@@ -7,7 +7,6 @@ import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { localDb } from "@/lib/offline/db";
 import { groupSets } from "@/lib/sets";
-import { syncNow } from "@/lib/offline/sync";
 import { useToast } from "@/components/system/ToastProvider";
 import { SetLogger } from "./SetLogger";
 import { SessionComplete } from "./SessionComplete";
@@ -135,16 +134,10 @@ export function ActiveSession({
 
   useEffect(() => () => publishSessionProgress(null), []);
 
-  // After a swap the server's copy is pulled; once the new exercise list is
-  // in, show the one the swap points to (the same slot, or the inserted one).
+  // After « Ajouter un exercice »: once the new exercise is in the list (a
+  // local write, read back from IndexedDB), show it.
   const [showNext, setShowNext] = useState<string | null>(null);
-  const showAfterRefresh = useCallback(
-    (workoutExerciseId: string) => {
-      setShowNext(workoutExerciseId);
-      void syncNow();
-    },
-    []
-  );
+  const showExercise = useCallback((workoutExerciseId: string) => setShowNext(workoutExerciseId), []);
   const nextIndex = showNext ? workout.exercises.findIndex((it) => it.id === showNext) : -1;
   if (nextIndex !== -1) {
     setShowNext(null);
@@ -221,7 +214,7 @@ export function ActiveSession({
           userBodyWeightKg={userBodyWeightKg}
           userWeightStepKg={userWeightStepKg}
           userRestSeconds={userRestSeconds}
-          onReplaced={showAfterRefresh}
+          onShow={showExercise}
           keyboard={!celebrating}
         />
       </>
@@ -261,7 +254,7 @@ export function ActiveSession({
             userRestSeconds={userRestSeconds}
             onComposerResize={setComposerHeight}
             sessionExerciseIds={workout.exercises.map((it) => it.exercise.id)}
-            onReplaced={showAfterRefresh}
+            onShow={showExercise}
           />
           <div className="mt-5 flex justify-between text-sm">
             <button
