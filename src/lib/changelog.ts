@@ -19,6 +19,15 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.9.0",
+    date: "2026-12-22",
+    changes: [
+      "Nouveau record : une pastille « Record » s'affiche sur la série quand tu dépasses ta charge max sur un exercice",
+      "Suggérer une amélioration : propose une idée ou signale un bug depuis l'app, en choisissant la page concernée",
+      "Le lien de suggestion est en bas des pages, dans Profil, et dans le menu ⋯ d'un exercice pendant la séance",
+    ],
+  },
+  {
     version: "1.8.0",
     date: "2026-12-22",
     changes: [
