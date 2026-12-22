@@ -98,3 +98,22 @@ export function formatDurationSet(set: { durationSec: number | null; distanceKm:
   if (set.distanceKm != null && set.distanceKm > 0) parts.push(formatDistance(set.distanceKm));
   return parts.join(" · ");
 }
+
+/**
+ * The plan patch for switching an exercise of a workout to `mode`. Duration
+ * keeps a planned time already set, else 20 min for cardio, 45 s otherwise
+ * (a plank); its sets are plain sets, never drop sets.
+ */
+export function trackModePatch(
+  current: { plannedDurationSec?: number | null },
+  exercise: { category?: string | null; bodyPart?: string | null },
+  mode: TrackMode
+): { trackMode: TrackMode; plannedDurationSec?: number; plannedSetType?: "normal" } {
+  if (mode === "reps") return { trackMode: "reps" };
+  return {
+    trackMode: "duration",
+    plannedSetType: "normal",
+    plannedDurationSec:
+      current.plannedDurationSec ?? (isCardioExercise(exercise) ? CARDIO_DEFAULT.plannedDurationSec : HOLD_DEFAULT_SEC),
+  };
+}
