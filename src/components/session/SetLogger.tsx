@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ExerciseImage } from "@/components/exercises/ExerciseImage";
-import { Check, Clock, CornerDownLeft, Info, Lightbulb, Link2, Link2Off, MoreHorizontal, Plus, Replace, StickyNote, ListPlus, Trash2, RotateCcw, X } from "lucide-react";
+import { Check, Clock, CornerDownLeft, Info, Lightbulb, Trophy, Link2, Link2Off, MoreHorizontal, Plus, Replace, StickyNote, ListPlus, Trash2, RotateCcw, X } from "lucide-react";
 import Link from "next/link";
 import clsx from "clsx";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -31,7 +31,7 @@ import { ChangeExercise } from "./ChangeExercise";
 import { AddExercise } from "./AddExercise";
 import { useRemoveExercise } from "./RemoveExercise";
 import { useResetToTemplate } from "./ResetToTemplate";
-import { exerciseSessions, quickStats, type UserSetLogRow } from "@/lib/stats";
+import { exerciseSessions, quickStats, recordSetNumber, type UserSetLogRow } from "@/lib/stats";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -84,6 +84,11 @@ export function SetLogger({
   const desk = variant === "desk";
   const rows = useLiveQuery(() => liveSetLogs(item.id), [item.id]);
   const sets = useMemo(() => groupSets(rows ?? []), [rows]);
+  // The set that beat the exercise's load record today, if any (one per exercise).
+  const recordSet = useMemo(
+    () => recordSetNumber(item.liftHistory, todayRowsOf(rows, item, workoutId), userBodyWeightKg),
+    [rows, item, workoutId, userBodyWeightKg]
+  );
 
   const lastGroup = sets.length > 0 ? sets[sets.length - 1] : null;
   const lastSet = lastGroup?.main ?? null;
@@ -315,6 +320,7 @@ export function SetLogger({
               <LoggedSet
                 key={g.main.clientId}
                 group={g}
+                record={g.setNumber === recordSet}
                 onRemoveSet={() => removeSet(workoutId, item.id, g.setNumber)}
                 onRemoveStep={(clientId) => removeStep(workoutId, item.id, clientId)}
                 onAddStep={g === lastGroup ? () => handleAddStepTo(g) : undefined}
@@ -547,6 +553,30 @@ export function SetLogger({
   );
 }
 
+/** Today's sets of the exercise, as stats rows (see exerciseSessions). */
+function todayRowsOf(rows: LocalSetLog[] | undefined, item: SessionExerciseItem, workoutId: string): UserSetLogRow[] {
+  const now = new Date();
+  return (rows ?? []).map((r) => ({
+    workoutExerciseId: r.workoutExerciseId,
+    setNumber: r.setNumber,
+    setType: r.setType,
+    dropIndex: r.dropIndex,
+    unilateral: r.unilateral,
+    repsRight: r.repsRight,
+    weightRight: r.weightRight,
+    exerciseId: item.exercise.id,
+    exerciseName: item.exercise.name,
+    target: item.exercise.target,
+    equipment: item.exercise.equipment,
+    weight: r.weight,
+    reps: r.reps,
+    createdAt: new Date(r.createdAt),
+    workoutId,
+    workoutName: "",
+    day: now,
+  }));
+}
+
 /**
  * PR / 1RM / average of the exercise: earlier sessions from the server plus
  * today's live sets, so a record beaten now shows at once.
@@ -558,27 +588,7 @@ function useQuickFigures(
   userBodyWeightKg: number | null
 ) {
   const stats = useMemo(() => {
-    const now = new Date();
-    const todayRows: UserSetLogRow[] = (rows ?? []).map((r) => ({
-      workoutExerciseId: r.workoutExerciseId,
-      setNumber: r.setNumber,
-      setType: r.setType,
-      dropIndex: r.dropIndex,
-      unilateral: r.unilateral,
-      repsRight: r.repsRight,
-      weightRight: r.weightRight,
-      exerciseId: item.exercise.id,
-      exerciseName: item.exercise.name,
-      target: item.exercise.target,
-      equipment: item.exercise.equipment,
-      weight: r.weight,
-      reps: r.reps,
-      createdAt: new Date(r.createdAt),
-      workoutId,
-      workoutName: "",
-      day: now,
-    }));
-    const today = exerciseSessions(todayRows, userBodyWeightKg);
+    const today = exerciseSessions(todayRowsOf(rows, item, workoutId), userBodyWeightKg);
     return quickStats([...item.liftHistory, ...today]);
   }, [rows, item, workoutId, userBodyWeightKg]);
 
@@ -739,6 +749,34 @@ function ExerciseMenu({
   );
 }
 
+/** How recent a set must be for its « Record » pill to animate in. */
+const RECORD_ANIMATION_WINDOW_MS = 15_000;
+
+/**
+ * « Record » next to a set's load. It pops in once, when the set has just
+ * been logged; reopening the session shows it still.
+ */
+function RecordPill({ loggedAt }: { loggedAt: string }) {
+  const [fresh] = useState(() => Date.now() - new Date(loggedAt).getTime() < RECORD_ANIMATION_WINDOW_MS);
+  return (
+    <span
+      className={clsx(
+        "relative inline-flex shrink-0 items-center gap-1 overflow-hidden rounded-pill bg-accent px-2 py-0.5 text-[10px] font-semibold text-accent-foreground",
+        fresh && "animate-record-pop"
+      )}
+    >
+      <Trophy className="h-3 w-3" aria-hidden />
+      Record
+      {fresh && (
+        <span
+          aria-hidden
+          className="animate-record-shine pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-white/60 to-transparent"
+        />
+      )}
+    </span>
+  );
+}
+
 /** Set number as a small badge: tinted once logged, neutral while upcoming. */
 function SetNumber({ n, upcoming = false }: { n: number; upcoming?: boolean }) {
   return (
@@ -763,11 +801,14 @@ function SyncIcon({ synced }: { synced: boolean }) {
 
 function LoggedSet({
   group,
+  record = false,
   onRemoveSet,
   onRemoveStep,
   onAddStep,
 }: {
   group: SetGroup<LocalSetLog>;
+  /** This set beat the exercise's load record: shows the « Record » pill. */
+  record?: boolean;
   onRemoveSet: () => void;
   onRemoveStep: (clientId: string) => void;
   /** Only offered on the latest set — the one you'd extend at the gym. */
@@ -796,6 +837,7 @@ function LoggedSet({
         <span className="flex items-center gap-2">
           <SetNumber n={s.setNumber} />
           {formatStepLoad(s)}
+          {record && <RecordPill loggedAt={s.createdAt} />}
           {/* RPE hidden for now: {s.rpe != null && <> · RPE {s.rpe}</>} */}
         </span>
         <span className="flex items-center gap-2">
@@ -814,6 +856,7 @@ function LoggedSet({
           <span className="rounded-pill bg-accent-100 px-2 py-0.5 text-[10px] font-semibold text-accent-700">
             {SET_TYPE_LABELS.drop}
           </span>
+          {record && <RecordPill loggedAt={s.createdAt} />}
           {/* RPE hidden for now: {s.rpe != null && <span className="text-muted">RPE {s.rpe}</span>} */}
         </span>
         <span className="flex items-center gap-2">
