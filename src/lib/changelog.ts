@@ -19,6 +19,19 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.8.0",
+    date: "2026-12-22",
+    changes: [
+      "Pendant une séance, le menu ⋯ d'un exercice permet d'en ajouter un, de le modifier ou de le retirer, même sans connexion",
+      "Revenir à la séance type : remet la séance comme ta séance type quand tu l'as changée, en gardant les séries des exercices d'origine",
+      "Une confirmation s'affiche avant d'effacer des séries déjà faites",
+      "Hors ligne, la recherche d'exercices fonctionne aussi : le catalogue est gardé sur ton téléphone",
+      "« Reprendre » te ramène au dernier exercice où tu étais, plus au premier",
+      "Simulation : l'équilibre indique le côté à renforcer (« Tirage à renforcer ») au lieu de « Plus de tirage »",
+      "Sécurité : la connexion ne peut plus te rediriger vers un autre site",
+    ],
+  },
+  {
     version: "1.7.0",
     date: "2026-12-21",
     changes: [
