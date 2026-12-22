@@ -6,10 +6,14 @@ import { Lightbulb } from "lucide-react";
 import { feedbackSlugFromPath } from "@/lib/feedback/constants";
 
 /**
- * Pages where the suggestion link would get in the way, or make no sense.
- * Profil has its own entry in its list of links.
+ * Pages where the suggestion link makes no sense.
  */
-const HIDDEN = [/^\/(login|signup|privacy|offline|feedback)\/?$/, /^\/admin(\/|$)/, /^\/workouts\/[^/]+\/active\/?$/];
+const HIDDEN = [/^\/(login|signup|privacy|offline|feedback)\/?$/, /^\/admin(\/|$)/];
+/**
+ * Phone footer only: Profil has its own entry, and in a running session the
+ * set composer covers the bottom of the page (its ⋯ menu has the link).
+ */
+const FOOTER_HIDDEN = [/^\/account\/?$/, /^\/workouts\/[^/]+\/active\/?$/];
 
 export function isFeedbackLinkHidden(pathname: string): boolean {
   return HIDDEN.some((re) => re.test(pathname));
@@ -23,7 +27,7 @@ export function isFeedbackLinkHidden(pathname: string): boolean {
 export function FeedbackLink({ variant }: { variant: "side" | "footer" }) {
   const pathname = usePathname();
   if (isFeedbackLinkHidden(pathname)) return null;
-  if (variant === "footer" && /^\/account\/?$/.test(pathname)) return null;
+  if (variant === "footer" && FOOTER_HIDDEN.some((re) => re.test(pathname))) return null;
   const href = `/feedback?page=${feedbackSlugFromPath(pathname)}`;
 
   if (variant === "side") {
