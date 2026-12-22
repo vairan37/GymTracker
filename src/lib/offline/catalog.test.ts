@@ -81,8 +81,10 @@ describe("searchLocalCatalog", () => {
 
   it("falls back on the exercises already on the device when the catalogue never came", async () => {
     await localDb.catalog.clear();
-    const { isCustom: _, ...synced } = ex("9", "Leg Press", { bodyPart: "upper legs", target: "quads" });
-    await localDb.exercises.put(synced);
+    await localDb.exercises.put({
+      id: "9", name: "Leg Press", category: "upper legs", bodyPart: "upper legs", equipment: "sled machine",
+      target: "quads", secondaryMuscles: [], image: "", gifUrl: "",
+    });
     expect((await searchLocalCatalog("leg", NO_FILTERS, 50)).map((e) => e.id)).toEqual(["9"]);
   });
 
