@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ExerciseImage } from "@/components/exercises/ExerciseImage";
-import { Check, Clock, CornerDownLeft, Info, Link2, Link2Off, MoreHorizontal, Plus, Replace, StickyNote, ListPlus, Trash2, RotateCcw, X } from "lucide-react";
+import { Check, Clock, CornerDownLeft, Info, Lightbulb, Link2, Link2Off, MoreHorizontal, Plus, Replace, StickyNote, ListPlus, Trash2, RotateCcw, X } from "lucide-react";
+import Link from "next/link";
 import clsx from "clsx";
 import { useLiveQuery } from "dexie-react-hooks";
 import { localDb, liveSetLogs, type LocalSetLog } from "@/lib/offline/db";
@@ -713,6 +714,12 @@ function ExerciseMenu({
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => (noteRequested.current = true)}>
           <StickyNote /> {hasNote ? "Modifier ma note" : "Ajouter une note"}
+        </DropdownMenuItem>
+        {/* The session stays running: the island brings the user back to it. */}
+        <DropdownMenuItem asChild>
+          <Link href="/feedback?page=active-session">
+            <Lightbulb /> Suggérer une amélioration
+          </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         {onResetToTemplate && (
