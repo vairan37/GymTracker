@@ -5,6 +5,7 @@ import clsx from "clsx";
 import { isSideNavHidden } from "@/lib/nav";
 import { SyncIndicator } from "@/components/system/SyncIndicator";
 import { useIslandRoom } from "@/components/session/RestIsland";
+import { FeedbackLink } from "@/components/feedback/FeedbackLink";
 
 /** The page area: room for the bottom nav on phones, for the side nav on desktop. */
 export function MainShell({ children }: { children: React.ReactNode }) {
@@ -23,6 +24,7 @@ export function MainShell({ children }: { children: React.ReactNode }) {
     >
       <SyncIndicator />
       {children}
+      <FeedbackLink variant="footer" />
     </main>
   );
 }

@@ -7,6 +7,7 @@ export * from "./equipment";
 export * from "./period";
 export * from "./dataset";
 export * from "./aggregate";
+export * from "./records";
 export * from "./simulation";
 export * from "./home";
 export * from "./desktop";

@@ -4,6 +4,8 @@ declare module "next-auth" {
   interface Session {
     user: {
       id: string;
+      /** From ADMIN_EMAILS, for display and the proxy only; never trusted server-side. */
+      isAdmin?: boolean;
     } & DefaultSession["user"];
   }
 }

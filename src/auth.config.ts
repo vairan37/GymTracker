@@ -1,6 +1,7 @@
 import type { NextAuthConfig } from "next-auth";
 import { NextResponse } from "next/server";
 import { isMuscleSlug } from "@/lib/stats/muscles";
+import { isAdminEmail } from "@/lib/admin";
 
 /**
  * /stats/muscles/[muscle] with a slug outside MUSCLE_GROUPS. Checked here
@@ -44,12 +45,33 @@ export const authConfig = {
         return NextResponse.json({ error: "unauthorized" }, { status: 401 });
       }
 
+      // Admin pages and routes: a 404 for anyone else, so they do not show up.
+      // Only a first barrier (the proxy does not run under `next dev`): every
+      // admin page and route checks again with requireAdmin().
+      const path = request.nextUrl.pathname;
+      if (isLoggedIn && !auth.user?.isAdmin && (path === "/admin" || path.startsWith("/admin/"))) {
+        return NextResponse.rewrite(new URL("/_introuvable", request.nextUrl));
+      }
+      if (isLoggedIn && !auth.user?.isAdmin && path.startsWith("/api/admin/")) {
+        return NextResponse.json({ error: "not_found" }, { status: 404 });
+      }
+
       // A path no route matches: Next serves its 404 page with a real 404 status.
       if (isLoggedIn && isUnknownMusclePath(request.nextUrl.pathname)) {
         return NextResponse.rewrite(new URL("/_introuvable", request.nextUrl));
       }
 
       return isLoggedIn;
+    },
+    jwt({ token, user }) {
+      if (user) token.id = user.id;
+      return token;
+    },
+    session({ session, token }) {
+      if (session.user && typeof token.id === "string") session.user.id = token.id;
+      // For the UI and the proxy only: requireAdmin() reads the email from the database.
+      if (session.user) session.user.isAdmin = isAdminEmail(token.email);
+      return session;
     },
   },
   providers: [],
