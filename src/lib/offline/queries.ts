@@ -1,7 +1,8 @@
 import { localDb, getMeta, type LocalExercise, type LocalWorkoutExercise } from "./db";
 import { buildStatsDataset, type StatsDataset, type UserSetLogRow } from "@/lib/stats";
 import { sessionHistory } from "@/lib/sessionHistory";
-import { pickSetPlan } from "@/lib/sets";
+import { groupSets, pickSetPlan } from "@/lib/sets";
+import { planTemplateReset, type TemplateReset } from "@/lib/sessionReset";
 import type { ExerciseSummary } from "@/lib/types";
 import type { SyncedPrefs } from "@/lib/sync/protocol";
 import type { ActiveSessionData } from "@/components/session/ActiveSession";
@@ -188,4 +189,25 @@ export async function readStatsDataset(): Promise<StatsDataset | null> {
     { workouts, workoutExercises, exercises, sets },
     cursor
   );
+}
+
+/**
+ * What « Revenir à la séance type » would do to a running session, and how
+ * many done sets it would erase (those of the exercises it removes). Null
+ * when the session has no template on the device any more, or is a template.
+ */
+export async function loadTemplateReset(workoutId: string): Promise<{ reset: TemplateReset; lostSets: number } | null> {
+  const workout = await localDb.workouts.get(workoutId);
+  if (!workout || workout.isTemplate || !workout.sourceId) return null;
+  const template = await localDb.workouts.get(workout.sourceId);
+  if (!template) return null;
+  const [session, templateRows] = await Promise.all([
+    localDb.workoutExercises.where("workoutId").equals(workoutId).toArray(),
+    localDb.workoutExercises.where("workoutId").equals(template.id).toArray(),
+  ]);
+  const reset = planTemplateReset(session, templateRows);
+  const lost = reset.remove.length
+    ? await localDb.setLogs.where("workoutExerciseId").anyOf(reset.remove).filter((l) => !l.deleted).toArray()
+    : [];
+  return { reset, lostSets: groupSets(lost).length };
 }

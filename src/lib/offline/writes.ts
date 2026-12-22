@@ -3,6 +3,8 @@ import {
   liveSetLogs,
   getMeta,
   removeWorkoutLocally,
+  removeWorkoutExerciseLocally,
+  type LocalExercise,
   type LocalSetLog,
   type LocalWorkout,
   type LocalWorkoutExercise,
@@ -19,6 +21,7 @@ import {
   type StepValues,
 } from "@/lib/sets";
 import { opKey, type SyncOpKind } from "@/lib/sync/protocol";
+import { planTemplateReset } from "@/lib/sessionReset";
 
 /**
  * Every local write goes through here: the row changes in its table and the
@@ -30,6 +33,7 @@ const tables = () => [
   localDb.workouts,
   localDb.workoutExercises,
   localDb.setLogs,
+  localDb.exercises,
   localDb.exerciseNotes,
   localDb.outbox,
   localDb.meta,
@@ -153,6 +157,136 @@ export function startSessionFrom(templateId: string): Promise<string | null> {
       ...copies.map((we) => ({ kind: "workoutExercise.put" as const, id: we.id })),
     ]);
     return workout.id;
+  });
+}
+
+// ── Exercises of a running session ───────────────────────────────────────
+
+/** A session's workout, refusing a template: a session never edits the template it came from. */
+async function sessionOf(workoutId: string): Promise<LocalWorkout> {
+  const workout = await localDb.workouts.get(workoutId);
+  if (!workout || workout.isTemplate) throw new Error("Pas une séance en cours.");
+  return workout;
+}
+
+/**
+ * Adds an exercise to a running session, right after the one shown, with 3
+ * normal sets; the next exercises move down one. Returns the new workout
+ * exercise's id. The exercise's row goes on the device too, so the session
+ * shows it before any sync.
+ */
+export function addSessionExercise(workoutId: string, afterWorkoutExerciseId: string, exercise: LocalExercise) {
+  return localWrite(async () => {
+    await sessionOf(workoutId);
+    const items = await localDb.workoutExercises.where("workoutId").equals(workoutId).sortBy("order");
+    const after = items.find((we) => we.id === afterWorkoutExerciseId);
+    const order = after ? after.order + 1 : items.length;
+    const shifted = items.filter((we) => we.order >= order);
+    for (const we of shifted) await localDb.workoutExercises.update(we.id, { order: we.order + 1 });
+    const added: LocalWorkoutExercise = {
+      id: crypto.randomUUID(),
+      workoutId,
+      exerciseId: exercise.id,
+      order,
+      plannedSets: 3,
+      plannedSetType: "normal",
+      dropSteps: 3,
+      dropAmount: 20,
+      dropUnit: "percent",
+      dropScope: "last",
+    };
+    await localDb.workoutExercises.put(added);
+    await localDb.exercises.put(exercise);
+    await enqueue([added, ...shifted].map((we) => ({ kind: "workoutExercise.put" as const, id: we.id })));
+    return added.id;
+  });
+}
+
+/**
+ * Changes the exercise of a running session's slot, keeping its set plan.
+ * Its sets are deleted (the user confirmed it), their deletion queued.
+ */
+export function changeSessionExercise(workoutExerciseId: string, exercise: LocalExercise) {
+  return localWrite(async () => {
+    const we = await localDb.workoutExercises.get(workoutExerciseId);
+    if (!we) throw new Error("Exercice introuvable.");
+    await sessionOf(we.workoutId);
+    const setIds = await localDb.setLogs.where("workoutExerciseId").equals(workoutExerciseId).primaryKeys();
+    await localDb.setLogs.bulkDelete(setIds);
+    await localDb.workoutExercises.update(workoutExerciseId, { exerciseId: exercise.id });
+    await localDb.exercises.put(exercise);
+    await enqueue([
+      ...setIds.map((id) => ({ kind: "setLog.delete" as const, id, workoutExerciseId })),
+      { kind: "workoutExercise.put", id: workoutExerciseId },
+    ]);
+  });
+}
+
+/**
+ * Removes an exercise from a running session, with its sets (the user
+ * confirmed it when there were any); the next exercises move up one. A
+ * session keeps at least one exercise: to stop, the user ends it.
+ */
+export function removeSessionExercise(workoutExerciseId: string) {
+  return localWrite(async () => {
+    const we = await localDb.workoutExercises.get(workoutExerciseId);
+    if (!we) throw new Error("Exercice introuvable.");
+    await sessionOf(we.workoutId);
+    const items = await localDb.workoutExercises.where("workoutId").equals(we.workoutId).sortBy("order");
+    if (items.length <= 1) throw new Error("Une séance garde au moins un exercice.");
+    // Its sets and their pending edits go with it: the server deletes them with the exercise.
+    await removeWorkoutExerciseLocally(workoutExerciseId);
+    const shifted = items.filter((it) => it.order > we.order);
+    for (const it of shifted) await localDb.workoutExercises.update(it.id, { order: it.order - 1 });
+    await enqueue([
+      { kind: "workoutExercise.delete", id: workoutExerciseId },
+      ...shifted.map((it) => ({ kind: "workoutExercise.put" as const, id: it.id })),
+    ]);
+  });
+}
+
+/**
+ * « Revenir à la séance type »: the session back to its template exactly
+ * (see planTemplateReset). The exercises it keeps keep their sets; the ones
+ * it removes lose theirs (the user confirmed it when there were any).
+ */
+export function resetSessionToTemplate(workoutId: string) {
+  return localWrite(async () => {
+    const workout = await sessionOf(workoutId);
+    const template = workout.sourceId ? await localDb.workouts.get(workout.sourceId) : undefined;
+    if (!template) throw new Error("La séance type n'existe plus.");
+    const [session, templateRows] = await Promise.all([
+      localDb.workoutExercises.where("workoutId").equals(workoutId).toArray(),
+      localDb.workoutExercises.where("workoutId").equals(template.id).toArray(),
+    ]);
+    const plan = planTemplateReset(session, templateRows);
+    if (!plan.changed) return;
+    const ops: Parameters<typeof enqueue>[0] = [];
+    for (const id of plan.remove) {
+      await removeWorkoutExerciseLocally(id);
+      ops.push({ kind: "workoutExercise.delete", id });
+    }
+    const byId = new Map(session.map((we) => [we.id, we]));
+    const templateById = new Map(templateRows.map((we) => [we.id, we]));
+    // The template row's set plan, typed as the device stores it.
+    const planOf = (templateRowId: string) => {
+      const { plannedSets, plannedSetType, dropSteps, dropAmount, dropUnit, dropScope } = templateById.get(templateRowId)!;
+      return { plannedSets, plannedSetType, dropSteps, dropAmount, dropUnit, dropScope };
+    };
+    for (const k of plan.keep) {
+      const we = byId.get(k.id)!;
+      const next: LocalWorkoutExercise = { ...we, ...planOf(k.from), order: k.order };
+      if (JSON.stringify(next) === JSON.stringify(we)) continue;
+      await localDb.workoutExercises.put(next);
+      ops.push({ kind: "workoutExercise.put", id: k.id });
+    }
+    for (const c of plan.create) {
+      const id = crypto.randomUUID();
+      const row: LocalWorkoutExercise = { id, workoutId, exerciseId: c.exerciseId, order: c.order, ...planOf(c.from) };
+      await localDb.workoutExercises.put(row);
+      ops.push({ kind: "workoutExercise.put", id });
+    }
+    await enqueue(ops);
   });
 }
 

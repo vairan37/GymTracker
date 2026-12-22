@@ -8,6 +8,7 @@ import {
   type OutboxEntry,
 } from "./db";
 import { warmOfflinePages } from "./warmPages";
+import { refreshCatalog } from "./catalog";
 import { clearActiveSession } from "@/lib/resumeSession";
 import { stopRest } from "@/lib/restTimer";
 import { SLOW_SYNC_MS, SYNC_TIMEOUT_MS, markNetworkOk, markNetworkSlow } from "./network";
@@ -136,6 +137,7 @@ async function syncRound(forceFull: boolean) {
     }
     setStatus({ state: "idle", lastSyncedAt: (await getMeta("lastSyncedAt")) ?? null });
     void warmOfflinePages();
+    void refreshCatalog();
   } catch {
     setStatus({ state: typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "error" });
   }
@@ -350,8 +352,10 @@ async function switchAccount(userId: string) {
 
 /** Forgets the account's synced data and cursor. The outbox is kept. */
 export async function clearLocalData() {
-  await localDb.transaction("rw", [...syncedTables(), localDb.meta], async () => {
-    await Promise.all([...syncedTables(), localDb.meta].map((t) => t.clear()));
+  // The catalogue holds the account's own exercises: it goes too.
+  const tables = [...syncedTables(), localDb.catalog, localDb.meta];
+  await localDb.transaction("rw", tables, async () => {
+    await Promise.all(tables.map((t) => t.clear()));
   });
 }
 

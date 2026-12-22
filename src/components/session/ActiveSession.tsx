@@ -7,12 +7,17 @@ import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { localDb } from "@/lib/offline/db";
 import { groupSets } from "@/lib/sets";
-import { syncNow } from "@/lib/offline/sync";
 import { useToast } from "@/components/system/ToastProvider";
 import { SetLogger } from "./SetLogger";
 import { SessionComplete } from "./SessionComplete";
 import { stopRest } from "@/lib/restTimer";
-import { clearActiveSession, markActiveSession } from "@/lib/resumeSession";
+import {
+  clearActiveSession,
+  markActiveSession,
+  rawActiveSessionExercise,
+  rememberActiveSessionExercise,
+  restoredExerciseIndex,
+} from "@/lib/resumeSession";
 import { beadState, publishSessionProgress } from "@/lib/sessionProgress";
 import type { WorkoutExerciseItem } from "@/components/workouts/WorkoutEditor";
 import type { HistorySet } from "@/lib/sessionHistory";
@@ -54,7 +59,14 @@ export function ActiveSession({
   const showToast = useToast();
   const router = useRouter();
   const pathname = usePathname();
-  const [selected, setSelected] = useState(0);
+  // Opens on the exercise last shown in this session (« Reprendre », relaunch).
+  const [selected, setSelected] = useState(() =>
+    restoredExerciseIndex(
+      rawActiveSessionExercise(),
+      workout.id,
+      workout.exercises.map((it) => it.id)
+    )
+  );
   const [celebrating, setCelebrating] = useState(false);
   const [composerHeight, setComposerHeight] = useState<number | null>(null);
   const isDesktop = useIsDesktop();
@@ -122,16 +134,10 @@ export function ActiveSession({
 
   useEffect(() => () => publishSessionProgress(null), []);
 
-  // After a swap the server's copy is pulled; once the new exercise list is
-  // in, show the one the swap points to (the same slot, or the inserted one).
+  // After « Ajouter un exercice »: once the new exercise is in the list (a
+  // local write, read back from IndexedDB), show it.
   const [showNext, setShowNext] = useState<string | null>(null);
-  const showAfterRefresh = useCallback(
-    (workoutExerciseId: string) => {
-      setShowNext(workoutExerciseId);
-      void syncNow();
-    },
-    []
-  );
+  const showExercise = useCallback((workoutExerciseId: string) => setShowNext(workoutExerciseId), []);
   const nextIndex = showNext ? workout.exercises.findIndex((it) => it.id === showNext) : -1;
   if (nextIndex !== -1) {
     setShowNext(null);
@@ -145,7 +151,15 @@ export function ActiveSession({
     router.push("/workouts");
   }, [showToast, router]);
 
+  // An exercise removed at the end of the list: show the one before it.
+  if (selected > 0 && selected >= workout.exercises.length) setSelected(workout.exercises.length - 1);
+
   const current = workout.exercises[selected];
+
+  const currentId = current?.id;
+  useEffect(() => {
+    if (currentId) rememberActiveSessionExercise(workout.id, currentId);
+  }, [workout.id, currentId]);
 
   const totalSets = Object.values(doneByExercise ?? {}).reduce((a, b) => a + b, 0);
   const exercisesDone = workout.exercises.filter((it) => (doneByExercise?.[it.id] ?? 0) > 0).length;
@@ -203,7 +217,7 @@ export function ActiveSession({
           userBodyWeightKg={userBodyWeightKg}
           userWeightStepKg={userWeightStepKg}
           userRestSeconds={userRestSeconds}
-          onReplaced={showAfterRefresh}
+          onShow={showExercise}
           keyboard={!celebrating}
         />
       </>
@@ -243,7 +257,7 @@ export function ActiveSession({
             userRestSeconds={userRestSeconds}
             onComposerResize={setComposerHeight}
             sessionExerciseIds={workout.exercises.map((it) => it.exercise.id)}
-            onReplaced={showAfterRefresh}
+            onShow={showExercise}
           />
           <div className="mt-5 flex justify-between text-sm">
             <button

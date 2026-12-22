@@ -20,6 +20,7 @@ import {
   MAX_IMAGE_BYTES,
   MUSCLE_GROUP_OPTIONS,
 } from "@/lib/customExercises";
+import { invalidateCatalog } from "@/lib/offline/catalog";
 
 type ImageMode = "none" | "upload" | "url";
 
@@ -207,6 +208,7 @@ export function CustomExerciseForm({
         else setError(message);
         return;
       }
+      void invalidateCatalog();
       if (!editing && isPublic) {
         const published = await requestPublish(data.exerciseId);
         if (published.ok) return done(data.exerciseId, "Exercice créé et publié");

@@ -86,6 +86,15 @@ export function muscleBalance(volumes: readonly MuscleVolume[]): Balance[] {
   });
 }
 
+/**
+ * The verdict shown next to a pair: « Équilibré », or the weak side to work
+ * on (« Tirage à renforcer »), worded so it can't read as « there is more ».
+ */
+export function balanceAdvice(b: Balance): string {
+  if (b.ok) return "Équilibré";
+  return `${b.left.sets < b.right.sets ? b.left.label : b.right.label} à renforcer`;
+}
+
 /** Seconds of effort per set, and per extra drop step (no rest in between). */
 export const SET_SECONDS = 40;
 export const DROP_STEP_SECONDS = 20;

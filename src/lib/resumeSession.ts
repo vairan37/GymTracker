@@ -8,6 +8,8 @@
  */
 
 const STORAGE_KEY = "gymtracker:activeSession";
+/** The exercise on screen in the running session, to come back to it. */
+const EXERCISE_KEY = "gymtracker:activeSessionExercise";
 /** Past this long without the session on screen, it is over: no resume. */
 export const RESUME_WINDOW_MS = 3 * 60 * 60 * 1000;
 /** The manifest's start_url, what a relaunch loads. */
@@ -89,6 +91,7 @@ export function markActiveSession(href: string) {
 export function clearActiveSession() {
   try {
     localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(EXERCISE_KEY);
   } catch {
     // ignore
   }
@@ -100,5 +103,41 @@ export function readActiveSessionMarker(): Marker | null {
     return readMarker(localStorage.getItem(STORAGE_KEY));
   } catch {
     return null;
+  }
+}
+
+/**
+ * Where the session page opens: the exercise last shown in this session, so
+ * « Reprendre » (or a relaunch) comes back to it instead of the first one.
+ *
+ * @param raw - The stored memory, as {@link rawActiveSessionExercise} reads it.
+ * @param workoutId - The session being opened.
+ * @param exerciseIds - Its exercises' ids, in order.
+ * @returns The index to show; 0 for another session or an exercise that is gone.
+ */
+export function restoredExerciseIndex(raw: string | null, workoutId: string, exerciseIds: string[]): number {
+  if (!raw) return 0;
+  try {
+    const m = JSON.parse(raw) as { workoutId?: unknown; exerciseId?: unknown };
+    if (m.workoutId !== workoutId || typeof m.exerciseId !== "string") return 0;
+    return Math.max(0, exerciseIds.indexOf(m.exerciseId));
+  } catch {
+    return 0;
+  }
+}
+
+export function rawActiveSessionExercise(): string | null {
+  try {
+    return localStorage.getItem(EXERCISE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function rememberActiveSessionExercise(workoutId: string, exerciseId: string) {
+  try {
+    localStorage.setItem(EXERCISE_KEY, JSON.stringify({ workoutId, exerciseId }));
+  } catch {
+    // Storage full or blocked: the session reopens on its first exercise.
   }
 }

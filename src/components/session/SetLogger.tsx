@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ExerciseImage } from "@/components/exercises/ExerciseImage";
-import { Check, Clock, CornerDownLeft, Info, Link2, Link2Off, MoreHorizontal, Plus, Replace, StickyNote, X } from "lucide-react";
+import { Check, Clock, CornerDownLeft, Info, Link2, Link2Off, MoreHorizontal, Plus, Replace, StickyNote, ListPlus, Trash2, RotateCcw, X } from "lucide-react";
 import clsx from "clsx";
 import { useLiveQuery } from "dexie-react-hooks";
 import { localDb, liveSetLogs, type LocalSetLog } from "@/lib/offline/db";
@@ -26,7 +26,10 @@ import { useToast } from "@/components/system/ToastProvider";
 import { composerDefaults, type DraftStep } from "@/lib/prefill";
 import { enterLogsSet } from "@/lib/deskSession";
 import type { SessionExerciseItem } from "./ActiveSession";
-import { ReplaceExercise } from "./ReplaceExercise";
+import { ChangeExercise } from "./ChangeExercise";
+import { AddExercise } from "./AddExercise";
+import { useRemoveExercise } from "./RemoveExercise";
+import { useResetToTemplate } from "./ResetToTemplate";
 import { exerciseSessions, quickStats, type UserSetLogRow } from "@/lib/stats";
 import {
   DropdownMenu,
@@ -55,7 +58,7 @@ export function SetLogger({
   userRestSeconds,
   onComposerResize,
   sessionExerciseIds,
-  onReplaced,
+  onShow,
   variant = "phone",
   keyboard = true,
 }: {
@@ -68,10 +71,10 @@ export function SetLogger({
   userRestSeconds: number;
   /** Height of the fixed composer, which grows with each drop step. */
   onComposerResize?: (height: number) => void;
-  /** Exercises of the whole session, not offered as a replacement. */
+  /** Exercises of the whole session, not offered when adding or changing one. */
   sessionExerciseIds: readonly string[];
-  /** After a swap: the workout exercise to show next. */
-  onReplaced: (workoutExerciseId: string) => void;
+  /** After « Ajouter un exercice »: the workout exercise to show. */
+  onShow: (workoutExerciseId: string) => void;
   /** "desk": composer inside the card (not fixed), big header, Enter logs the set. */
   variant?: "phone" | "desk";
   /** Desk: Enter logs the set; off while the end-of-session screen shows. */
@@ -113,7 +116,7 @@ export function SetLogger({
   const [drops, setDrops] = useState<DraftStep[]>([]);
   const [unilateral, setUnilateral] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
-  const [replaceOpen, setReplaceOpen] = useState(false);
+  const [picker, setPicker] = useState<"add" | "change" | null>(null);
   const [right, setRight] = useState<RightOverride>({ reps: null, weight: null });
   const [savedLastId, setSavedLastId] = useState<string | null>(null);
   const showToast = useToast();
@@ -200,7 +203,7 @@ export function SetLogger({
     logRef.current = handleLogSet;
   });
   useEffect(() => {
-    if (!desk || !keyboard || infoOpen || replaceOpen) return;
+    if (!desk || !keyboard || infoOpen || picker) return;
     function onKey(e: KeyboardEvent) {
       const t = e.target instanceof HTMLElement ? e.target : null;
       const target = {
@@ -215,7 +218,7 @@ export function SetLogger({
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [desk, keyboard, infoOpen, replaceOpen]);
+  }, [desk, keyboard, infoOpen, picker]);
 
   function handleAddStepTo(group: SetGroup<LocalSetLog>) {
     const last = group.steps[group.steps.length - 1];
@@ -236,6 +239,9 @@ export function SetLogger({
   const target = item.plannedSets;
   const slots = Math.max(target, done);
 
+  const templateReset = useResetToTemplate(workoutId);
+  const removal = useRemoveExercise({ workoutExerciseId: item.id, exercise: item.exercise, doneSets: done });
+
   const menu = (
     <ExerciseMenu
       rows={rows}
@@ -243,7 +249,10 @@ export function SetLogger({
       workoutId={workoutId}
       userBodyWeightKg={userBodyWeightKg}
       onShowInfo={() => setInfoOpen(true)}
-      onReplace={() => setReplaceOpen(true)}
+      onAdd={() => setPicker("add")}
+      onChange={() => setPicker("change")}
+      onRemove={sessionExerciseIds.length > 1 ? removal.request : null}
+      onResetToTemplate={templateReset.request}
       hasNote={!!note.text}
       onNote={note.start}
     />
@@ -276,14 +285,24 @@ export function SetLogger({
       )}
       {!desk && note.editor}
       {infoOpen && <ExerciseDetailSheet exercise={item.exercise} onClose={() => setInfoOpen(false)} />}
-      {replaceOpen && (
-        <ReplaceExercise
+      {removal.dialog}
+      {templateReset.dialog}
+      {picker === "change" && (
+        <ChangeExercise
           workoutExerciseId={item.id}
           exercise={item.exercise}
           doneSets={done}
           sessionExerciseIds={sessionExerciseIds}
-          onReplaced={onReplaced}
-          onClose={() => setReplaceOpen(false)}
+          onClose={() => setPicker(null)}
+        />
+      )}
+      {picker === "add" && (
+        <AddExercise
+          workoutId={workoutId}
+          afterWorkoutExerciseId={item.id}
+          sessionExerciseIds={sessionExerciseIds}
+          onAdded={onShow}
+          onClose={() => setPicker(null)}
         />
       )}
 
@@ -614,7 +633,10 @@ function ExerciseMenu({
   workoutId,
   userBodyWeightKg,
   onShowInfo,
-  onReplace,
+  onAdd,
+  onChange,
+  onRemove,
+  onResetToTemplate,
   hasNote,
   onNote,
 }: {
@@ -623,7 +645,12 @@ function ExerciseMenu({
   workoutId: string;
   userBodyWeightKg: number | null;
   onShowInfo: () => void;
-  onReplace: () => void;
+  onAdd: () => void;
+  onChange: () => void;
+  /** Null when it is the session's only exercise: a session keeps one. */
+  onRemove: (() => void) | null;
+  /** Null while the session matches its template: the entry is not shown. */
+  onResetToTemplate: (() => void) | null;
   hasNote: boolean;
   onNote: () => void;
 }) {
@@ -675,14 +702,30 @@ function ExerciseMenu({
           <p className="px-2 py-1.5 text-xs text-muted">Première fois : pas encore de stats</p>
         )}
         <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={onReplace}>
-          <Replace /> Remplacer l&apos;exercice
+        <DropdownMenuItem onSelect={onAdd}>
+          <ListPlus /> Ajouter un exercice
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={onChange}>
+          <Replace /> Modifier l&apos;exercice
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={onShowInfo}>
           <Info /> Infos sur l&apos;exercice
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => (noteRequested.current = true)}>
           <StickyNote /> {hasNote ? "Modifier ma note" : "Ajouter une note"}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        {onResetToTemplate && (
+          <DropdownMenuItem onSelect={onResetToTemplate}>
+            <RotateCcw /> Revenir à la séance type
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem
+          disabled={!onRemove}
+          onSelect={() => onRemove?.()}
+          className="text-red-600 focus:text-red-600"
+        >
+          <Trash2 className="text-red-600" /> Retirer de la séance
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

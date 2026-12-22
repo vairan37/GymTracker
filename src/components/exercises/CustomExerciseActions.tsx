@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { useToast } from "@/components/system/ToastProvider";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { invalidateCatalog } from "@/lib/offline/catalog";
 
 /** The « ⋯ » menu on the owner's custom exercise: Modifier, Supprimer (publishing is a button at the bottom). */
 export function CustomExerciseActions({
@@ -34,6 +35,7 @@ export function CustomExerciseActions({
         setDeleting(false);
         return;
       }
+      void invalidateCatalog();
       showToast("Exercice supprimé");
       router.push("/exercises");
       router.refresh();
