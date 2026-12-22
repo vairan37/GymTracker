@@ -146,6 +146,8 @@ export async function readUserSetLogs(): Promise<UserSetLogRow[]> {
   const exById = new Map(exercises.map((e) => [e.id, e]));
   const rows: UserSetLogRow[] = [];
   for (const s of sets) {
+    // Duration sets (cardio, planks) have no reps × weight: left out.
+    if (s.durationSec != null) continue;
     const we = weById.get(s.workoutExerciseId);
     const w = we && wById.get(we.workoutId);
     if (!we || !w) continue;

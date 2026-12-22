@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { DROP_SCOPES, DROP_UNITS, MAX_DROP_STEPS, MIN_DROP_STEPS, setTypeSchema } from "@/lib/sets";
+import { MAX_DISTANCE_KM, MAX_DURATION_SEC, TRACK_MODES } from "@/lib/trackMode";
 
 /**
  * POST /api/sync: the device pushes its outbox (rows written locally) and
@@ -35,6 +36,10 @@ export const workoutExerciseDataSchema = z.object({
   dropAmount: z.number().min(0).max(999),
   dropUnit: z.enum(DROP_UNITS),
   dropScope: z.enum(DROP_SCOPES),
+  // Optional: an app still cached from before duration exercises sends
+  // neither, and must not reset them (the server keeps the stored values).
+  trackMode: z.enum(TRACK_MODES).optional(),
+  plannedDurationSec: z.number().int().min(1).max(MAX_DURATION_SEC).nullable().optional(),
 });
 
 export const setLogDataSchema = z.object({
@@ -49,6 +54,9 @@ export const setLogDataSchema = z.object({
   weightRight: z.number().min(0).max(999).nullable(),
   rpe: z.number().min(0).max(10).nullable(),
   note: z.string().max(500).nullable(),
+  // Duration sets (see src/lib/trackMode.ts); absent from older apps.
+  durationSec: z.number().int().min(0).max(MAX_DURATION_SEC).nullable().optional(),
+  distanceKm: z.number().min(0).max(MAX_DISTANCE_KM).nullable().optional(),
   createdAt: iso,
 });
 

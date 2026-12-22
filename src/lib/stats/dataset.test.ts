@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildStatsDataset, toStatRows } from "./dataset";
+import { buildStatsDataset, toCardioRows, toStatRows } from "./dataset";
 import { dataset, set } from "@/test/statsFixtures";
 
 const ds = dataset(
@@ -62,5 +62,56 @@ describe("buildStatsDataset", () => {
     expect(built.sessions.w.day).toBe("2026-10-02T09:00:00.000Z");
     expect(built.sets.map((x) => x.clientId)).toEqual(["a", "b"]);
     expect(toStatRows(built)).toHaveLength(2);
+  });
+});
+
+describe("duration sets", () => {
+  const withCardio = {
+    ...ds,
+    sets: [...ds.sets, { ...set({ we: "w1:bench", n: 2, w: 0, r: 0 }), reps: null, weight: null, durationSec: 1200, distanceKm: 3.2 }],
+  };
+
+  it("are left out of the reps × weight rows", () => {
+    expect(toStatRows(withCardio)).toEqual(toStatRows(ds));
+  });
+
+  it("make the cardio rows, joined the same way", () => {
+    const cardio = toCardioRows(withCardio);
+    expect(cardio).toHaveLength(1);
+    expect(cardio[0]).toMatchObject({ exerciseId: "bench", workoutId: "w1", durationSec: 1200, distanceKm: 3.2, setNumber: 2 });
+    expect(toCardioRows(ds)).toEqual([]);
+  });
+
+  it("keep their duration and distance through buildStatsDataset", () => {
+    const built = buildStatsDataset(
+      "u1",
+      { weeklyGoal: 4, bodyWeightKg: null, units: "kg" },
+      {
+        workouts: [{ id: "w", name: "Cardio", date: null, createdAt: "2026-10-02T09:00:00.000Z", isTemplate: false }],
+        workoutExercises: [{ id: "we", workoutId: "w", exerciseId: "run" }],
+        exercises: [{ id: "run", name: "Run", target: "cardiovascular system", bodyPart: "cardio", equipment: "body weight", image: "" }],
+        sets: [
+          {
+            clientId: "c",
+            workoutExerciseId: "we",
+            setNumber: 1,
+            setType: "normal",
+            dropIndex: 0,
+            unilateral: false,
+            reps: null,
+            weight: null,
+            repsRight: null,
+            weightRight: null,
+            durationSec: 900,
+            distanceKm: null,
+            createdAt: "2026-10-02T09:05:00.000Z",
+          },
+        ],
+      },
+      "2026-10-03T00:00:00.000Z"
+    );
+    expect(built.sets[0]).toMatchObject({ durationSec: 900, distanceKm: null });
+    expect(toStatRows(built)).toEqual([]);
+    expect(toCardioRows(built)).toHaveLength(1);
   });
 });

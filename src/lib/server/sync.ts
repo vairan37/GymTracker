@@ -1,5 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma";
 import { parseSetType } from "@/lib/sets";
+import { parseTrackMode } from "@/lib/trackMode";
 import { secondaryMusclesOf } from "@/lib/templates";
 import {
   opKey,
@@ -91,7 +92,13 @@ export async function runSync(
   const setDeletes = ofKind("setLog.delete");
   if (setPuts.length + setDeletes.length > 0) {
     const { syncedClientIds, staleClientIds } = await applySetLogSync(prisma, userId, {
-      setLogs: setPuts.map((op) => ({ ...op.data, clientId: op.id, clientUpdatedAt: op.clientUpdatedAt })),
+      setLogs: setPuts.map((op) => ({
+        ...op.data,
+        durationSec: op.data.durationSec ?? null,
+        distanceKm: op.data.distanceKm ?? null,
+        clientId: op.id,
+        clientUpdatedAt: op.clientUpdatedAt,
+      })),
       deleted: setDeletes.map((op) => ({ clientId: op.id, workoutExerciseId: op.workoutExerciseId })),
     });
     for (const clientId of syncedClientIds) acked.push(`setLog:${clientId}`);
@@ -223,6 +230,9 @@ async function putWorkoutExercise(
     dropAmount: d.dropAmount,
     dropUnit: d.dropUnit,
     dropScope: d.dropScope,
+    // Only when sent: an older app leaves the duration settings as they are.
+    ...(d.trackMode !== undefined && { trackMode: d.trackMode }),
+    ...(d.plannedDurationSec !== undefined && { plannedDurationSec: d.plannedDurationSec }),
     clientUpdatedAt: new Date(op.clientUpdatedAt),
   };
   await prisma.workoutExercise.upsert({
@@ -331,6 +341,8 @@ async function pull(prisma: PrismaClient, userId: string, since: Date | null, fo
         dropAmount: we.dropAmount,
         dropUnit: we.dropUnit === "kg" ? "kg" : "percent",
         dropScope: we.dropScope === "all" ? "all" : "last",
+        trackMode: parseTrackMode(we.trackMode),
+        plannedDurationSec: we.plannedDurationSec,
         updatedAt: isoOrNull(we.updatedAt),
       })
     ),
@@ -348,6 +360,8 @@ async function pull(prisma: PrismaClient, userId: string, since: Date | null, fo
         weightRight: s.weightRight,
         rpe: s.rpe,
         note: s.note,
+        durationSec: s.durationSec,
+        distanceKm: s.distanceKm,
         createdAt: s.createdAt.toISOString(),
         updatedAt: isoOrNull(s.updatedAt),
       })

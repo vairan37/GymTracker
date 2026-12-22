@@ -3,7 +3,8 @@ import type { UserSetLogRow } from "@/lib/stats";
 
 export async function getUserSetLogs(userId: string): Promise<UserSetLogRow[]> {
   const logs = await prisma.setLog.findMany({
-    where: { workoutExercise: { workout: { userId } } },
+    // Duration sets (cardio, planks) have no reps × weight: left out.
+    where: { workoutExercise: { workout: { userId } }, durationSec: null },
     include: {
       workoutExercise: {
         include: {

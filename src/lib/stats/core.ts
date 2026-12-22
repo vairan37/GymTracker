@@ -29,7 +29,15 @@ export type UserSetLogRow = {
   workoutName: string;
   /** Calendar day this set counts toward: the workout's date, or its createdAt if undated. */
   day: Date;
+  /** Duration sets (cardio, planks): left out of every reps × weight figure. */
+  durationSec?: number | null;
+  distanceKm?: number | null;
 };
+
+/** A set logged as a time (see src/lib/trackMode.ts), not reps × weight. */
+export function isDurationRow(row: { durationSec?: number | null }): boolean {
+  return row.durationSec != null;
+}
 
 export function isBodyweightRow(row: Pick<UserSetLogRow, "equipment">): boolean {
   return row.equipment?.toLowerCase() === "body weight";

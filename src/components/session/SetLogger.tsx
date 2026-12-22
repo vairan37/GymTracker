@@ -556,7 +556,8 @@ export function SetLogger({
 /** Today's sets of the exercise, as stats rows (see exerciseSessions). */
 function todayRowsOf(rows: LocalSetLog[] | undefined, item: SessionExerciseItem, workoutId: string): UserSetLogRow[] {
   const now = new Date();
-  return (rows ?? []).map((r) => ({
+  // Duration sets have no load: kept out of the PR / 1RM / record figures.
+  return (rows ?? []).filter((r) => r.durationSec == null).map((r) => ({
     workoutExerciseId: r.workoutExerciseId,
     setNumber: r.setNumber,
     setType: r.setType,

@@ -262,6 +262,8 @@ function setLogData(s: LocalSetLog) {
     weightRight: s.weightRight,
     rpe: s.rpe,
     note: s.note,
+    durationSec: s.durationSec ?? null,
+    distanceKm: s.distanceKm ?? null,
     createdAt: s.createdAt,
   };
 }
