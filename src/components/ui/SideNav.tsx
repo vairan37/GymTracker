@@ -5,10 +5,14 @@ import { usePathname } from "next/navigation";
 import clsx from "clsx";
 import { SIDE_NAV, isNavActive, isSideNavHidden, type NavItem } from "@/lib/nav";
 import { NAV_ICONS } from "./navIcons";
+import { useSession } from "next-auth/react";
+import { Inbox } from "lucide-react";
+import { FeedbackLink } from "@/components/feedback/FeedbackLink";
 
 /** Desktop navigation (lg and up): a floating panel; the BottomNav takes over below. */
 export function SideNav() {
   const pathname = usePathname();
+  const { data: session } = useSession();
   if (isSideNavHidden(pathname)) return null;
 
   return (
@@ -23,7 +27,23 @@ export function SideNav() {
         GymTracker
       </Link>
       <NavList items={SIDE_NAV.main} pathname={pathname} className="mt-7" />
-      <NavList items={SIDE_NAV.bottom} pathname={pathname} className="mt-auto" />
+      <div className="mt-auto flex flex-col gap-1">
+        {session?.user?.isAdmin && (
+          <Link
+            href="/admin/demandes"
+            aria-current={pathname.startsWith("/admin") ? "page" : undefined}
+            className={clsx(
+              "flex items-center gap-3 rounded-xl px-3 py-2 text-xs transition-colors",
+              pathname.startsWith("/admin") ? "text-accent" : "text-muted hover:text-foreground"
+            )}
+          >
+            <Inbox className="h-4 w-4" aria-hidden />
+            Demandes
+          </Link>
+        )}
+        <FeedbackLink variant="side" />
+      </div>
+      <NavList items={SIDE_NAV.bottom} pathname={pathname} className="mt-2" />
     </nav>
   );
 }

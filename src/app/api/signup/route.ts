@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db";
+import { isAdminEmail, isAdminEmailVariant } from "@/lib/admin";
 
 const signupSchema = z.object({
   email: z.string().email(),
@@ -17,7 +18,11 @@ export async function POST(request: NextRequest) {
   }
   const { email, password } = parsed.data;
 
-  const existing = await prisma.user.findUnique({ where: { email } });
+  // Emails are unique case-sensitively only: without this, "Admin@x.com"
+  // could sign up next to the admin's "admin@x.com". The exact address goes
+  // through the usual uniqueness check.
+  const adminLookalike = isAdminEmailVariant(email) && !isAdminEmail(email);
+  const existing = adminLookalike || (await prisma.user.findUnique({ where: { email } }));
   if (existing) {
     return NextResponse.json({ error: "Un compte existe déjà avec cet email." }, { status: 409 });
   }

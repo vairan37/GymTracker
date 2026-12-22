@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Settings } from "lucide-react";
+import { ChevronRight, Inbox, Lightbulb, Settings } from "lucide-react";
+import { isAdminEmail } from "@/lib/admin";
 import { prisma } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
 import { nameFromEmail } from "@/lib/user";
@@ -328,9 +329,30 @@ export default async function AccountPage() {
               value={favMusclePct}
             />
           </div>
+
+          <div className="mt-6 flex flex-col overflow-hidden rounded-lg border border-border">
+            <ProfileLink href="/feedback?page=general" icon={<Lightbulb className="h-4 w-4" />}>
+              Suggérer une amélioration
+            </ProfileLink>
+            {isAdminEmail(user.email) && (
+              <ProfileLink href="/admin/demandes" icon={<Inbox className="h-4 w-4" />}>
+                Demandes d&apos;évolution
+              </ProfileLink>
+            )}
+          </div>
         </div>
       </div>
     </>
+  );
+}
+
+function ProfileLink({ href, icon, children }: { href: string; icon: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <Link href={href} className="flex items-center gap-3 border-b border-border px-4 py-3 text-sm last:border-b-0">
+      <span className="text-muted">{icon}</span>
+      <span className="flex-1">{children}</span>
+      <ChevronRight className="h-4 w-4 text-muted" aria-hidden />
+    </Link>
   );
 }
 
