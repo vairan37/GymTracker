@@ -18,6 +18,7 @@ import { useStatsView } from "../StatsDataProvider";
 import { StatsLink } from "../StatsLink";
 import { EmptyState } from "../EmptyState";
 import { ExerciseDetail } from "../exercises/ExerciseDetail";
+import { CardioSummary } from "../sessions/CardioSummary";
 import { formatLoad, formatPercent } from "../format";
 import { useExerciseTableState } from "./ExerciseTableState";
 
@@ -34,7 +35,7 @@ const COLUMNS: { key: ExerciseTableSort["key"]; label: string; numeric?: boolean
 
 /** Desktop Exercices: sortable table on the left, the selected exercise's sheet on the right. */
 export function ExercisesDesk({ selectedId }: { selectedId?: string }) {
-  const { rows, dataset } = useStatsView();
+  const { rows, cardioRows, dataset } = useStatsView();
   const bw = dataset.user.bodyWeightKg;
   const unit = dataset.user.units;
   const { query, setQuery, muscle, setMuscle, equipment, setEquipment, sort, setSort } = useExerciseTableState();
@@ -53,7 +54,7 @@ export function ExercisesDesk({ selectedId }: { selectedId?: string }) {
   }, [summaries, query, muscle, equipment, sort]);
 
   if (dataset.sets.length === 0) return <EmptyState />;
-  const shownId = selectedId ?? visible[0]?.exerciseId;
+  const shownId = selectedId ?? visible[0]?.exerciseId ?? cardioRows[cardioRows.length - 1]?.exerciseId;
 
   return (
     <div className="grid grid-cols-12 items-start gap-4">
@@ -129,6 +130,14 @@ export function ExercisesDesk({ selectedId }: { selectedId?: string }) {
               </table>
             )}
           </>
+        )}
+        {cardioRows.length > 0 && (
+          <section className="mt-5 border-t border-border pt-4">
+            <h3 className="text-[11px] font-semibold uppercase tracking-wide text-muted">Cardio et gainage</h3>
+            <div className="mt-1">
+              <CardioSummary rows={cardioRows} />
+            </div>
+          </section>
         )}
       </DeskCard>
       <DeskCard className="sticky top-4 col-span-6 max-h-[calc(100dvh-2rem)] overflow-y-auto xl:col-span-5">

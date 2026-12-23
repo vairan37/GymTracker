@@ -133,6 +133,15 @@ export async function readWorkouts(): Promise<ListWorkout[]> {
   }));
 }
 
+/** Workouts holding a duration set (cardio, planks): logged sessions the stats rows leave out. */
+export async function readTimedWorkoutIds(): Promise<string[]> {
+  const ids = new Set<string>();
+  await localDb.setLogs.each((s) => {
+    if (s.durationSec != null) ids.add(s.workoutId);
+  });
+  return [...ids];
+}
+
 /** Every set of the account as the stats rows (UserSetLogRow), oldest first. */
 export async function readUserSetLogs(): Promise<UserSetLogRow[]> {
   const [sets, wes, workouts, exercises] = await Promise.all([

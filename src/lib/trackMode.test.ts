@@ -64,6 +64,7 @@ describe("formats", () => {
   });
 
   it("shows a total of minutes", () => {
+    expect(formatMinutesTotal(40)).toBe("40 s");
     expect(formatMinutesTotal(45 * 60)).toBe("45 min");
     expect(formatMinutesTotal(125 * 60)).toBe("2 h 05");
   });

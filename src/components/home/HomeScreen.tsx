@@ -3,7 +3,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { useLiveQuery } from "dexie-react-hooks";
-import { hasSynced, readPrefs, readUserSetLogs, readWorkouts } from "@/lib/offline/queries";
+import { hasSynced, readPrefs, readTimedWorkoutIds, readUserSetLogs, readWorkouts } from "@/lib/offline/queries";
 import { FirstSyncNotice } from "@/components/system/FirstSyncNotice";
 import { nameFromEmail } from "@/lib/user";
 import {
@@ -28,11 +28,12 @@ import { HomeDashboard } from "./desktop/HomeDashboard";
 const WEEKDAY_SHORT = ["L", "M", "M", "J", "V", "S", "D"];
 
 async function readHome() {
-  const [workouts, logs, prefs, synced] = await Promise.all([
+  const [workouts, logs, prefs, synced, timedWorkoutIds] = await Promise.all([
     readWorkouts(),
     readUserSetLogs(),
     readPrefs(),
     hasSynced(),
+    readTimedWorkoutIds(),
   ]);
   return {
     synced,
@@ -42,6 +43,7 @@ async function readHome() {
       .sort((a, b) => a.sortOrder - b.sortOrder || a.createdAt.getTime() - b.createdAt.getTime()),
     sessions: workouts.filter((w) => !w.isTemplate),
     logs,
+    timedWorkoutIds,
     user: prefs,
   };
 }
@@ -51,7 +53,7 @@ export function HomeScreen() {
   const data = useLiveQuery(readHome);
   if (!data) return null;
   if (!data.synced) return <FirstSyncNotice />;
-  const { templates, sessions, logs, user } = data;
+  const { templates, sessions, logs, timedWorkoutIds, user } = data;
 
   const { name } = nameFromEmail(user.email);
   const today = new Date();
@@ -60,7 +62,9 @@ export function HomeScreen() {
   const weekDays = weekStrip(sessionDays, today).map((d, i) => ({ ...d, label: WEEKDAY_SHORT[i] }));
 
   // Only sessions with a logged set: an empty started one would stretch the streak.
-  const streakWeeks = computeStreakWeeks(loggedSessionDays(sessions, logs), user.weeklyGoal, today);
+  // A session of cardio sets only is logged too.
+  const logged = [...logs, ...timedWorkoutIds.map((workoutId) => ({ workoutId }))];
+  const streakWeeks = computeStreakWeeks(loggedSessionDays(sessions, logged), user.weeklyGoal, today);
   // The same 30 Paris days as the stats' "30j" period.
   const last30d = periodRange("30j", today);
   const sessionsLast30d = sessionDays.filter((d) => inRange(d, last30d)).length;

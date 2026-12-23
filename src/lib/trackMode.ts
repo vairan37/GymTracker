@@ -80,8 +80,9 @@ export function parseDuration(input: string): number | null {
   return sec <= MAX_DURATION_SEC ? sec : null;
 }
 
-/** A total of minutes for stats: "45 min", "2 h 05". */
+/** A total of time for stats: "40 s", "45 min", "2 h 05". */
 export function formatMinutesTotal(totalSec: number): string {
+  if (totalSec < 60) return `${Math.max(0, Math.round(totalSec))} s`;
   const min = Math.round(totalSec / 60);
   if (min < 60) return `${min} min`;
   return `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")}`;

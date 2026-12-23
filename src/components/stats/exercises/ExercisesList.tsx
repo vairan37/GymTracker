@@ -16,6 +16,7 @@ import {
 import { useStatsView } from "../StatsDataProvider";
 import { StatsLink } from "../StatsLink";
 import { EmptyState } from "../EmptyState";
+import { CardioSummary } from "../sessions/CardioSummary";
 import { Sparkline } from "../charts/Sparkline";
 import { formatLoad, formatPercent } from "../format";
 
@@ -23,7 +24,7 @@ import { formatLoad, formatPercent } from "../format";
 const normalize = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
 export function ExercisesList() {
-  const { rows, dataset } = useStatsView();
+  const { rows, cardioRows, dataset } = useStatsView();
   const bw = dataset.user.bodyWeightKg;
   const unit = dataset.user.units;
   const [query, setQuery] = useState("");
@@ -49,7 +50,16 @@ export function ExercisesList() {
   }, [summaries, query, muscle, equipment, sort]);
 
   if (dataset.sets.length === 0) return <EmptyState />;
+  const cardio = cardioRows.length > 0 && (
+    <section className="mt-5">
+      <h2 className="text-xs font-heading font-bold uppercase tracking-wide text-muted">Cardio et gainage</h2>
+      <div className="mt-1">
+        <CardioSummary rows={cardioRows} />
+      </div>
+    </section>
+  );
   if (summaries.length === 0) {
+    if (cardio) return <div>{cardio}</div>;
     return <EmptyState message="Aucun exo travaillé sur cette période" detail="Choisis une période plus longue pour voir ton historique." />;
   }
 
@@ -99,6 +109,7 @@ export function ExercisesList() {
           ))}
         </ul>
       )}
+      {cardio}
     </div>
   );
 }
