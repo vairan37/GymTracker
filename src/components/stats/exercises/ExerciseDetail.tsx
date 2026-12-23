@@ -24,6 +24,7 @@ import {
 import { SIDE_LABELS } from "@/lib/sets";
 import { useStatsView } from "../StatsDataProvider";
 import { StatsLink } from "../StatsLink";
+import { CardioExerciseDetail } from "./CardioExerciseDetail";
 import { StatCard } from "../StatCard";
 import { KeyFigure } from "../KeyFigure";
 import { ToggleGroup } from "../ToggleGroup";
@@ -37,7 +38,7 @@ const PERIOD_EMPTY = "Pas de séance de cet exo sur cette période";
 
 /** `embedded`: shown beside the desktop table, which replaces the back link. */
 export function ExerciseDetail({ exerciseId, embedded = false }: { exerciseId: string; embedded?: boolean }) {
-  const { allRows, range, dataset } = useStatsView();
+  const { allRows, allCardioRows, range, dataset } = useStatsView();
   const bw = dataset.user.bodyWeightKg;
   const unit = dataset.user.units;
   const exercise = dataset.exercises[exerciseId];
@@ -63,6 +64,17 @@ export function ExerciseDetail({ exerciseId, embedded = false }: { exerciseId: s
       <ArrowLeft aria-hidden className="h-4 w-4" /> Exercices
     </StatsLink>
   );
+
+  // Logged as a duration (cardio, planks): its own page.
+  const cardio = allCardioRows.filter((r) => r.exerciseId === exerciseId);
+  if (exercise && stats.exRows.length === 0 && cardio.length > 0) {
+    return (
+      <div className="space-y-3">
+        {!embedded && back}
+        <CardioExerciseDetail exercise={exercise} rows={cardio} range={range} />
+      </div>
+    );
+  }
 
   if (!exercise || stats.exRows.length === 0) {
     return (

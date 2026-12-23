@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_DISTANCE_KM, MAX_DURATION_SEC } from "@/lib/trackMode";
 import type { PrismaClient } from "@/generated/prisma";
 import { setTypeSchema } from "@/lib/sets";
 import { recordTombstones } from "./tombstones";
@@ -36,6 +37,8 @@ export const syncedSetLogSchema = z.object({
   weightRight: z.number().min(0).max(999).nullable().default(null),
   rpe: z.number().min(0).max(10).nullable(),
   note: z.string().max(500).nullable(),
+  durationSec: z.number().int().min(0).max(MAX_DURATION_SEC).nullable().default(null),
+  distanceKm: z.number().min(0).max(MAX_DISTANCE_KM).nullable().default(null),
   createdAt: z.string().datetime(),
   // Device time of the edit, for "last write wins" (/api/sync). Absent from
   // the old /api/set-logs/sync clients: their edits always apply.
@@ -174,6 +177,8 @@ export async function applySetLogSync(
             weightRight: log.unilateral ? log.weightRight : null,
             rpe: log.rpe,
             note: log.note,
+            durationSec: log.durationSec,
+            distanceKm: log.distanceKm,
             ...(log.clientUpdatedAt ? { clientUpdatedAt: new Date(log.clientUpdatedAt) } : {}),
           };
           await tx.setLog.upsert({

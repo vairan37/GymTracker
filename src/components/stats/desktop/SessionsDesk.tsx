@@ -13,10 +13,15 @@ import {
   periodTotals,
   prsBySession,
   sessionSummaries,
+  cardioTotals,
   timeBuckets,
   weeklyGoalHistory,
+  withCardioSessions,
+  type DateRange,
   type PeriodKey,
 } from "@/lib/stats";
+import { formatMinutesTotal } from "@/lib/trackMode";
+import { CardioSummary } from "../sessions/CardioSummary";
 import { trendPercent } from "@/lib/trend";
 import { useStatsView } from "../StatsDataProvider";
 import { EmptyState } from "../EmptyState";
@@ -27,37 +32,45 @@ const PERIOD_TEXT: Record<PeriodKey, string> = { "7j": "7 jours", "30j": "30 jou
 
 /** Desktop Séances: key figures, goal weeks and equipment, then the period's full history. */
 export function SessionsDesk() {
-  const { rows, allRows, range, previous, period, firstDay, today, dataset } = useStatsView();
+  const { rows, allRows, cardioRows, allCardioRows, range, previous, period, firstDay, today, dataset } = useStatsView();
   const bw = dataset.user.bodyWeightKg;
   const unit = dataset.user.units;
   const goal = dataset.user.weeklyGoal;
 
   const data = useMemo(() => {
-    const allSessions = sessionSummaries(allRows, bw);
+    // Cardio-only sessions count as sessions; volume stays lifts only.
+    const allSessions = withCardioSessions(sessionSummaries(allRows, bw), allCardioRows);
     // Sessions with at least one set, like the history and the goal weeks below.
     const sessionDays = allSessions.map((s) => s.day);
+    const liftSessions = (r: DateRange) => sessionSummaries(filterRows(allRows, r), bw).length;
     return {
       totals: periodTotals(allRows, sessionDays, range, previous, bw),
-      sets: countSets(rows),
-      prevSets: previous ? countSets(filterRows(allRows, previous)) : null,
+      // The average volume is over the sessions that have some.
+      liftSessions: liftSessions(range),
+      prevLiftSessions: previous ? liftSessions(previous) : null,
+      sets: countSets(rows) + cardioTotals(cardioRows).sets,
+      prevSets: previous
+        ? countSets(filterRows(allRows, previous)) + cardioTotals(filterRows(allCardioRows, previous)).sets
+        : null,
       // Whole weeks, from every session (see SessionsOverview).
       goalWeeks: weeklyGoalHistory(allSessions, goal, timeBuckets(range, "week", firstDay), today),
       equipment: equipmentGroupSplit(rows),
-      sessions: sessionSummaries(rows, bw),
-      exercises: exercisesBySession(rows),
+      sessions: withCardioSessions(sessionSummaries(rows, bw), cardioRows),
+      exercises: withCardioExercises(exercisesBySession(rows), cardioRows),
       prs: prsBySession(allRows, bw),
       // Sessions with at least one set, like the chart below: an empty started session doesn't count.
       streak: computeStreakWeeks(sessionDays, goal, today),
     };
-  }, [allRows, rows, range, previous, firstDay, today, bw, goal]);
+  }, [allRows, rows, allCardioRows, cardioRows, range, previous, firstDay, today, bw, goal]);
 
   if (dataset.sets.length === 0) return <EmptyState />;
 
   const { totals } = data;
   const { streak } = data;
   const over = previous ? `sur ${PERIOD_TEXT[period]}` : "au total";
-  const average = totals.sessions > 0 ? totals.volume / totals.sessions : 0;
-  const prevAverage = totals.prevSessions && totals.prevVolume != null ? totals.prevVolume / totals.prevSessions : null;
+  const average = data.liftSessions > 0 ? totals.volume / data.liftSessions : 0;
+  const prevAverage =
+    data.prevLiftSessions && totals.prevVolume != null ? totals.prevVolume / data.prevLiftSessions : null;
 
   return (
     <div className="flex flex-col gap-4">
@@ -77,7 +90,7 @@ export function SessionsDesk() {
           label="Volume moyen"
           value={formatVolume(average, unit)}
           detail="par séance"
-          trend={totals.sessions > 0 && prevAverage != null ? trendPercent(average, prevAverage) : null}
+          trend={data.liftSessions > 0 && prevAverage != null ? trendPercent(average, prevAverage) : null}
         />
         <KpiCard
           label="Séries"
@@ -104,6 +117,14 @@ export function SessionsDesk() {
               </div>
             </DeskCard>
           </div>
+
+          {cardioRows.length > 0 && (
+            <DeskCard title="Cardio et gainage" aside="sur la période">
+              <div className="mt-2">
+                <CardioSummary rows={cardioRows} />
+              </div>
+            </DeskCard>
+          )}
 
           <DeskCard title="Historique" aside={`${data.sessions.length} séance${data.sessions.length > 1 ? "s" : ""}`}>
             <table className="mt-2 w-full text-sm">
@@ -136,7 +157,16 @@ export function SessionsDesk() {
                       </td>
                       <td className="py-2.5 pl-3 text-right tabular-nums">{data.exercises.get(s.workoutId) ?? 0}</td>
                       <td className="py-2.5 pl-3 text-right tabular-nums">{s.sets}</td>
-                      <td className="whitespace-nowrap py-2.5 pl-3 text-right tabular-nums">{formatVolume(s.volume, unit)}</td>
+                      <td className="whitespace-nowrap py-2.5 pl-3 text-right tabular-nums">
+                        {s.volume > 0 || s.cardioSec === 0 ? (
+                          <>
+                            {formatVolume(s.volume, unit)}
+                            {s.cardioSec > 0 && <span className="ml-1 text-muted">· {formatMinutesTotal(s.cardioSec)}</span>}
+                          </>
+                        ) : (
+                          <span className="text-muted">{formatMinutesTotal(s.cardioSec)}</span>
+                        )}
+                      </td>
                       <td className="py-2.5 pl-3 text-right tabular-nums">
                         {prs > 0 ? <span className="font-semibold text-accent">{prs}</span> : <span className="text-muted">–</span>}
                       </td>
@@ -150,4 +180,17 @@ export function SessionsDesk() {
       )}
     </div>
   );
+}
+
+/** Exercises per session, the duration exercises of each session added. */
+function withCardioExercises(counts: Map<string, number>, cardio: readonly { workoutId: string; exerciseId: string }[]) {
+  const extra = new Map<string, Set<string>>();
+  for (const r of cardio) {
+    const set = extra.get(r.workoutId) ?? new Set<string>();
+    set.add(r.exerciseId);
+    extra.set(r.workoutId, set);
+  }
+  const merged = new Map(counts);
+  for (const [workoutId, ids] of extra) merged.set(workoutId, (merged.get(workoutId) ?? 0) + ids.size);
+  return merged;
 }

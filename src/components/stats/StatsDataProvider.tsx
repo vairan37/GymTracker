@@ -14,7 +14,9 @@ import {
   type BucketUnit,
   periodRange,
   previousRange,
+  toCardioRows,
   toStatRows,
+  type CardioRow,
   type DateRange,
   type PeriodKey,
   type StatRow,
@@ -35,8 +37,10 @@ type StatsData = {
   status: StatsStatus;
   /** The account's sessions as the stats read them; null until the first sync. */
   dataset: StatsDataset | null;
-  /** Every set of the user, oldest first. */
+  /** Every set of the user, oldest first (reps × weight only). */
   rows: StatRow[];
+  /** Every duration set (cardio, planks), oldest first. */
+  cardioRows: CardioRow[];
   /** When the device last synced. */
   fetchedAt: Date | null;
   refreshing: boolean;
@@ -67,6 +71,7 @@ export function StatsDataProvider({ children }: { children: React.ReactNode }) {
   else if (dataset === null && (sync.state === "error" || sync.state === "unauthorized")) status = "error";
 
   const rows = useMemo(() => (dataset ? toStatRows(dataset) : []), [dataset]);
+  const cardioRows = useMemo(() => (dataset ? toCardioRows(dataset) : []), [dataset]);
   const fetchedAt = dataset?.generatedAt ?? null;
 
   const value = useMemo<StatsData>(
@@ -74,13 +79,14 @@ export function StatsDataProvider({ children }: { children: React.ReactNode }) {
       status,
       dataset: dataset ?? null,
       rows,
+      cardioRows,
       fetchedAt: fetchedAt ? new Date(fetchedAt) : null,
       refreshing: sync.state === "syncing",
       online,
       refresh,
       today,
     }),
-    [status, dataset, rows, fetchedAt, sync.state, online, refresh, today]
+    [status, dataset, rows, cardioRows, fetchedAt, sync.state, online, refresh, today]
   );
 
   return <StatsDataContext.Provider value={value}>{children}</StatsDataContext.Provider>;
@@ -98,6 +104,9 @@ export type StatsView = {
   allRows: StatRow[];
   /** Sets of the selected period. */
   rows: StatRow[];
+  /** Duration sets, all time, then of the selected period. */
+  allCardioRows: CardioRow[];
+  cardioRows: CardioRow[];
   period: PeriodKey;
   range: DateRange;
   /** The same-length range before; null for "tout". */
@@ -112,17 +121,20 @@ export type StatsView = {
 
 /** The data of the selected period. Only valid under <StatsGate>, once the status is "ready". */
 export function useStatsView(): StatsView {
-  const { dataset, rows: allRows, today } = useStatsData();
+  const { dataset, rows: allRows, cardioRows: allCardioRows, today } = useStatsData();
   const period = usePeriod();
   return useMemo(() => {
     if (!dataset) throw new Error("useStatsView needs ready data (render it under <StatsGate>)");
     const range = periodRange(period, today);
-    const firstDay = firstDayOf(allRows);
+    // A cardio session counts as a session: it can be the first one.
+    const firstDay = firstDayOf([...allRows, ...allCardioRows]);
     const bucketUnit = bucketUnitFor(range, firstDay);
     return {
       dataset,
       allRows,
       rows: filterRows(allRows, range),
+      allCardioRows,
+      cardioRows: filterRows(allCardioRows, range),
       period,
       range,
       previous: previousRange(period, today),
@@ -131,5 +143,5 @@ export function useStatsView(): StatsView {
       firstDay,
       today,
     };
-  }, [dataset, allRows, period, today]);
+  }, [dataset, allRows, allCardioRows, period, today]);
 }

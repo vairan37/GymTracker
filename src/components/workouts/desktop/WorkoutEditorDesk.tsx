@@ -128,6 +128,8 @@ export function WorkoutEditorDesk({ workout }: { workout: WorkoutEditorData }) {
             plannedSetType: i.plannedSetType,
             dropSteps: i.dropSteps,
             dropScope: i.dropScope,
+            trackMode: i.trackMode,
+            plannedDurationSec: i.plannedDurationSec,
           })),
         },
         workout.restSeconds,

@@ -4,6 +4,7 @@ import { ArrowRight } from "lucide-react";
 import { DeskCard } from "@/components/desktop/DeskCard";
 import { formatNumber } from "@/components/stats/format";
 import type { HistorySet } from "@/lib/sessionHistory";
+import { formatDurationSet } from "@/lib/trackMode";
 
 const kg = (w: number | null) => (w == null ? "–" : formatNumber(w));
 
@@ -42,9 +43,13 @@ export function LastTimeCard({ history, className }: { history: HistorySet[]; cl
               className="flex items-center gap-3 whitespace-nowrap border-t border-border py-2 first:border-t-0"
             >
               <span className="w-4 font-mono font-bold">{set.setNumber}</span>
-              <span className="min-w-0 truncate">
-                <Side steps={set.steps} />
-                {set.unilateral && (
+              <span className="min-w-0 truncate tabular-nums">
+                {set.durationSec != null ? (
+                  formatDurationSet({ durationSec: set.durationSec, distanceKm: set.distanceKm ?? null })
+                ) : (
+                  <Side steps={set.steps} />
+                )}
+                {set.durationSec == null && set.unilateral && (
                   <>
                     {" / "}
                     <Side steps={set.steps.map((s) => ({ reps: s.repsRight, weight: s.weightRight }))} />

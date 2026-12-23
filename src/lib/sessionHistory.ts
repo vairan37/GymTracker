@@ -13,6 +13,9 @@ export type HistorySet = {
   unilateral: boolean;
   /** Main step first, then the drop steps. */
   steps: Array<{ reps: number | null; weight: number | null; repsRight: number | null; weightRight: number | null }>;
+  /** A duration set (cardio, planks): its time and optional distance. */
+  durationSec?: number | null;
+  distanceKm?: number | null;
 };
 
 type Workout = { id: string; name: string; date: string | null; createdAt: string };
@@ -28,6 +31,8 @@ type SetRow = {
   weight: number | null;
   repsRight: number | null;
   weightRight: number | null;
+  durationSec?: number | null;
+  distanceKm?: number | null;
   createdAt: string;
 };
 
@@ -82,6 +87,7 @@ export function sessionHistory(
       setType: parseSetType(g.setType),
       unilateral: g.main.unilateral,
       steps: g.steps.map((s) => ({ reps: s.reps, weight: s.weight, repsRight: s.repsRight, weightRight: s.weightRight })),
+      ...(g.main.durationSec != null && { durationSec: g.main.durationSec, distanceKm: g.main.distanceKm ?? null }),
     }));
   }
 
@@ -94,6 +100,8 @@ export function sessionHistory(
     if (!workout || !exercise) continue;
     const rows = rowsByExercise.get(we.exerciseId) ?? [];
     for (const s of sets) {
+      // Duration sets have no load: kept out of the PR / 1RM history.
+      if (s.durationSec != null) continue;
       rows.push({
         workoutExerciseId: weId,
         setNumber: s.setNumber,

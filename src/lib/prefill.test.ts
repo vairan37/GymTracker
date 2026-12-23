@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { composerDefaults, type SetSource } from "./prefill";
+import { composerDefaults, durationDefaults, type SetSource } from "./prefill";
 import type { SetPlan } from "./sets";
 
 const plan = (over: Partial<SetPlan> = {}): SetPlan => ({
@@ -116,5 +116,42 @@ describe("composerDefaults", () => {
     const history = [set(1, { unilateral: true, steps: [step(8, 70, 6, 70)] })];
     const d = composerDefaults({ setNumber: 1, plan: plan(), previous: null, history, bodyWeightKg: 75 });
     expect(d.right).toEqual({ reps: 6, weight: null });
+  });
+});
+
+describe("durationDefaults", () => {
+  const history = [
+    { setNumber: 1, durationSec: 1500, distanceKm: 4 },
+    { setNumber: 2, durationSec: 300, distanceKm: null },
+  ];
+
+  it("follows this session's previous set first", () => {
+    expect(
+      durationDefaults({ setNumber: 2, plannedDurationSec: 1200, previous: { durationSec: 600, distanceKm: 1.5 }, history, fallbackSec: 45 })
+    ).toEqual({ durationSec: 600, distanceKm: 1.5 });
+  });
+
+  it("then the planned time, with last time's distance", () => {
+    expect(durationDefaults({ setNumber: 1, plannedDurationSec: 1200, previous: null, history, fallbackSec: 45 })).toEqual({
+      durationSec: 1200,
+      distanceKm: 4,
+    });
+  });
+
+  it("then last time's set, and the fallback when there is nothing", () => {
+    expect(durationDefaults({ setNumber: 2, plannedDurationSec: null, previous: null, history, fallbackSec: 45 })).toEqual({
+      durationSec: 300,
+      distanceKm: null,
+    });
+    expect(durationDefaults({ setNumber: 1, plannedDurationSec: null, previous: null, history: [], fallbackSec: 45 })).toEqual({
+      durationSec: 45,
+      distanceKm: null,
+    });
+  });
+
+  it("ignores last time's sets logged in reps", () => {
+    expect(
+      durationDefaults({ setNumber: 1, plannedDurationSec: null, previous: { durationSec: null }, history: [{ setNumber: 1 }], fallbackSec: 45 })
+    ).toEqual({ durationSec: 45, distanceKm: null });
   });
 });

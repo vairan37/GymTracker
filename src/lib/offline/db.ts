@@ -37,6 +37,9 @@ export interface LocalSetLog {
   weightRight: number | null;
   rpe: number | null;
   note: string | null;
+  /** Duration sets only (see src/lib/trackMode.ts); absent on rows from before. */
+  durationSec?: number | null;
+  distanceKm?: number | null;
   createdAt: string; // ISO
   /** ISO, null while the row has an edit waiting in the outbox. */
   syncedAt: string | null;

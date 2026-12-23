@@ -171,6 +171,11 @@ model WorkoutExercise {
   // the edit, compared for "last write wins". Null on rows from before sync.
   updatedAt       DateTime? @updatedAt
   clientUpdatedAt DateTime?
+  // "reps" (reps × weight) or "duration" (cardio, planks: a time per set,
+  // see src/lib/trackMode.ts). plannedDurationSec is the planned time of
+  // each set in "duration" mode.
+  trackMode          String @default("reps")
+  plannedDurationSec Int?
 
   setLogs SetLog[]
 
@@ -205,6 +210,10 @@ model SetLog {
   // the edit, compared for "last write wins". Null on rows from before sync.
   updatedAt       DateTime? @updatedAt
   clientUpdatedAt DateTime?
+  // Sets of a "duration" exercise: the time done, and an optional distance
+  // (cardio). reps and weight stay null on them.
+  durationSec     Int?
+  distanceKm      Float?
 
   @@unique([workoutExerciseId, setNumber, dropIndex])
   @@index([workoutExerciseId])

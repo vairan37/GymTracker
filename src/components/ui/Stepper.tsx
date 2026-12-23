@@ -18,6 +18,8 @@ export function Stepper({
   max = 999,
   unit,
   size = "md",
+  format,
+  parse,
 }: {
   label: string;
   value: number;
@@ -28,9 +30,14 @@ export function Stepper({
   unit?: string;
   /** "sm": compact inline row (label kept for screen readers only, no unit line). */
   size?: "md" | "sm";
+  /** How the value shows (a duration as "20:00"); a plain number by default. */
+  format?: (value: number) => string;
+  /** Reads what was typed, null when it isn't a value; Number by default. */
+  parse?: (text: string) => number | null;
 }) {
+  const show = (v: number) => (format ? format(v) : String(v));
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(() => String(value));
+  const [draft, setDraft] = useState(() => show(value));
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   function clamp(v: number) {
@@ -62,15 +69,20 @@ export function Stepper({
   useEffect(() => clearHold, []);
 
   function startEdit() {
-    setDraft(String(value));
+    setDraft(show(value));
     setEditing(true);
   }
 
   function commit() {
-    const normalized = draft.replace(",", ".").trim();
-    const n = Number(normalized);
-    if (normalized !== "" && Number.isFinite(n)) {
-      onChange(clamp(n));
+    if (parse) {
+      const n = parse(draft);
+      if (n != null) onChange(clamp(n));
+    } else {
+      const normalized = draft.replace(",", ".").trim();
+      const n = Number(normalized);
+      if (normalized !== "" && Number.isFinite(n)) {
+        onChange(clamp(n));
+      }
     }
     setEditing(false);
   }
@@ -96,7 +108,8 @@ export function Stepper({
         {editing ? (
           <input
             type="text"
-            inputMode="decimal"
+            // A duration needs ":", which the decimal keypad lacks.
+            inputMode={parse ? "text" : "decimal"}
             autoFocus
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
@@ -105,7 +118,7 @@ export function Stepper({
             onKeyDown={(e) => {
               if (e.key === "Enter") e.currentTarget.blur();
               else if (e.key === "Escape") {
-                setDraft(String(value));
+                setDraft(show(value));
                 setEditing(false);
               }
             }}
@@ -125,7 +138,7 @@ export function Stepper({
               size === "sm" ? "h-9 w-12" : "h-11 w-16"
             )}
           >
-            {value}
+            {show(value)}
           </button>
         )}
         <button

@@ -37,6 +37,9 @@ export type StatsSet = {
   weight: number | null;
   repsRight: number | null;
   weightRight: number | null;
+  /** Duration sets (see src/lib/trackMode.ts); absent on older datasets. */
+  durationSec?: number | null;
+  distanceKm?: number | null;
   createdAt: string;
 };
 
@@ -47,10 +50,15 @@ export type StatRow = UserSetLogRow & {
   muscle: MuscleSlug;
 };
 
-/** Joins the dataset into rows, oldest first. Rows whose workout exercise is unknown are dropped. */
+/**
+ * Joins the dataset into rows, oldest first. Rows whose workout exercise is
+ * unknown are dropped, and so are duration sets: every figure built on these
+ * rows is reps × weight (see toCardioRows for the others).
+ */
 export function toStatRows(dataset: StatsDataset): StatRow[] {
   const rows: StatRow[] = [];
   for (const set of dataset.sets) {
+    if (set.durationSec != null) continue;
     const we = dataset.workoutExercises[set.workoutExerciseId];
     const exercise = we && dataset.exercises[we.exerciseId];
     const session = we && dataset.sessions[we.workoutId];
@@ -67,6 +75,45 @@ export function toStatRows(dataset: StatsDataset): StatRow[] {
       workoutId: we.workoutId,
       workoutName: session.name,
       day: new Date(session.day),
+    });
+  }
+  return rows.sort((a, b) => a.day.getTime() - b.day.getTime() || a.createdAt.getTime() - b.createdAt.getTime());
+}
+
+/** A set logged as a time (cardio, planks), with its exercise and session. */
+export type CardioRow = {
+  exerciseId: string;
+  exerciseName: string;
+  workoutId: string;
+  workoutName: string;
+  workoutExerciseId: string;
+  setNumber: number;
+  day: Date;
+  createdAt: Date;
+  durationSec: number;
+  distanceKm: number | null;
+};
+
+/** The duration sets of the dataset, joined like toStatRows, oldest first. */
+export function toCardioRows(dataset: StatsDataset): CardioRow[] {
+  const rows: CardioRow[] = [];
+  for (const set of dataset.sets) {
+    if (set.durationSec == null) continue;
+    const we = dataset.workoutExercises[set.workoutExerciseId];
+    const exercise = we && dataset.exercises[we.exerciseId];
+    const session = we && dataset.sessions[we.workoutId];
+    if (!exercise || !session) continue;
+    rows.push({
+      exerciseId: exercise.id,
+      exerciseName: exercise.name,
+      workoutId: we.workoutId,
+      workoutName: session.name,
+      workoutExerciseId: set.workoutExerciseId,
+      setNumber: set.setNumber,
+      day: new Date(session.day),
+      createdAt: new Date(set.createdAt),
+      durationSec: set.durationSec,
+      distanceKm: set.distanceKm ?? null,
     });
   }
   return rows.sort((a, b) => a.day.getTime() - b.day.getTime() || a.createdAt.getTime() - b.createdAt.getTime());
@@ -127,6 +174,7 @@ export function buildStatsDataset(
       weight: s.weight,
       repsRight: s.repsRight,
       weightRight: s.weightRight,
+      ...(s.durationSec != null && { durationSec: s.durationSec, distanceKm: s.distanceKm ?? null }),
       createdAt: s.createdAt,
     });
   }

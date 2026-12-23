@@ -13,6 +13,9 @@ export type SimExercise = {
   plannedSetType: string;
   dropSteps: number;
   dropScope: string;
+  /** "duration": each set lasts plannedDurationSec instead of SET_SECONDS. */
+  trackMode?: string;
+  plannedDurationSec?: number | null;
 };
 
 export type SimTemplate = { id: string; name: string; exercises: readonly SimExercise[] };
@@ -103,14 +106,21 @@ export const DROP_STEP_SECONDS = 20;
 export function sessionMinutes(template: SimTemplate, restSeconds: number): number {
   let sets = 0;
   let dropSteps = 0;
+  // Effort of the duration sets beyond the SET_SECONDS counted for every set.
+  let extraSeconds = 0;
   for (const ex of template.exercises) {
     sets += ex.plannedSets;
+    if (ex.trackMode === "duration") {
+      extraSeconds += ex.plannedSets * ((ex.plannedDurationSec ?? SET_SECONDS) - SET_SECONDS);
+      continue;
+    }
     if (ex.plannedSetType === "drop") {
       dropSteps += Math.max(0, ex.dropSteps - 1) * (ex.dropScope === "all" ? ex.plannedSets : Math.min(1, ex.plannedSets));
     }
   }
   if (sets === 0) return 0;
-  const seconds = sets * SET_SECONDS + dropSteps * DROP_STEP_SECONDS + (sets - 1) * Math.max(0, restSeconds);
+  const seconds =
+    sets * SET_SECONDS + extraSeconds + dropSteps * DROP_STEP_SECONDS + (sets - 1) * Math.max(0, restSeconds);
   return Math.max(5, Math.round(seconds / 300) * 5);
 }
 

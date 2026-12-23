@@ -12,6 +12,7 @@ import {
   timeBuckets,
   volumeByBucket,
   weeklyGoalHistory,
+  withCardioSessions,
   type EquipmentGroupKey,
   type GoalWeek,
 } from "@/lib/stats";
@@ -24,6 +25,8 @@ import { StatsAreaChart } from "../charts/StatsAreaChart";
 import { StatsDonutChart } from "../charts/StatsDonutChart";
 import { NEUTRAL_SERIES_COLOR, chartColor } from "../charts/series";
 import { formatDayDate, formatVolume, volumeAxis } from "../format";
+import { CardioSummary } from "./CardioSummary";
+import { formatMinutesTotal } from "@/lib/trackMode";
 
 /** Goal history bar colors: reached, missed, week still running. */
 export const GOAL_COLORS = { reached: chartColor(1), missed: NEUTRAL_SERIES_COLOR, inProgress: "var(--neutral-300)" };
@@ -38,14 +41,15 @@ export const EQUIPMENT_COLORS = Object.fromEntries(
 );
 
 export function SessionsOverview() {
-  const { rows, allRows, range, buckets, bucketUnit, firstDay, today, dataset } = useStatsView();
+  const { rows, allRows, cardioRows, allCardioRows, range, buckets, bucketUnit, firstDay, today, dataset } = useStatsView();
   const bw = dataset.user.bodyWeightKg;
   const unit = dataset.user.units;
   const goal = dataset.user.weeklyGoal;
 
   const data = useMemo(() => {
-    const sessions = sessionSummaries(rows, bw);
-    const allSessions = sessionSummaries(allRows, bw);
+    // Cardio-only sessions count too (goal, history); volume stays lifts only.
+    const sessions = withCardioSessions(sessionSummaries(rows, bw), cardioRows);
+    const allSessions = withCardioSessions(sessionSummaries(allRows, bw), allCardioRows);
     return {
       sessions,
       // "Cette semaine" is the current Paris week, whatever the period.
@@ -57,7 +61,7 @@ export function SessionsOverview() {
       volume: volumeByBucket(rows, buckets, bw),
       equipment: equipmentGroupSplit(rows),
     };
-  }, [rows, allRows, range, buckets, firstDay, today, bw, goal]);
+  }, [rows, allRows, cardioRows, allCardioRows, range, buckets, firstDay, today, bw, goal]);
 
   const goalCard = (
     <StatCard title="Objectif de la semaine">
@@ -141,6 +145,12 @@ export function SessionsOverview() {
         <EquipmentDonut equipment={data.equipment} />
       </StatCard>
 
+      {cardioRows.length > 0 && (
+        <StatCard title="Cardio et gainage">
+          <CardioSummary rows={cardioRows} />
+        </StatCard>
+      )}
+
       <StatCard title="Historique">
         <ul className="divide-y divide-border">
           {data.sessions.map((s) => (
@@ -148,11 +158,15 @@ export function SessionsOverview() {
               <div className="min-w-0">
                 <p className="font-semibold">{formatDayDate(s.day)}</p>
                 <p className="truncate text-sm text-muted">
-                  {s.name} · {musclesText(s.muscles.map(muscleLabel))}
+                  {[s.name, musclesText(s.muscles.map(muscleLabel)), s.cardioSec > 0 && `${formatMinutesTotal(s.cardioSec)} de cardio`]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </p>
               </div>
               <div className="shrink-0 text-right">
-                <p className="font-mono text-sm font-semibold tabular-nums">{formatVolume(s.volume, unit)}</p>
+                <p className="font-mono text-sm font-semibold tabular-nums">
+                  {s.volume > 0 || s.cardioSec === 0 ? formatVolume(s.volume, unit) : formatMinutesTotal(s.cardioSec)}
+                </p>
                 <p className="text-xs text-muted">
                   {s.sets} série{s.sets > 1 ? "s" : ""}
                 </p>

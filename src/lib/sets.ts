@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_DURATION_SEC, parseTrackMode, TRACK_MODES } from "@/lib/trackMode";
 
 /**
  * Every kind of set the app knows. A set is one or more logged rows sharing
@@ -42,6 +43,10 @@ export type SetPlan = {
   dropAmount: number;
   dropUnit: string;
   dropScope: string;
+  /** "reps" or "duration" (see src/lib/trackMode.ts); absent = "reps". */
+  trackMode?: string;
+  /** "duration" mode: the planned time of each set, in seconds. */
+  plannedDurationSec?: number | null;
 };
 
 export const setPlanSchema = z.object({
@@ -50,6 +55,8 @@ export const setPlanSchema = z.object({
   dropAmount: z.number().min(0).max(500),
   dropUnit: z.enum(DROP_UNITS),
   dropScope: z.enum(DROP_SCOPES),
+  trackMode: z.enum(TRACK_MODES),
+  plannedDurationSec: z.number().int().min(1).max(MAX_DURATION_SEC).nullable(),
 });
 
 /** The type a template asks for on a given set number. */
@@ -155,6 +162,9 @@ export type StepValues = {
   rpe: number | null;
   repsRight: number | null;
   weightRight: number | null;
+  /** A duration set (see src/lib/trackMode.ts): its time, and optional distance. */
+  durationSec?: number | null;
+  distanceKm?: number | null;
 };
 
 export type RowPatch = { clientId: string; patch: Partial<{ setNumber: number; dropIndex: number; setType: SetType }> };
@@ -256,6 +266,8 @@ export function pickSetPlan(we: SetPlan): SetPlan {
     dropAmount: we.dropAmount,
     dropUnit: we.dropUnit,
     dropScope: we.dropScope,
+    trackMode: parseTrackMode(we.trackMode),
+    plannedDurationSec: we.plannedDurationSec ?? null,
   };
 }
 
