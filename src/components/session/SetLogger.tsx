@@ -28,6 +28,8 @@ import { composerDefaults, type DraftStep } from "@/lib/prefill";
 import { enterLogsSet } from "@/lib/deskSession";
 import type { SessionExerciseItem } from "./ActiveSession";
 import { ChangeExercise } from "./ChangeExercise";
+import { DurationComposer, durationLabel, EditLastDurationSet } from "./DurationComposer";
+import { formatDuration, formatDurationSet, parseTrackMode } from "@/lib/trackMode";
 import { AddExercise } from "./AddExercise";
 import { useRemoveExercise } from "./RemoveExercise";
 import { useResetToTemplate } from "./ResetToTemplate";
@@ -82,6 +84,8 @@ export function SetLogger({
   keyboard?: boolean;
 }) {
   const desk = variant === "desk";
+  // Cardio, planks: a time per set instead of reps × weight.
+  const durationMode = parseTrackMode(item.trackMode) === "duration";
   const rows = useLiveQuery(() => liveSetLogs(item.id), [item.id]);
   const sets = useMemo(() => groupSets(rows ?? []), [rows]);
   // The set that beat the exercise's load record today, if any (one per exercise).
@@ -209,7 +213,8 @@ export function SetLogger({
     logRef.current = handleLogSet;
   });
   useEffect(() => {
-    if (!desk || !keyboard || infoOpen || picker) return;
+    // Duration mode: the duration composer handles Enter itself.
+    if (!desk || !keyboard || infoOpen || picker || durationMode) return;
     function onKey(e: KeyboardEvent) {
       const t = e.target instanceof HTMLElement ? e.target : null;
       const target = {
@@ -224,7 +229,7 @@ export function SetLogger({
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [desk, keyboard, infoOpen, picker]);
+  }, [desk, keyboard, infoOpen, picker, durationMode]);
 
   function handleAddStepTo(group: SetGroup<LocalSetLog>) {
     const last = group.steps[group.steps.length - 1];
@@ -270,7 +275,11 @@ export function SetLogger({
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
             <h2 className="truncate font-heading text-2xl font-bold">{item.exercise.name}</h2>
-            <QuickFigures rows={rows} item={item} workoutId={workoutId} userBodyWeightKg={userBodyWeightKg} />
+            {durationMode ? (
+              <LastDurationLine item={item} />
+            ) : (
+              <QuickFigures rows={rows} item={item} workoutId={workoutId} userBodyWeightKg={userBodyWeightKg} />
+            )}
             {note.line && <div className="mt-0.5 flex">{note.line}</div>}
             {note.editor}
           </div>
@@ -333,13 +342,20 @@ export function SetLogger({
               className="flex items-center gap-2 rounded-lg border border-dashed border-border px-3 py-2 text-sm text-muted"
             >
               <SetNumber n={i + 1} upcoming />
-              {plannedSetTypeFor(i + 1, item) === "drop" && <> · {SET_TYPE_LABELS.drop.toLowerCase()}</>}
+              {durationMode
+                ? item.plannedDurationSec != null && <> · {formatDuration(item.plannedDurationSec)}</>
+                : plannedSetTypeFor(i + 1, item) === "drop" && <> · {SET_TYPE_LABELS.drop.toLowerCase()}</>}
             </li>
           );
         })}
       </ul>
 
-      {lastSet && <EditLastSet clientId={lastSet.clientId} step={userWeightStepKg} />}
+      {lastSet &&
+        (lastSet.durationSec != null ? (
+          <EditLastDurationSet clientId={lastSet.clientId} />
+        ) : (
+          <EditLastSet clientId={lastSet.clientId} step={userWeightStepKg} />
+        ))}
 
       <div
         ref={composerRef}
@@ -349,6 +365,18 @@ export function SetLogger({
             : "fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-0 right-0 z-30 mx-auto max-w-lg px-4 lg:bottom-4 lg:left-[calc(14rem+2rem)] lg:right-4"
         }
       >
+        {durationMode ? (
+          <DurationComposer
+            workoutId={workoutId}
+            item={item}
+            setNumber={setNumber}
+            previous={lastSet}
+            footerSecondary={footerSecondary}
+            userRestSeconds={userRestSeconds}
+            desk={desk}
+            keyboard={keyboard && !infoOpen && !picker}
+          />
+        ) : (
         <div className={desk ? "rounded-2xl bg-surface p-4" : "rounded-2xl border border-border bg-surface p-4 shadow-lg"}>
           <div className="mb-2 flex items-center gap-2">
             <ToggleChip active={isDrop} onClick={toggleDrop}>
@@ -548,6 +576,7 @@ export function SetLogger({
             )}
           </div>
         </div>
+        )}
       </div>
     </div>
   );
@@ -603,6 +632,20 @@ function useQuickFigures(
   ];
   const hasHistory = stats.pr != null || stats.oneRepMax != null;
   return { figures, hasHistory };
+}
+
+/** Desktop header line of a duration exercise: last time's sets, or « Première fois ». */
+function LastDurationLine({ item }: { item: SessionExerciseItem }) {
+  const timed = item.lastTime.filter((h) => h.durationSec != null);
+  if (timed.length === 0) return <p className="text-xs text-muted">Première fois</p>;
+  return (
+    <p className="truncate text-xs text-muted tabular-nums">
+      Dernière fois{" "}
+      <span className="font-mono font-bold text-foreground">
+        {timed.map((h) => formatDurationSet({ durationSec: h.durationSec ?? null, distanceKm: h.distanceKm ?? null })).join(" · ")}
+      </span>
+    </p>
+  );
 }
 
 /** Desktop header line under the exercise name: PR · 1RM · Moy. */
@@ -831,6 +874,18 @@ function LoggedSet({
       <X className="h-4 w-4" />
     </button>
   );
+
+  if (s.durationSec != null) {
+    return (
+      <li className="flex items-center justify-between rounded-lg border border-border bg-surface px-3 py-2 text-sm">
+        <span className="flex items-center gap-2 tabular-nums">
+          <SetNumber n={s.setNumber} />
+          {durationLabel(s)}
+        </span>
+        {removeSetButton}
+      </li>
+    );
+  }
 
   if (group.setType !== "drop") {
     return (

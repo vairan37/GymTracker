@@ -84,3 +84,34 @@ export function composerDefaults({
 
   return { main: main && { reps: main.reps, weight: main.weight }, unilateral, right, drops };
 }
+
+/** A duration set as the composer starts from it. */
+export type DurationDraft = { durationSec: number; distanceKm: number | null };
+
+/**
+ * Where the next duration set starts: this session's previous set, else the
+ * planned time, else last time's set of the same number (or its last one).
+ * The distance follows the previous set, else last time's.
+ */
+export function durationDefaults({
+  setNumber,
+  plannedDurationSec,
+  previous,
+  history,
+  fallbackSec,
+}: {
+  setNumber: number;
+  plannedDurationSec: number | null | undefined;
+  previous: { durationSec?: number | null; distanceKm?: number | null } | null;
+  history: readonly { setNumber: number; durationSec?: number | null; distanceKm?: number | null }[];
+  /** Nothing to start from at all. */
+  fallbackSec: number;
+}): DurationDraft {
+  const timed = history.filter((h) => h.durationSec != null);
+  const last = timed.find((h) => h.setNumber === setNumber) ?? timed[timed.length - 1] ?? null;
+  const prev = previous?.durationSec != null ? previous : null;
+  return {
+    durationSec: prev?.durationSec ?? plannedDurationSec ?? last?.durationSec ?? fallbackSec,
+    distanceKm: prev ? (prev.distanceKm ?? null) : (last?.distanceKm ?? null),
+  };
+}
