@@ -12,6 +12,10 @@ model User {
   id                String    @id @default(cuid())
   email             String    @unique
   passwordHash      String
+  // False only from signup until the link sent to the address is confirmed:
+  // the account can't open the app meanwhile. True by default, for accounts
+  // from before the check.
+  emailVerified     Boolean   @default(true)
   createdAt         DateTime  @default(now())
   units             String    @default("kg")
   weeklyGoal        Int       @default(4)
@@ -37,6 +41,39 @@ model User {
   featureRequests   FeatureRequest[]
   tombstones        Tombstone[]
   exerciseNotes     ExerciseNote[]
+  emailVerificationTokens EmailVerificationToken[]
+  emailSends        EmailSend[]
+}
+
+/// A confirmation link sent to an address. Only the token's hash is stored.
+/// Spent links are kept for a while, to tell used, replaced and expired apart.
+model EmailVerificationToken {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // The address it was sent to: the link confirms that one only.
+  email        String
+  tokenHash    String    @unique
+  createdAt    DateTime  @default(now())
+  expiresAt    DateTime
+  usedAt       DateTime?
+  supersededAt DateTime?
+
+  @@index([userId])
+}
+
+/// One row per confirmation email sent, to limit them per account and per IP
+/// (stored hashed). Rows older than a day are deleted by the next send.
+model EmailSend {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ipHash    String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([ipHash, createdAt])
+  @@index([createdAt])
 }
 
 model Exercise {

@@ -203,3 +203,23 @@ describe("half_reps migration", () => {
     expect(await db.prisma.setLog.findUnique({ where: { id: "a" } })).toMatchObject({ reps: 8.5, repsRight: 7 });
   });
 });
+
+describe("email_verification migration", () => {
+  const EMAIL_VERIFICATION_MIGRATION = "20261231200000_email_verification";
+  let cleanup: (() => Promise<void>) | undefined;
+  afterEach(() => cleanup?.());
+
+  it("leaves existing accounts verified, their workouts in place, and those the old app still creates too", async () => {
+    const db = await createTestDb({ upTo: EMAIL_VERIFICATION_MIGRATION });
+    cleanup = db.cleanup;
+    await db.client.executeMultiple(`
+      INSERT INTO "User" (id, email, passwordHash) VALUES ('old', 'old@t', 'x');
+      INSERT INTO "Workout" (id, userId, name) VALUES ('w', 'old', 'Push');
+    `);
+    await applyMigration(db.client, EMAIL_VERIFICATION_MIGRATION);
+    await db.client.execute(`INSERT INTO "User" (id, email, passwordHash) VALUES ('between', 'b@t', 'x')`);
+    const users = await db.prisma.user.findMany({ select: { id: true, emailVerified: true }, orderBy: { id: "asc" } });
+    expect(users).toEqual([{ id: "between", emailVerified: true }, { id: "old", emailVerified: true }]);
+    expect(await db.prisma.workout.count()).toBe(1);
+  });
+});
