@@ -77,8 +77,8 @@ export function cardioExercises(rows: readonly CardioRow[]): CardioExercise[] {
   })).sort((a, b) => b.durationSec - a.durationSec);
 }
 
-/** A session in the history, with the cardio time it holds. */
-export type SessionWithCardio = SessionSummary & { cardioSec: number };
+/** A session in the history, with the cardio time and distance it holds. */
+export type SessionWithCardio = SessionSummary & { cardioSec: number; cardioKm: number | null };
 
 /**
  * The lift sessions plus the sessions made of duration sets only, newest
@@ -90,10 +90,21 @@ export function withCardioSessions(sessions: readonly SessionSummary[], cardio: 
   const merged: SessionWithCardio[] = sessions.map((s) => {
     const c = byWorkout.get(s.workoutId);
     byWorkout.delete(s.workoutId);
-    return c ? { ...s, sets: s.sets + c.sets, cardioSec: c.durationSec } : { ...s, cardioSec: 0 };
+    return c
+      ? { ...s, sets: s.sets + c.sets, cardioSec: c.durationSec, cardioKm: c.distanceKm }
+      : { ...s, cardioSec: 0, cardioKm: null };
   });
   for (const c of byWorkout.values()) {
-    merged.push({ workoutId: c.workoutId, name: c.name, day: c.day, volume: 0, sets: c.sets, muscles: [], cardioSec: c.durationSec });
+    merged.push({
+      workoutId: c.workoutId,
+      name: c.name,
+      day: c.day,
+      volume: 0,
+      sets: c.sets,
+      muscles: [],
+      cardioSec: c.durationSec,
+      cardioKm: c.distanceKm,
+    });
   }
   // Stable: lift sessions keep their same-day order, a cardio-only one goes after them.
   return merged.sort((a, b) => b.day.getTime() - a.day.getTime());

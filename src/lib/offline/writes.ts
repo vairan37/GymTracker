@@ -218,16 +218,31 @@ export function changeSessionExercise(workoutExerciseId: string, exercise: Local
     await sessionOf(we.workoutId);
     const setIds = await localDb.setLogs.where("workoutExerciseId").equals(workoutExerciseId).primaryKeys();
     await localDb.setLogs.bulkDelete(setIds);
-    // The set plan stays, unless the new exercise is logged the other way
-    // (cardio for a lift, or back): then it starts from its own default.
+    // The set plan stays, unless the new exercise is of the other kind (cardio
+    // for a lift, or back): then it starts from its own default.
     const plan = defaultPlanFor(exercise);
-    const sameMode = parseTrackMode(we.trackMode) === plan.trackMode;
+    const sameMode = (parseTrackMode(we.trackMode) === "reps") === (plan.trackMode === "reps");
     await localDb.workoutExercises.update(workoutExerciseId, { exerciseId: exercise.id, ...(sameMode ? {} : plan) });
     await localDb.exercises.put(exercise);
     await enqueue([
       ...setIds.map((id) => ({ kind: "setLog.delete" as const, id, workoutExerciseId })),
       { kind: "workoutExercise.put", id: workoutExerciseId },
     ]);
+  });
+}
+
+/**
+ * Logs an exercise of a running session by time or by distance, this once:
+ * its template keeps its own setting. The planned time and distance stay as
+ * they are, so that switching back finds its goal again.
+ */
+export function setSessionTrackMode(workoutExerciseId: string, trackMode: "duration" | "distance") {
+  return localWrite(async () => {
+    const we = await localDb.workoutExercises.get(workoutExerciseId);
+    if (!we) throw new Error("Exercice introuvable.");
+    await sessionOf(we.workoutId);
+    await localDb.workoutExercises.update(workoutExerciseId, { trackMode });
+    await enqueue([{ kind: "workoutExercise.put", id: workoutExerciseId }]);
   });
 }
 
@@ -279,8 +294,17 @@ export function resetSessionToTemplate(workoutId: string) {
     const templateById = new Map(templateRows.map((we) => [we.id, we]));
     // The template row's set plan, typed as the device stores it.
     const planOf = (templateRowId: string) => {
-      const { plannedSets, plannedSetType, dropSteps, dropAmount, dropUnit, dropScope, trackMode, plannedDurationSec } =
-        templateById.get(templateRowId)!;
+      const {
+        plannedSets,
+        plannedSetType,
+        dropSteps,
+        dropAmount,
+        dropUnit,
+        dropScope,
+        trackMode,
+        plannedDurationSec,
+        plannedDistanceKm,
+      } = templateById.get(templateRowId)!;
       return {
         plannedSets,
         plannedSetType,
@@ -290,6 +314,7 @@ export function resetSessionToTemplate(workoutId: string) {
         dropScope,
         trackMode: parseTrackMode(trackMode),
         plannedDurationSec: plannedDurationSec ?? null,
+        plannedDistanceKm: plannedDistanceKm ?? null,
       };
     };
     for (const k of plan.keep) {

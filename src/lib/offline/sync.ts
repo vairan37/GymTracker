@@ -29,9 +29,16 @@ import {
 
 export type SyncState = "idle" | "syncing" | "offline" | "unauthorized" | "error";
 
-type Status = { state: SyncState; lastSyncedAt: string | null };
+type Status = {
+  state: SyncState;
+  lastSyncedAt: string | null;
+  /** The HTTP status behind an "error", null when it isn't one. */
+  errorCode: number | null;
+  /** Edits the server refused in the last round: they wait here, the others went through. */
+  rejected: { count: number; field: string } | null;
+};
 
-const INITIAL: Status = { state: "idle", lastSyncedAt: null };
+const INITIAL: Status = { state: "idle", lastSyncedAt: null, errorCode: null, rejected: null };
 let status: Status = INITIAL;
 const listeners = new Set<() => void>();
 function setStatus(next: Partial<Status>) {
@@ -48,6 +55,12 @@ export const syncStatus = {
   get: () => status,
   getServer: (): Status => INITIAL,
 };
+
+class HttpError extends Error {
+  constructor(readonly status: number) {
+    super(`sync ${status}`);
+  }
+}
 
 let running: Promise<void> | null = null;
 let again: { full: boolean } | null = null;
@@ -100,6 +113,7 @@ async function syncRound(forceFull: boolean) {
   setStatus({ state: "syncing" });
   try {
     let full = forceFull || (await needsFullResync());
+    let rejected: Status["rejected"] = null;
     // At least one request (the pull); more while the outbox has entries.
     for (let i = 0; i < 50; i++) {
       const userId = (await getMeta("userId")) ?? null;
@@ -127,19 +141,23 @@ async function syncRound(forceFull: boolean) {
         full = true;
         continue;
       }
-      if (!res.ok) throw new Error(`sync ${res.status}`);
+      if (!res.ok) throw new HttpError(res.status);
 
       const data = body as SyncResponse;
       await applyResponse(data, batch);
       full = false;
+      rejected = data.rejected?.length ? { count: data.rejected.length, field: data.rejected[0].field } : null;
       // Everything sent, or nothing accepted (retried at the next trigger).
       if (batch.length === entries.length || data.acked.length === 0) break;
     }
-    setStatus({ state: "idle", lastSyncedAt: (await getMeta("lastSyncedAt")) ?? null });
+    setStatus({ state: "idle", lastSyncedAt: (await getMeta("lastSyncedAt")) ?? null, errorCode: null, rejected });
     void warmOfflinePages();
     void refreshCatalog();
-  } catch {
-    setStatus({ state: typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "error" });
+  } catch (err) {
+    setStatus({
+      state: typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "error",
+      errorCode: err instanceof HttpError ? err.status : null,
+    });
   }
 }
 

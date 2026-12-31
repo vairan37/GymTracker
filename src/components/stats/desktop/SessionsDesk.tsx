@@ -20,7 +20,7 @@ import {
   type DateRange,
   type PeriodKey,
 } from "@/lib/stats";
-import { formatMinutesTotal } from "@/lib/trackMode";
+import { formatCardioTotal } from "@/lib/trackMode";
 import { CardioSummary } from "../sessions/CardioSummary";
 import { trendPercent } from "@/lib/trend";
 import { useStatsView } from "../StatsDataProvider";
@@ -158,13 +158,15 @@ export function SessionsDesk() {
                       <td className="py-2.5 pl-3 text-right tabular-nums">{data.exercises.get(s.workoutId) ?? 0}</td>
                       <td className="py-2.5 pl-3 text-right tabular-nums">{s.sets}</td>
                       <td className="whitespace-nowrap py-2.5 pl-3 text-right tabular-nums">
-                        {s.volume > 0 || s.cardioSec === 0 ? (
+                        {s.volume > 0 || !formatCardioTotal(s.cardioSec, s.cardioKm) ? (
                           <>
                             {formatVolume(s.volume, unit)}
-                            {s.cardioSec > 0 && <span className="ml-1 text-muted">· {formatMinutesTotal(s.cardioSec)}</span>}
+                            {formatCardioTotal(s.cardioSec, s.cardioKm) && (
+                              <span className="ml-1 text-muted">· {formatCardioTotal(s.cardioSec, s.cardioKm)}</span>
+                            )}
                           </>
                         ) : (
-                          <span className="text-muted">{formatMinutesTotal(s.cardioSec)}</span>
+                          <span className="text-muted">{formatCardioTotal(s.cardioSec, s.cardioKm)}</span>
                         )}
                       </td>
                       <td className="py-2.5 pl-3 text-right tabular-nums">

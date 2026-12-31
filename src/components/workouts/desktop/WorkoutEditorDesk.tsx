@@ -130,6 +130,7 @@ export function WorkoutEditorDesk({ workout }: { workout: WorkoutEditorData }) {
             dropScope: i.dropScope,
             trackMode: i.trackMode,
             plannedDurationSec: i.plannedDurationSec,
+            plannedDistanceKm: i.plannedDistanceKm,
           })),
         },
         workout.restSeconds,

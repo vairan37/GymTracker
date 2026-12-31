@@ -7,7 +7,7 @@ import { DeskCard } from "@/components/desktop/DeskCard";
 import { useStatsView } from "@/components/stats/StatsDataProvider";
 import { formatDayDate, formatVolume } from "@/components/stats/format";
 import { muscleLabel, sessionSummaries, withCardioSessions } from "@/lib/stats";
-import { formatMinutesTotal } from "@/lib/trackMode";
+import { formatCardioTotal } from "@/lib/trackMode";
 
 const ROWS = 5;
 
@@ -59,7 +59,7 @@ export function RecentSessions() {
                 </td>
                 <td className="py-2.5 text-right tabular-nums">{s.sets}</td>
                 <td className="py-2.5 text-right whitespace-nowrap tabular-nums">
-                  {s.volume > 0 || s.cardioSec === 0 ? formatVolume(s.volume, unit) : formatMinutesTotal(s.cardioSec)}
+                  {(s.volume === 0 && formatCardioTotal(s.cardioSec, s.cardioKm)) || formatVolume(s.volume, unit)}
                 </td>
               </tr>
             ))}

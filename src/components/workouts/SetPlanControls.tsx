@@ -3,6 +3,8 @@
 import clsx from "clsx";
 import {
   MAX_DROP_STEPS,
+  MAX_PLANNED_SETS,
+  maxDropAmount,
   MIN_DROP_STEPS,
   parseSetType,
   SET_TYPE_LABELS,
@@ -10,30 +12,17 @@ import {
   type SetPlan,
 } from "@/lib/sets";
 import type { WorkoutExerciseItem } from "./WorkoutEditor";
+import { DistanceField } from "@/components/ui/DistanceField";
 import { DurationField } from "@/components/ui/DurationField";
+import { NumberField } from "@/components/ui/NumberField";
 import {
+  DISTANCE_DEFAULT_KM,
   HOLD_DEFAULT_SEC,
   parseTrackMode,
   TRACK_MODE_LABELS,
   TRACK_MODES,
   trackModePatch,
 } from "@/lib/trackMode";
-
-/** Patches from the raw inputs, clamped the same way by every editor. */
-export const planPatch = {
-  sets: (value: string): Partial<SetPlan> => ({
-    plannedSets: Number(value) || 1,
-  }),
-  dropSteps: (value: string): Partial<SetPlan> => ({
-    dropSteps: Math.min(
-      MAX_DROP_STEPS,
-      Math.max(MIN_DROP_STEPS, Number(value) || MIN_DROP_STEPS),
-    ),
-  }),
-  dropAmount: (value: string): Partial<SetPlan> => ({
-    dropAmount: Math.max(0, Number(value) || 0),
-  }),
-};
 
 /** An exercise's planned sets: count, normal or drop sets, and the drop settings. */
 export function SetPlanControls({
@@ -47,7 +36,8 @@ export function SetPlanControls({
   return (
     <>
       <div
-        className="mt-1 flex flex-wrap items-center gap-1.5"
+        // Tighter chips: the three fit on one line on a phone.
+        className="mt-1 flex flex-wrap items-center gap-1 [&>button]:px-2"
         role="group"
         aria-label="Saisie"
       >
@@ -66,13 +56,11 @@ export function SetPlanControls({
       </div>
       <div className="mt-2 flex items-center gap-2">
         <label className="text-sm text-muted">Séries prévues</label>
-        <input
-          type="number"
+        <NumberField
           min={1}
-          max={20}
+          max={MAX_PLANNED_SETS}
           value={item.plannedSets}
-          onChange={(e) =>
-            onPlanChange(item.id, planPatch.sets(e.target.value))
+          onChange={(n) => onPlanChange(item.id, { plannedSets: n })
           }
           className="w-14 rounded-md border border-border bg-background px-2 py-1 text-center"
         />
@@ -91,6 +79,19 @@ export function SetPlanControls({
             className="w-20 rounded-md border border-border bg-background px-2 py-1 text-center"
           />
         </div>
+      ) : mode === "distance" ? (
+        <div className="mt-2 flex items-center gap-2">
+          <label htmlFor={`distance-${item.id}`} className="text-sm text-muted">
+            Distance
+          </label>
+          <DistanceField
+            id={`distance-${item.id}`}
+            value={item.plannedDistanceKm ?? DISTANCE_DEFAULT_KM}
+            onChange={(km) => onPlanChange(item.id, { plannedDistanceKm: km })}
+            className="w-20 rounded-md border border-border bg-background px-2 py-1 text-center"
+          />
+          <span className="text-sm text-muted">km</span>
+        </div>
       ) : (
         <>
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -108,14 +109,12 @@ export function SetPlanControls({
             <div className="mt-2 space-y-2 text-sm text-muted">
               <div className="flex flex-wrap items-center gap-2">
                 <label htmlFor={`drop-steps-${item.id}`}>Paliers</label>
-                <input
+                <NumberField
                   id={`drop-steps-${item.id}`}
-                  type="number"
                   min={MIN_DROP_STEPS}
                   max={MAX_DROP_STEPS}
                   value={item.dropSteps}
-                  onChange={(e) =>
-                    onPlanChange(item.id, planPatch.dropSteps(e.target.value))
+                  onChange={(n) => onPlanChange(item.id, { dropSteps: n })
                   }
                   className="w-12 rounded-md border border-border bg-background px-2 py-1 text-center text-foreground"
                 />
@@ -124,14 +123,13 @@ export function SetPlanControls({
                 <label htmlFor={`drop-amount-${item.id}`}>
                   Baisse par palier
                 </label>
-                <input
+                <NumberField
                   id={`drop-amount-${item.id}`}
-                  type="number"
-                  inputMode="decimal"
                   min={0}
+                  max={maxDropAmount(item.dropUnit)}
+                  decimals={2}
                   value={item.dropAmount}
-                  onChange={(e) =>
-                    onPlanChange(item.id, planPatch.dropAmount(e.target.value))
+                  onChange={(n) => onPlanChange(item.id, { dropAmount: n })
                   }
                   className="w-14 rounded-md border border-border bg-background px-2 py-1 text-center text-foreground"
                 />

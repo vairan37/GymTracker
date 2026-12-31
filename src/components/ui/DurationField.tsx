@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import clsx from "clsx";
-import { formatDuration, parseDuration } from "@/lib/trackMode";
+import { formatDuration, parseDuration, typeDuration } from "@/lib/trackMode";
 
 /**
  * A duration typed as "20", "20:00" or "1:05:30", saved on blur or Enter.
@@ -39,7 +39,7 @@ export function DurationField({
       aria-label={label}
       placeholder="min:s"
       value={draft ?? formatDuration(value)}
-      onChange={(e) => setDraft(e.target.value)}
+      onChange={(e) => setDraft(typeDuration(e.target.value, draft ?? formatDuration(value)))}
       onFocus={(e) => e.currentTarget.select()}
       onBlur={commit}
       onKeyDown={(e) => {

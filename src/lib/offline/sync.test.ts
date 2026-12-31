@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { localDb } from "./db";
 import { applyResponse, syncNow, syncStatus, takeBatch } from "./sync";
 import { SYNC_TIMEOUT_MS, isNetworkSlow, markNetworkOk } from "./network";
-import { logSetGroup, startSessionFrom, deleteWorkout, updateSet, setExerciseNote, addSessionExercise, changeSessionExercise, removeSessionExercise, resetSessionToTemplate } from "./writes";
+import { logSetGroup, startSessionFrom, deleteWorkout, updateSet, setExerciseNote, addSessionExercise, changeSessionExercise, removeSessionExercise, resetSessionToTemplate, setSessionTrackMode } from "./writes";
 import { loadTemplateReset } from "./queries";
 import type { OutboxEntry } from "./db";
 import type { SyncResponse } from "@/lib/sync/protocol";
@@ -233,7 +233,21 @@ describe("add / change an exercise in a running session", () => {
     expect(await loadTemplateReset(id)).toBeNull();
   });
 
+  it("switches an exercise to distance for this session only", async () => {
+    await localDb.workoutExercises.update("twe1", { trackMode: "duration", plannedDurationSec: 1200 });
+    const { id, first } = await session();
+    await localDb.outbox.clear();
+    await setSessionTrackMode(first.id, "distance");
+    expect(await localDb.workoutExercises.get(first.id)).toMatchObject({ trackMode: "distance", plannedDurationSec: 1200 });
+    expect(await localDb.workoutExercises.get("twe1")).toMatchObject({ trackMode: "duration" });
+    expect((await localDb.outbox.toArray()).map((e) => e.key)).toEqual([`workoutExercise:${first.id}`]);
+    // « Revenir à la séance type » puts the time back.
+    await resetSessionToTemplate(id);
+    expect(await localDb.workoutExercises.get(first.id)).toMatchObject({ trackMode: "duration", plannedDurationSec: 1200 });
+  });
+
   it("never touches a template", async () => {
+    await expect(setSessionTrackMode("twe1", "distance")).rejects.toThrow();
     await expect(resetSessionToTemplate("t1")).rejects.toThrow();
     await expect(removeSessionExercise("twe1")).rejects.toThrow();
     await expect(addSessionExercise("t1", "twe1", curl)).rejects.toThrow();
@@ -335,6 +349,29 @@ describe("takeBatch", () => {
 });
 
 describe("syncNow", () => {
+  it("lets the other edits through when the server refuses one, which stays here", async () => {
+    await startSessionFrom("t1");
+    const [refused, accepted] = (await localDb.outbox.toArray()).map((e) => e.key);
+    const answer = (partial: Partial<SyncResponse>) => vi.stubGlobal("fetch", vi.fn(async () => Response.json(response(partial))));
+    answer({ acked: [accepted], rejected: [{ key: refused, field: "reps", code: "invalid_type" }] });
+    await syncNow();
+    expect((await localDb.outbox.toArray()).map((e) => e.key)).toEqual([refused]);
+    expect(syncStatus.get()).toMatchObject({ state: "idle", rejected: { count: 1, field: "reps" } });
+    // The server updated: it goes through, nothing lost.
+    answer({ acked: [refused], rejected: [] });
+    await syncNow();
+    expect(await localDb.outbox.count()).toBe(0);
+    expect(syncStatus.get().rejected).toBeNull();
+  });
+
+  it("tells the HTTP code of a failed sync", async () => {
+    await startSessionFrom("t1");
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "x" }, { status: 500 })));
+    await syncNow();
+    expect(syncStatus.get()).toMatchObject({ state: "error", errorCode: 500 });
+    expect(await localDb.outbox.count()).toBe(2);
+  });
+
   it("keeps the outbox when the session has expired", async () => {
     await startSessionFrom("t1");
     vi.stubGlobal("fetch", vi.fn(async () => new Response("unauthorized", { status: 401 })));

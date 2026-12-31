@@ -2,38 +2,46 @@
 
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
-import { CornerDownLeft, Play, Square, X } from "lucide-react";
+import { Check, CornerDownLeft, Pencil, Play, RotateCcw, Timer } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Stepper } from "@/components/ui/Stepper";
 import { localDb, type LocalSetLog } from "@/lib/offline/db";
-import { logSetGroup, updateSet } from "@/lib/offline/writes";
 import { durationDefaults } from "@/lib/prefill";
-import { startRest } from "@/lib/restTimer";
-import { useChrono } from "@/lib/chrono";
-import { enterLogsSet } from "@/lib/deskSession";
+import { startRest, stopRest } from "@/lib/restTimer";
+import { goalProgress, justReached, useChrono } from "@/lib/chrono";
 import {
   formatDuration,
   formatDurationSet,
   HOLD_DEFAULT_SEC,
-  MAX_DISTANCE_KM,
   MAX_DURATION_SEC,
   parseDuration,
 } from "@/lib/trackMode";
 import { useToast } from "@/components/system/ToastProvider";
 import type { SessionExerciseItem } from "./ActiveSession";
 import type { FooterSecondary } from "./SetLogger";
+import {
+  CornerButton,
+  GoalRing,
+  logCardioSet,
+  LoggedSetFields,
+  NextButton,
+  PauseButton,
+  SwitchModeButton,
+  useCardResize,
+  useEnterKey,
+} from "./cardioParts";
 
 /** ± on the duration: a minute for cardio lengths, 5 s for a hold. */
 export function durationStep(seconds: number): number {
   return seconds >= 300 ? 60 : 5;
 }
 
-const formatKm = (km: number) => km.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
-
 /**
- * The composer of a duration exercise (cardio, planks): the time, typed or
- * timed with the chrono, and an optional distance. Logs a plain set with no
- * reps or weight.
+ * The composer of a duration exercise (cardio, planks): a ring that fills up
+ * to the planned time around the chrono (start, pause / resume, log), the time
+ * typed by hand as the other way. Between sets it shows the set just logged,
+ * to correct its time or add its distance, known only once it is done. Logs a
+ * plain set with no reps or weight.
  */
 export function DurationComposer({
   workoutId,
@@ -53,13 +61,14 @@ export function DurationComposer({
   footerSecondary?: FooterSecondary;
   userRestSeconds: number;
   desk: boolean;
-  /** Desk: Enter logs the set. */
+  /** Desk: Enter presses the main button (start the chrono, log the set). */
   keyboard: boolean;
 }) {
   const showToast = useToast();
   const chrono = useChrono(item.id);
   const [duration, setDuration] = useState(HOLD_DEFAULT_SEC);
-  const [distance, setDistance] = useState<number | null>(null);
+  /** The exercise whose time is typed by hand rather than timed. */
+  const [manualFor, setManualFor] = useState<string | null>(null);
   const [prefilledFor, setPrefilledFor] = useState<string | null>(null);
 
   // Re-prefill when the next set changes (logged, deleted, exercise swapped).
@@ -73,174 +82,174 @@ export function DurationComposer({
       fallbackSec: HOLD_DEFAULT_SEC,
     });
     setDuration(d.durationSec);
-    setDistance(d.distanceKm);
     setPrefilledFor(prefillKey);
   }
 
-  function toggleChrono() {
-    if (!chrono.running) {
+  const timed = chrono.status !== "idle";
+  // A chrono under way always shows, even one started before typing by hand.
+  const manual = !timed && manualFor === item.id;
+
+  const goal = item.plannedDurationSec ?? null;
+  // Between two sets: the last one, until the next is started or typed.
+  const logged = !timed && !manual && previous?.durationSec != null ? { ...previous, durationSec: previous.durationSec } : null;
+  const shown = timed ? chrono.seconds : (logged?.durationSec ?? 0);
+  const { ratio, overSec } = goalProgress(shown, goal);
+
+  // Buzz once as the goal is reached, the chrono carries on.
+  const secondsBefore = useRef(chrono.seconds);
+  useEffect(() => {
+    const before = secondsBefore.current;
+    secondsBefore.current = chrono.seconds;
+    if (chrono.status !== "running" || !justReached(before, chrono.seconds, goal)) return;
+    try {
+      navigator.vibrate?.([200, 100, 200]);
+    } catch {
+      // Not supported (iOS Safari): the full ring is enough.
+    }
+  }, [chrono.seconds, chrono.status, goal]);
+
+  const { cardRef, surfaceRef, cornersRef, topRef } = useCardResize(manual ? "manual" : logged ? "logged" : "clock");
+
+  async function handleMain() {
+    if (!timed && !manual) {
+      // The rest is over: it must not buzz during the set.
+      stopRest();
       chrono.start();
       return;
     }
-    const done = chrono.stop();
-    if (done > 0) setDuration(done);
-  }
-
-  async function handleLog() {
     // Logging while it runs counts the time so far.
-    let seconds = duration;
-    if (chrono.running) {
-      const done = chrono.stop();
-      if (done > 0) seconds = done;
-    }
-    await logSetGroup({
-      workoutId,
-      workoutExerciseId: item.id,
-      setType: "normal",
-      unilateral: false,
-      steps: [
-        {
-          reps: null,
-          weight: null,
-          rpe: null,
-          repsRight: null,
-          weightRight: null,
-          durationSec: seconds,
-          distanceKm: distance != null && distance > 0 ? distance : null,
-        },
-      ],
-    });
+    const seconds = timed ? chrono.stop() : duration;
+    if (seconds <= 0) return;
+    await logCardioSet(workoutId, item.id, { durationSec: seconds, distanceKm: null });
+    // Back to the ring, on the set just logged.
+    setManualFor(null);
     showToast("Série enregistrée");
     startRest(userRestSeconds, `/workouts/${workoutId}/active`);
   }
 
-  const logRef = useRef(handleLog);
-  useEffect(() => {
-    logRef.current = handleLog;
-  });
-  useEffect(() => {
-    if (!desk || !keyboard) return;
-    function onKey(e: KeyboardEvent) {
-      const t = e.target instanceof HTMLElement ? e.target : null;
-      const target = {
-        tagName: t?.tagName ?? "BODY",
-        type: t instanceof HTMLInputElement ? t.type : "",
-        isContentEditable: !!t?.isContentEditable,
-        interactive: !!t?.closest("button, a, summary, select, [role=button], [role=dialog], [role=menu], [role=radio]"),
-      };
-      if (!enterLogsSet(e, target)) return;
-      e.preventDefault();
-      void logRef.current();
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [desk, keyboard]);
+  useEnterKey(desk && keyboard, handleMain);
 
   return (
-    <div className={desk ? "rounded-2xl bg-surface p-4" : "rounded-2xl border border-border bg-surface p-4 shadow-lg"}>
-      <div className="grid grid-cols-2 items-end gap-2">
-        {chrono.running ? (
-          <div className="w-full min-w-0 text-center" aria-live="off">
-            <p className="text-xs font-medium text-muted">Chrono</p>
-            <p className="mt-1 flex h-11 items-center justify-center font-heading text-2xl font-bold tabular-nums text-accent">
-              {formatDuration(chrono.seconds)}
-            </p>
+    <div ref={cardRef} className="relative p-4">
+      {/* The card's own surface, apart so that it can grow without moving what it holds. */}
+      <div
+        ref={surfaceRef}
+        className={clsx("absolute inset-0 rounded-2xl bg-surface", !desk && "border border-border shadow-lg")}
+      />
+      {/* The secondary actions sit in the top corners, clear of the ring. */}
+      <div ref={cornersRef} className="absolute inset-x-0 top-0 z-10">
+        {timed && (
+          <CornerButton side="left" label="Remettre à zéro" onClick={chrono.reset}>
+            <RotateCcw className="h-5 w-5" />
+          </CornerButton>
+        )}
+        {!timed && <SwitchModeButton workoutExerciseId={item.id} to="distance" />}
+        {!timed && (
+          <CornerButton
+            side="right"
+            label={manual ? "Utiliser le chrono" : `Saisir le temps de la série ${setNumber}`}
+            onClick={() => setManualFor(manual ? null : item.id)}
+          >
+            <span key={manual ? "chrono" : "type"} className="animate-chrono-pop">
+              {manual ? <Timer className="h-5 w-5" /> : <Pencil className="h-5 w-5" />}
+            </span>
+          </CornerButton>
+        )}
+      </div>
+
+      <div ref={topRef} className="relative">
+        {manual ? (
+          <div className="animate-chrono-rise">
+            <DurationStepper value={duration} onChange={setDuration} />
           </div>
         ) : (
-          <Stepper
-            label="Durée"
-            value={duration}
-            onChange={(v) => setDuration(Math.max(1, v))}
-            step={durationStep(duration)}
-            min={1}
-            max={MAX_DURATION_SEC}
-            format={formatDuration}
-            parse={parseDuration}
-            unit="min:s"
-          />
-        )}
-        <div className="flex flex-col items-stretch gap-1 pb-[18px]">
-          <button
-            type="button"
-            onClick={toggleChrono}
-            className={clsx(
-              "flex h-11 items-center justify-center gap-2 rounded-full border text-sm font-semibold",
-              chrono.running ? "border-accent bg-accent text-accent-foreground" : "border-border text-foreground"
-            )}
+          <GoalRing
+            ratio={logged && !goal ? 1 : ratio}
+            running={chrono.status === "running"}
+            reached={timed && overSec != null}
           >
-            {chrono.running ? (
-              <>
-                <Square className="h-4 w-4" /> Arrêter
-              </>
-            ) : (
-              <>
-                <Play className="h-4 w-4" /> Chrono
-              </>
-            )}
-          </button>
-        </div>
+            {logged && <Check key={logged.clientId} className="h-7 w-7 animate-record-pop text-accent" aria-hidden />}
+            <p
+              role={timed ? "timer" : undefined}
+              aria-label={timed ? "Chrono" : undefined}
+              className={clsx(
+                "font-heading font-bold leading-none tabular-nums transition-colors duration-300",
+                // An hour or more needs the room: "1:05:30".
+                shown >= 3600 || (logged && !logged.durationSec) ? "text-4xl" : "text-5xl",
+                chrono.status === "running" ? "text-accent" : timed || logged ? "text-foreground" : "text-muted"
+              )}
+            >
+              {/* Logged by distance alone, before switching to time. */}
+              {logged && !logged.durationSec ? formatDurationSet({ ...logged, distanceKm: logged.distanceKm ?? null }) : formatDuration(shown)}
+            </p>
+            <p className={clsx("text-center text-xs", timed && overSec != null ? "font-semibold text-accent-700" : "text-muted")}>
+              {logged ? (
+                `Série ${logged.setNumber} enregistrée`
+              ) : timed && overSec != null ? (
+                <>
+                  Objectif atteint
+                  {overSec > 0 && ` +${formatDuration(overSec)}`}
+                </>
+              ) : (
+                goal != null && `Objectif ${formatDuration(goal)}`
+              )}
+            </p>
+          </GoalRing>
+        )}
       </div>
-      {chrono.running && (
-        <button type="button" onClick={chrono.cancel} className="mt-1 w-full text-center text-xs text-muted underline">
-          Annuler le chrono
-        </button>
+
+      {logged && (
+        <div key={logged.clientId} className="relative mt-4 animate-chrono-rise">
+          <LoggedSetFields set={logged} />
+        </div>
       )}
 
-      <div className="mt-2">
-        {distance == null ? (
-          <button
-            type="button"
-            onClick={() => setDistance(1)}
-            className="w-full rounded-lg border border-dashed border-border py-2 text-sm text-muted active:bg-border"
-          >
-            + Distance
-          </button>
-        ) : (
-          <div className="grid grid-cols-2 items-end gap-2">
-            <Stepper
-              label="Distance"
-              value={distance}
-              onChange={setDistance}
-              step={0.1}
-              min={0}
-              max={MAX_DISTANCE_KM}
-              format={formatKm}
-              unit="km"
-            />
-            <div className="flex pb-[18px]">
-              <button
-                type="button"
-                onClick={() => setDistance(null)}
-                className="flex h-11 w-full items-center justify-center gap-1 rounded-full text-sm text-muted active:bg-border"
-              >
-                <X className="h-4 w-4" /> Retirer
-              </button>
-            </div>
-          </div>
+      <div className="relative mt-4 flex gap-2">
+        {timed && (
+          <PauseButton chrono={chrono} />
         )}
-      </div>
-
-      <div className="mt-4 flex gap-2">
         <button
-          onClick={handleLog}
-          className="flex-1 rounded-full bg-accent py-4 text-lg font-semibold text-accent-foreground active:scale-[0.98] transition-transform"
+          onClick={handleMain}
+          className={clsx(
+            "flex-1 rounded-full py-4 text-lg font-semibold active:scale-[0.98] transition duration-200",
+            // Every planned set done: moving on is the main button, one more set the other.
+            logged && footerSecondary ? "bg-accent-100 text-accent-700" : "bg-accent text-accent-foreground"
+          )}
         >
-          Valider la série {setNumber}
-          {desk && <CornerDownLeft className="ml-2 inline h-5 w-5 align-[-3px]" />}
-        </button>
-        {footerSecondary && (
-          <button
-            onClick={footerSecondary.onClick}
-            className={clsx(
-              "flex-1 rounded-full py-4 text-lg font-semibold active:scale-[0.98] transition-transform",
-              footerSecondary.primary ? "bg-accent text-accent-foreground" : "bg-accent-100 text-accent-700"
+          {/* Keyed: the new label fades in over the button, which stays put. */}
+          <span key={timed || manual ? "log" : "start"} className="inline-block animate-island-content">
+            {timed || manual ? (
+              `Valider la série ${setNumber}`
+            ) : (
+              <>
+                <Play className="mr-2 inline h-5 w-5 align-[-3px]" />
+                {logged ? `Série ${setNumber}` : "Démarrer"}
+              </>
             )}
-          >
-            {footerSecondary.label}
-          </button>
+            {desk && <CornerDownLeft className="ml-2 inline h-5 w-5 align-[-3px]" />}
+          </span>
+        </button>
+        {logged && footerSecondary && (
+          <NextButton {...footerSecondary} />
         )}
       </div>
     </div>
+  );
+}
+
+function DurationStepper({ value, onChange }: { value: number; onChange: (seconds: number) => void }) {
+  return (
+    <Stepper
+      label="Durée"
+      value={value}
+      onChange={(v) => onChange(Math.max(1, v))}
+      step={durationStep(value)}
+      min={1}
+      max={MAX_DURATION_SEC}
+      format={formatDuration}
+      parse={parseDuration}
+      unit="min:s"
+    />
   );
 }
 
@@ -248,32 +257,11 @@ export function DurationComposer({
 export function EditLastDurationSet({ clientId }: { clientId: string }) {
   const set = useLiveQuery(() => localDb.setLogs.get(clientId), [clientId]);
   if (!set || set.durationSec == null) return null;
-  const seconds = set.durationSec;
   return (
     <details className="mt-3 text-sm text-muted">
       <summary>Corriger la dernière série</summary>
-      <div className="mt-2 flex gap-2">
-        <Stepper
-          label="Durée"
-          value={seconds}
-          onChange={(v) => updateSet(clientId, { durationSec: Math.max(1, v) })}
-          step={durationStep(seconds)}
-          min={1}
-          max={MAX_DURATION_SEC}
-          format={formatDuration}
-          parse={parseDuration}
-          unit="min:s"
-        />
-        <Stepper
-          label="Distance"
-          value={set.distanceKm ?? 0}
-          onChange={(v) => updateSet(clientId, { distanceKm: v > 0 ? v : null })}
-          step={0.1}
-          min={0}
-          max={MAX_DISTANCE_KM}
-          format={formatKm}
-          unit="km"
-        />
+      <div className="mt-2">
+        <LoggedSetFields set={{ ...set, durationSec: set.durationSec }} />
       </div>
     </details>
   );

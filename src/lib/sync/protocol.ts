@@ -37,9 +37,10 @@ export const workoutExerciseDataSchema = z.object({
   dropUnit: z.enum(DROP_UNITS),
   dropScope: z.enum(DROP_SCOPES),
   // Optional: an app still cached from before duration exercises sends
-  // neither, and must not reset them (the server keeps the stored values).
+  // none, and must not reset them (the server keeps the stored values).
   trackMode: z.enum(TRACK_MODES).optional(),
   plannedDurationSec: z.number().int().min(1).max(MAX_DURATION_SEC).nullable().optional(),
+  plannedDistanceKm: z.number().positive().max(MAX_DISTANCE_KM).nullable().optional(),
 });
 
 export const setLogDataSchema = z.object({
@@ -48,9 +49,10 @@ export const setLogDataSchema = z.object({
   setType: setTypeSchema,
   dropIndex: z.number().int().min(0),
   unilateral: z.boolean(),
-  reps: z.number().int().min(0).nullable(),
+  // Decimals: a rep that was not finished is logged as a half (8.5).
+  reps: z.number().min(0).nullable(),
   weight: z.number().min(0).max(999).nullable(),
-  repsRight: z.number().int().min(0).nullable(),
+  repsRight: z.number().min(0).nullable(),
   weightRight: z.number().min(0).max(999).nullable(),
   rpe: z.number().min(0).max(10).nullable(),
   note: z.string().max(500).nullable(),
@@ -90,6 +92,41 @@ export const syncRequestSchema = z.object({
   since: iso.nullable(),
   ops: z.array(syncOpSchema).max(SYNC_MAX_OPS).default([]),
 });
+
+/** An op the server could not read: set aside, it stays in the device's outbox. */
+export interface SyncRejection {
+  /** Its opKey, null when even that is unreadable. */
+  key: string | null;
+  /** The first field refused ("reps"), and why (zod's code). */
+  field: string;
+  code: string;
+}
+
+/**
+ * Reads a request op by op: one the schema refuses is set aside, so that it
+ * never holds the others back. Null when the request itself is unreadable.
+ */
+export function readSyncRequest(body: unknown): { request: SyncRequest; rejected: SyncRejection[] } | null {
+  const envelope = syncRequestSchema.extend({ ops: z.array(z.unknown()).max(SYNC_MAX_OPS).default([]) }).safeParse(body);
+  if (!envelope.success) return null;
+  const ops: SyncOp[] = [];
+  const rejected: SyncRejection[] = [];
+  for (const raw of envelope.data.ops) {
+    const op = syncOpSchema.safeParse(raw);
+    if (op.success) {
+      ops.push(op.data);
+      continue;
+    }
+    const named = z.object({ kind: z.string(), id: z.string() }).safeParse(raw);
+    const issue = op.error.issues[0];
+    rejected.push({
+      key: named.success ? opKey(named.data as Pick<SyncOp, "kind" | "id">) : null,
+      field: String(issue?.path.at(-1) ?? "?"),
+      code: issue?.code ?? "?",
+    });
+  }
+  return { request: { ...envelope.data, ops }, rejected };
+}
 
 export type SyncOp = z.infer<typeof syncOpSchema>;
 export type SyncOpKind = SyncOp["kind"];
@@ -163,6 +200,8 @@ export interface SyncResponse {
   userId: string;
   /** opKey of every op the device can drop from its outbox. */
   acked: string[];
+  /** Ops refused, kept in the outbox. Absent from an older server. */
+  rejected?: SyncRejection[];
   /** Pass back as `since` next time. Server time, never the device's clock. */
   cursor: string;
   /** True when `since` was null: the device replaces its copy. */

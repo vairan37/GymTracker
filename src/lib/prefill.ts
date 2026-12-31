@@ -107,9 +107,9 @@ export function durationDefaults({
   /** Nothing to start from at all. */
   fallbackSec: number;
 }): DurationDraft {
-  const timed = history.filter((h) => h.durationSec != null);
+  const timed = history.filter((h) => !!h.durationSec);
   const last = timed.find((h) => h.setNumber === setNumber) ?? timed[timed.length - 1] ?? null;
-  const prev = previous?.durationSec != null ? previous : null;
+  const prev = previous?.durationSec ? previous : null;
   return {
     durationSec: prev?.durationSec ?? plannedDurationSec ?? last?.durationSec ?? fallbackSec,
     distanceKm: prev ? (prev.distanceKm ?? null) : (last?.distanceKm ?? null),

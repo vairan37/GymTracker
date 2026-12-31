@@ -21,7 +21,7 @@ import {
   type ProgressionMetric,
   type RepRangeKey,
 } from "@/lib/stats";
-import { SIDE_LABELS } from "@/lib/sets";
+import { formatAmount, SIDE_LABELS } from "@/lib/sets";
 import { useStatsView } from "../StatsDataProvider";
 import { StatsLink } from "../StatsLink";
 import { CardioExerciseDetail } from "./CardioExerciseDetail";
@@ -214,7 +214,7 @@ function LoadProgression({ sessions, unit }: { sessions: ExerciseSession[]; unit
             <p>
               {isLoad && (
                 <>
-                  Reps <span className="font-mono tabular-nums text-foreground">{d.reps == null ? "–" : String(d.reps)}</span> ·{" "}
+                  Reps <span className="font-mono tabular-nums text-foreground">{formatAmount(d.reps == null ? null : Number(d.reps))}</span> ·{" "}
                 </>
               )}
               Séries <span className="font-mono tabular-nums text-foreground">{String(d.sets)}</span>

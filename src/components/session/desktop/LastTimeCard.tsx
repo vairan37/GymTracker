@@ -1,3 +1,4 @@
+import { formatAmount } from "@/lib/sets";
 import { Fragment } from "react";
 import clsx from "clsx";
 import { ArrowRight } from "lucide-react";
@@ -22,7 +23,7 @@ function Side({ steps }: { steps: Array<{ reps: number | null; weight: number | 
       {steps.map((s, i) => (
         <Fragment key={i}>
           {i > 0 && <ArrowRight className="mx-1 inline h-3 w-3 text-muted" />}
-          {s.reps ?? "–"}
+          {formatAmount(s.reps)}
         </Fragment>
       ))}
     </>

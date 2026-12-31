@@ -22,6 +22,12 @@ export async function refreshLastSetAt(
     WHERE "id" = ${workoutExerciseId}`;
 }
 
+/** What went wrong, without the row's values (Prisma prints them in its messages). */
+export function errorName(err: unknown): string {
+  if (!(err instanceof Error)) return "unknown";
+  return "code" in err ? `${err.name} ${String(err.code)}` : err.name;
+}
+
 export const syncedSetLogSchema = z.object({
   clientId: z.string().min(1),
   workoutExerciseId: z.string().min(1),
@@ -31,9 +37,9 @@ export const syncedSetLogSchema = z.object({
   setType: setTypeSchema.default("normal"),
   dropIndex: z.number().int().min(0).default(0),
   unilateral: z.boolean().default(false),
-  reps: z.number().int().min(0).nullable(),
+  reps: z.number().min(0).nullable(),
   weight: z.number().min(0).max(999).nullable(),
-  repsRight: z.number().int().min(0).nullable().default(null),
+  repsRight: z.number().min(0).nullable().default(null),
   weightRight: z.number().min(0).max(999).nullable().default(null),
   rpe: z.number().min(0).max(10).nullable(),
   note: z.string().max(500).nullable(),
@@ -192,7 +198,8 @@ export async function applySetLogSync(
       });
       syncedClientIds.push(...deletes, ...upserts.map((u) => u.clientId), ...groupStale);
       staleClientIds.push(...groupStale);
-    } catch {
+    } catch (err) {
+      console.error("[sync] sets not saved", { workoutExerciseId, error: errorName(err) });
       // Left out of syncedClientIds: the client keeps the group queued.
     }
   }

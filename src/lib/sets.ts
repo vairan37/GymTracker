@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MAX_DURATION_SEC, parseTrackMode, TRACK_MODES } from "@/lib/trackMode";
+import { MAX_DISTANCE_KM, MAX_DURATION_SEC, parseTrackMode, TRACK_MODES } from "@/lib/trackMode";
 
 /**
  * Every kind of set the app knows. A set is one or more logged rows sharing
@@ -43,10 +43,12 @@ export type SetPlan = {
   dropAmount: number;
   dropUnit: string;
   dropScope: string;
-  /** "reps" or "duration" (see src/lib/trackMode.ts); absent = "reps". */
+  /** "reps", "duration" or "distance" (see src/lib/trackMode.ts); absent = "reps". */
   trackMode?: string;
   /** "duration" mode: the planned time of each set, in seconds. */
   plannedDurationSec?: number | null;
+  /** "distance" mode: the planned distance of each set, in km. */
+  plannedDistanceKm?: number | null;
 };
 
 export const setPlanSchema = z.object({
@@ -57,7 +59,16 @@ export const setPlanSchema = z.object({
   dropScope: z.enum(DROP_SCOPES),
   trackMode: z.enum(TRACK_MODES),
   plannedDurationSec: z.number().int().min(1).max(MAX_DURATION_SEC).nullable(),
+  plannedDistanceKm: z.number().positive().max(MAX_DISTANCE_KM).nullable(),
 });
+
+/** How many sets an exercise can plan (as the API accepts). */
+export const MAX_PLANNED_SETS = 20;
+
+/** The largest drop between steps, in the plan's unit. */
+export function maxDropAmount(unit: string): number {
+  return unit === "percent" ? 100 : 500;
+}
 
 /** The type a template asks for on a given set number. */
 export function plannedSetTypeFor(setNumber: number, plan: SetPlan): SetType {
@@ -268,6 +279,7 @@ export function pickSetPlan(we: SetPlan): SetPlan {
     dropScope: we.dropScope,
     trackMode: parseTrackMode(we.trackMode),
     plannedDurationSec: we.plannedDurationSec ?? null,
+    plannedDistanceKm: we.plannedDistanceKm ?? null,
   };
 }
 
@@ -350,9 +362,14 @@ export function resolveRightSide(
   return right;
 }
 
+/** Reps or a load as shown: a comma for the decimals ("8,5"), a dash for none. */
+export function formatAmount(value: number | null): string {
+  return value == null ? "–" : String(value).replace(".", ",");
+}
+
 /** "60 kg × 8 reps", or "G 12 kg × 10 / D 12 kg × 9" for a unilateral step. */
 export function formatStepLoad(row: SidedRow): string {
-  const one = (weight: number | null, reps: number | null) => `${weight ?? "–"} kg × ${reps ?? "–"}`;
+  const one = (weight: number | null, reps: number | null) => `${formatAmount(weight)} kg × ${formatAmount(reps)}`;
   if (!row.unilateral) return `${one(row.weight, row.reps)} reps`;
   return `${SIDE_LABELS.left} ${one(row.weight, row.reps)} / ${SIDE_LABELS.right} ${one(row.weightRight, row.repsRight)}`;
 }

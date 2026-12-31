@@ -121,4 +121,9 @@ describe("sessionMinutes with duration exercises", () => {
     // 3 × 60 s + 2 × 90 s rest = 6 min → 5
     expect(sessionMinutes(plank, 90)).toBe(5);
   });
+
+  it("estimates a distance set at 6 min per km", () => {
+    const run = { id: "r", name: "Course", exercises: [ex({ plannedSets: 1, trackMode: "distance", plannedDistanceKm: 5 })] };
+    expect(sessionMinutes(run, 90)).toBe(30);
+  });
 });

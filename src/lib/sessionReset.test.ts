@@ -10,6 +10,7 @@ const plan = {
   dropScope: "last",
   trackMode: "reps",
   plannedDurationSec: null,
+  plannedDistanceKm: null,
 };
 const row = (id: string, exerciseId: string, order: number, extra: Partial<ResetRow> = {}): ResetRow => ({ id, exerciseId, order, ...plan, ...extra });
 
