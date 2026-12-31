@@ -8,6 +8,7 @@ import {
   type LocalSetLog,
   type OutboxEntry,
 } from "./db";
+import { wipeDeletedAccounts } from "./wipeAccount";
 import { warmOfflinePages } from "./warmPages";
 import { refreshCatalog } from "./catalog";
 import { clearActiveSession } from "@/lib/resumeSession";
@@ -28,7 +29,7 @@ import {
  * local schema changed, or on demand ("Resynchroniser" in the settings).
  */
 
-export type SyncState = "idle" | "syncing" | "offline" | "unauthorized" | "unverified" | "error";
+export type SyncState = "idle" | "syncing" | "offline" | "unauthorized" | "unverified" | "account-deleted" | "error";
 
 type Status = {
   state: SyncState;
@@ -159,6 +160,8 @@ async function syncRound(forceFull: boolean) {
         // Signed out: no island back to the session, nor its rest timer.
         clearActiveSession();
         stopRest();
+        // Or the account was deleted, from another device: then its copy here goes too.
+        if (await wipeDeletedAccounts()) setStatus({ ...INITIAL, state: "account-deleted" });
         return;
       }
       // Address not confirmed yet: everything stays here until it is.
@@ -186,12 +189,21 @@ async function syncRound(forceFull: boolean) {
     setStatus({ state: "idle", lastSyncedAt: (await getMeta("lastSyncedAt")) ?? null, errorCode: null, rejected });
     void warmOfflinePages();
     void refreshCatalog();
+    void forgetDeletedNeighbours();
   } catch (err) {
     setStatus({
       state: typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "error",
       errorCode: err instanceof HttpError ? err.status : null,
     });
   }
+}
+
+let neighboursChecked = false;
+/** Once per page load: the edits other accounts left here go if theirs was deleted since. */
+async function forgetDeletedNeighbours() {
+  if (neighboursChecked) return;
+  neighboursChecked = true;
+  if ((await localDb.outbox.filter((e) => e.parked != null).count()) > 0) await wipeDeletedAccounts();
 }
 
 /**

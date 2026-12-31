@@ -117,6 +117,12 @@ export async function disablePush(): Promise<PushState> {
   return "off";
 }
 
+/** Drops this device's subscription in the browser alone, once the account it was saved under is gone. */
+export async function unsubscribeDevice(): Promise<void> {
+  if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
+  await (await currentSubscription())?.unsubscribe();
+}
+
 /**
  * Mirrors the running timer on the server: schedules the push for `endAt`,
  * or cancels it when the timer is gone. Silent no-op without a subscription
