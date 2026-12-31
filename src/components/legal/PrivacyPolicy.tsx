@@ -93,7 +93,7 @@ export function PrivacyPolicyContent() {
           </li>
           <li>
             E-mail de confirmation envoyé par <strong>Resend</strong>, qui reçoit pour cela ton
-            adresse e-mail.
+            adresse e-mail et la traite aux États-Unis.
           </li>
         </List>
         <p>
