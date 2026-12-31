@@ -13,6 +13,7 @@ import { DesktopTopBar } from "@/components/desktop/DesktopTopBar";
 import { DeskCard } from "@/components/desktop/DeskCard";
 import {
   AccountLinks,
+  DeleteAccountLink,
   AppearanceControls,
   BodyControl,
   GoalControl,
@@ -103,6 +104,7 @@ export function SettingsForm({ initial, displayName }: { initial: Prefs; display
             <AccountLinks />
             <ResyncButton />
             <LogoutButton />
+            <DeleteAccountLink />
           </div>
         </DeskCard>
       </div>
@@ -154,6 +156,7 @@ export function SettingsForm({ initial, displayName }: { initial: Prefs; display
       <AccountLinks />
       <ResyncButton />
       <LogoutButton />
+      <DeleteAccountLink />
     </div>
     </div>
     </>
