@@ -90,7 +90,7 @@ describe("every page and route", () => {
     const pages = files("page.tsx").filter(([f, code]) => !/await require(PageUserId|Admin)\(/.test(code) && !open.includes(f));
     expect(pages.map(([f]) => f)).toEqual([]);
 
-    const publicRoutes = ["api/signup/route.ts", "api/auth/[...nextauth]/route.ts", "api/push/fire/route.ts", "api/email-verification/confirm/route.ts", ...["request", "check", "confirm"].map((r) => `api/password-reset/${r}/route.ts`)];
+    const publicRoutes = ["api/signup/route.ts", "api/auth/[...nextauth]/route.ts", "api/push/fire/route.ts", "api/account/deleted/route.ts", "api/cron/deleted-accounts/route.ts", "api/email-verification/confirm/route.ts", ...["request", "check", "confirm"].map((r) => `api/password-reset/${r}/route.ts`)];
     const routes = files("route.ts").filter(([f, code]) => !/require(PendingUserId|UserId|Admin)\(/.test(code) && !publicRoutes.includes(f));
     expect(routes.map(([f]) => f)).toEqual([]);
 

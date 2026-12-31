@@ -386,3 +386,14 @@ model FeatureRequest {
   @@index([userId, createdAt])
   @@index([status, createdAt])
 }
+
+/// What stays of a deleted account: its random id, for a year, so that its
+/// other devices learn it was deleted (not just signed out) and erase their
+/// copy. filesDeletedAt: null while its images are still to be deleted.
+model DeletedAccount {
+  id             String    @id
+  deletedAt      DateTime
+  filesDeletedAt DateTime?
+
+  @@index([deletedAt])
+}

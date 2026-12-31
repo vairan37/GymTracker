@@ -20,25 +20,26 @@ export async function checkCredentials(prisma: PrismaClient, credentials: unknow
   return { id: user.id, email: user.email, emailPending: !user.emailVerified, sessionVersion: user.sessionVersion };
 }
 
-export type ChangePasswordResult =
-  | { ok: true; email: string }
+/** The session's own account and version, checked again strictly by what can't be undone. */
+export type StrictSession = { userId: string; version: number };
+
+export type PasswordRefusal =
   | { ok: false; reason: "signed-out" | "wrong-password" }
   | { ok: false; reason: "limited"; retryIn: number };
 
 /**
- * Replaces the password and signs every session of the account out (see
- * checkToken): the caller opens a new one for the device in use. The session
- * is checked again here, strictly.
+ * Checks the account's current password, at most MAX_ATTEMPTS wrong ones in
+ * 15 minutes for everything that asks for it. A right one leaves its try
+ * counted: the caller's change clears them.
  *
- * @throws When the database doesn't answer: nothing has changed then.
+ * @throws When the database doesn't answer.
  */
-export async function changePassword(
+export async function verifyPassword(
   prisma: PrismaClient,
-  session: { userId: string; version: number },
-  { current, next }: { current: string; next: string },
+  { userId, version }: StrictSession,
+  password: string,
   now = new Date()
-): Promise<ChangePasswordResult> {
-  const { userId, version } = session;
+): Promise<{ ok: true; email: string } | PasswordRefusal> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
     select: { email: true, passwordHash: true, sessionVersion: true },
@@ -63,7 +64,25 @@ export async function changePassword(
     return { ok: false, reason: "limited", retryIn: Math.max(1, Math.ceil((end - now.getTime()) / 1000)) };
   }
 
-  if (!(await bcrypt.compare(current, user.passwordHash))) return { ok: false, reason: "wrong-password" };
+  if (!(await bcrypt.compare(password, user.passwordHash))) return { ok: false, reason: "wrong-password" };
+  return { ok: true, email: user.email };
+}
+
+/**
+ * Replaces the password and signs every session of the account out (see
+ * checkToken): the caller opens a new one for the device in use.
+ *
+ * @throws When the database doesn't answer: nothing has changed then.
+ */
+export async function changePassword(
+  prisma: PrismaClient,
+  session: StrictSession,
+  { current, next }: { current: string; next: string },
+  now = new Date()
+): Promise<{ ok: true; email: string } | PasswordRefusal> {
+  const checked = await verifyPassword(prisma, session, current, now);
+  if (!checked.ok) return checked;
+  const { userId, version } = session;
 
   const passwordHash = await hashPassword(next);
   const [changed] = await prisma.$transaction([
@@ -79,5 +98,5 @@ export async function changePassword(
       data: { supersededAt: now },
     }),
   ]);
-  return changed.count === 1 ? { ok: true, email: user.email } : { ok: false, reason: "signed-out" };
+  return changed.count === 1 ? checked : { ok: false, reason: "signed-out" };
 }

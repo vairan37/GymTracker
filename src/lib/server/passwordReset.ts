@@ -24,7 +24,8 @@ const SPENT_LINK_MS = 30 * DAY_MS;
 const errorName = (err: unknown) =>
   err instanceof EmailError ? err.reason : err instanceof Error ? err.name : "unknown";
 
-const addressKey = (email: string) => keyedHash(`email:${email.trim().toLowerCase()}`);
+/** How an address is recorded with the requests made for it. */
+export const addressKey = (email: string) => keyedHash(`email:${email.trim().toLowerCase()}`);
 
 export type Booking = { id: string; sends: boolean };
 
