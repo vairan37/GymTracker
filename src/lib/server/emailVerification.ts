@@ -1,7 +1,8 @@
-import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { Prisma, type PrismaClient } from "@/generated/prisma";
 import { isAdminEmail, isAdminEmailVariant } from "@/lib/admin";
 import { EmailError, sendEmail, type SendEmail } from "./email";
+import { hashToken, newToken } from "./emailLinks";
 import { callbackBaseUrl } from "./pushTiming";
 import { verificationEmail } from "./verificationEmail";
 
@@ -18,31 +19,6 @@ export const ACCOUNT_HOURLY_LIMIT = 5;
 export const IP_HOURLY_LIMIT = 10;
 /** Spent links are kept this long, to tell what happened to them. */
 const SPENT_LINK_MS = 30 * DAY_MS;
-
-const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
-
-/** An IPv6 user owns a whole /64: the address is cut to it, else each one would count apart. */
-function ipKey(ip: string): string {
-  if (!ip.includes(":") || ip.startsWith("::ffff:")) return ip;
-  const [head, tail] = ip.toLowerCase().split("::");
-  const left = head ? head.split(":") : [];
-  const right = tail ? tail.split(":") : [];
-  const missing = ip.includes("::") ? 8 - left.length - right.length : 0;
-  return [...left, ...Array<string>(Math.max(0, missing)).fill("0"), ...right]
-    .slice(0, 4)
-    .map((part) => part.replace(/^0+(?=.)/, ""))
-    .join(":");
-}
-
-/**
- * The caller's IP, hashed with the app's secret, or null when unknown (on a
- * computer). Vercel sets the header itself, over anything the client sends.
- */
-export function ipHashOf(headers: Headers): string | null {
-  const ip = headers.get("x-forwarded-for")?.split(",")[0].trim();
-  if (!ip) return null;
-  return createHmac("sha256", process.env.AUTH_SECRET ?? "").update(`ip:${ipKey(ip)}`).digest("hex");
-}
 
 /** Seconds before another email can go out, 0 when it can now. */
 export async function retryIn(
@@ -108,7 +84,7 @@ export async function sendVerification(
   const booking = await bookSend(prisma, userId, ipHash, now);
   if (!booking) return { ok: false, reason: "limited", retryIn: await retryIn(prisma, userId, ipHash, now) };
 
-  const token = randomBytes(32).toString("base64url");
+  const token = newToken();
   const { id } = await prisma.emailVerificationToken.create({
     data: {
       userId,

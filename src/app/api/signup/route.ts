@@ -3,7 +3,8 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { passwordSchema } from "@/lib/password";
 import { hashPassword } from "@/lib/server/password";
-import { ipHashOf, isEmailTaken, sendVerification } from "@/lib/server/emailVerification";
+import { ipHashOf } from "@/lib/server/emailLinks";
+import { isEmailTaken, sendVerification } from "@/lib/server/emailVerification";
 
 const signupSchema = z.object({
   email: z.string().email(),

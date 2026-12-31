@@ -6,11 +6,11 @@ import {
   changePendingEmail,
   confirmEmail,
   IP_HOURLY_LIMIT,
-  ipHashOf,
   LINK_TTL_MS,
   pendingEmailState,
   sendVerification,
 } from "./emailVerification";
+import { ipHashOf } from "./emailLinks";
 import { checkToken } from "./sessionToken";
 
 let db: Awaited<ReturnType<typeof createTestDb>>;

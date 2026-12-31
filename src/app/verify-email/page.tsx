@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { VerifyEmailScreen } from "@/components/auth/VerifyEmailScreen";
 import { prisma } from "@/lib/db";
-import { ipHashOf, pendingEmailState } from "@/lib/server/emailVerification";
+import { ipHashOf } from "@/lib/server/emailLinks";
+import { pendingEmailState } from "@/lib/server/emailVerification";
 
 export const metadata: Metadata = { title: "Confirme ton e-mail — GymTracker" };
 
