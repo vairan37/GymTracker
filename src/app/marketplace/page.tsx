@@ -1,7 +1,6 @@
-import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { prisma } from "@/lib/db";
-import { requireUserId } from "@/lib/session";
+import { requirePageUserId } from "@/lib/session";
 import { isPhoneUserAgent } from "@/lib/server/device";
 import {
   getMarketplaceExercise,
@@ -26,8 +25,7 @@ function filterParams(f: Filters): Record<string, string> {
 }
 
 export default async function MarketplacePage({ searchParams }: PageProps<"/marketplace">) {
-  const userId = await requireUserId();
-  if (!userId) redirect("/login");
+  const userId = await requirePageUserId();
   const sp = await searchParams;
   const filters = parseMarketplaceFilters(sp);
   const cards = await listMarketplace(prisma, userId, filters);

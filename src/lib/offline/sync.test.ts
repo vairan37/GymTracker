@@ -364,6 +364,15 @@ describe("syncNow", () => {
     expect(syncStatus.get().rejected).toBeNull();
   });
 
+  it("keeps the outbox and the local data while the address isn't confirmed", async () => {
+    await startSessionFrom("t1");
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "email-unverified" }, { status: 403 })));
+    await syncNow();
+    expect(syncStatus.get().state).toBe("unverified");
+    expect(await localDb.outbox.count()).toBe(2);
+    expect(await localDb.workouts.get("t1")).toBeDefined();
+  });
+
   it("tells the HTTP code of a failed sync", async () => {
     await startSessionFrom("t1");
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "x" }, { status: 500 })));

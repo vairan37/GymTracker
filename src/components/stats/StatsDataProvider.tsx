@@ -68,7 +68,7 @@ export function StatsDataProvider({ children }: { children: React.ReactNode }) {
   let status: StatsStatus = "loading";
   if (dataset) status = "ready";
   else if (dataset === null && !online) status = "offline-empty";
-  else if (dataset === null && (sync.state === "error" || sync.state === "unauthorized")) status = "error";
+  else if (dataset === null && ["error", "unauthorized", "unverified"].includes(sync.state)) status = "error";
 
   const rows = useMemo(() => (dataset ? toStatRows(dataset) : []), [dataset]);
   const cardioRows = useMemo(() => (dataset ? toCardioRows(dataset) : []), [dataset]);

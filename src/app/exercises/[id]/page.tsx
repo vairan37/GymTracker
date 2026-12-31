@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { ArrowLeft, Target, Dumbbell } from "lucide-react";
 import { prisma } from "@/lib/db";
-import { requireUserId } from "@/lib/session";
+import { requirePageUserId } from "@/lib/session";
 import { visibleExercises } from "@/lib/server/customExercises";
 import { publicationStatus } from "@/lib/server/marketplace";
 import { PublicationLine, PublishButton } from "@/components/marketplace/usePublish";
@@ -21,8 +21,7 @@ export default async function ExerciseDetailPage({
   searchParams,
 }: PageProps<"/exercises/[id]">) {
   const { id } = await params;
-  const userId = await requireUserId();
-  if (!userId) redirect("/login");
+  const userId = await requirePageUserId();
 
   const exercise = await prisma.exercise.findFirst({
     where: { id, ...visibleExercises(userId) },

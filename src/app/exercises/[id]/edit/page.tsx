@@ -1,6 +1,6 @@
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
-import { requireUserId } from "@/lib/session";
+import { requirePageUserId } from "@/lib/session";
 import { findOwnCustomExercise } from "@/lib/server/customExercises";
 import { CustomExerciseForm } from "@/components/exercises/CustomExerciseForm";
 
@@ -8,8 +8,7 @@ export default async function EditExercisePage({
   params,
 }: PageProps<"/exercises/[id]/edit">) {
   const { id } = await params;
-  const userId = await requireUserId();
-  if (!userId) redirect("/login");
+  const userId = await requirePageUserId();
 
   // Only the owner's own custom exercises can be edited; catalogue ones 404.
   const custom = await findOwnCustomExercise(prisma, userId, id);

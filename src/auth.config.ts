@@ -45,6 +45,18 @@ export const authConfig = {
         return NextResponse.json({ error: "unauthorized" }, { status: 401 });
       }
 
+      // Signed up, address not confirmed yet: only the waiting screen and its
+      // routes. From the session cookie alone, so it can lag behind (the
+      // waiting screen renews it); requireUserId() checks again.
+      const isPending = auth?.user?.emailPending === true;
+      const pathname = request.nextUrl.pathname;
+      if (isLoggedIn && isPending) {
+        if (pathname === "/verify-email" || pathname.startsWith("/api/email-verification/")) return true;
+        return pathname.startsWith("/api/")
+          ? NextResponse.json({ error: "email-unverified" }, { status: 403 })
+          : NextResponse.redirect(new URL("/verify-email", request.nextUrl));
+      }
+
       // Admin pages and routes: a 404 for anyone else, so they do not show up.
       // Only a first barrier (the proxy does not run under `next dev`): every
       // admin page and route checks again with requireAdmin().
@@ -64,13 +76,18 @@ export const authConfig = {
       return isLoggedIn;
     },
     jwt({ token, user }) {
-      if (user) token.id = user.id;
+      if (user) {
+        if (user.id) token.id = user.id;
+        // Absent from sessions created before the check: never blocked.
+        if (user.emailPending) token.emailPending = true;
+      }
       return token;
     },
     session({ session, token }) {
       if (session.user && typeof token.id === "string") session.user.id = token.id;
       // For the UI and the proxy only: requireAdmin() reads the email from the database.
       if (session.user) session.user.isAdmin = isAdminEmail(token.email);
+      if (session.user) session.user.emailPending = token.emailPending === true;
       return session;
     },
   },

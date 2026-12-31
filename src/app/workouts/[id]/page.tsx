@@ -1,6 +1,6 @@
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
-import { requireUserId } from "@/lib/session";
+import { requirePageUserId } from "@/lib/session";
 import { pickSetPlan } from "@/lib/sets";
 import { WorkoutEditor } from "@/components/workouts/WorkoutEditor";
 import { WorkoutEditorDesk } from "@/components/workouts/desktop/WorkoutEditorDesk";
@@ -13,8 +13,7 @@ export default async function WorkoutDetailPage({
   const { id } = await params;
   // `?add=1`: just created from the phone form, open the exercise picker.
   const openPicker = (await searchParams).add === "1";
-  const userId = await requireUserId();
-  if (!userId) redirect("/login");
+  const userId = await requirePageUserId();
 
   const [user, workout] = await Promise.all([
     prisma.user.findUnique({

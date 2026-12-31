@@ -1,13 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireUserId } from "@/lib/session";
+import { requirePendingUserId, requireUserId } from "@/lib/session";
 import { runSync } from "@/lib/server/sync";
 import { readSyncRequest, type SyncAccountMismatch } from "@/lib/sync/protocol";
 
 // The device's outbox in, the changes since its cursor out — see src/lib/sync/protocol.ts.
 export async function POST(request: NextRequest) {
   const userId = await requireUserId();
-  if (!userId) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!userId) {
+    // Not an expired session: the device keeps its edits and waits.
+    return (await requirePendingUserId())
+      ? NextResponse.json({ error: "email-unverified" }, { status: 403 })
+      : NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
 
   const read = readSyncRequest(await request.json().catch(() => null));
   if (!read) {
