@@ -46,7 +46,7 @@ export default function SignupPage() {
         return;
       }
 
-      router.push("/workouts");
+      router.push("/verify-email");
       router.refresh();
     } catch {
       setError("Impossible de créer le compte. Réessaie.");
