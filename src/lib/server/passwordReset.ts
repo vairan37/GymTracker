@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { PrismaClient } from "@/generated/prisma";
+import { accountIdOf } from "./accountEmail";
 import { EmailError, sendEmail, type SendEmail } from "./email";
 import { addressKey, hashToken, newToken } from "./emailLinks";
 import { hashPassword } from "./password";
@@ -145,7 +146,8 @@ export async function sendResetToAddress(
 ): Promise<void> {
   if (!booking.sends) return;
   try {
-    const user = await prisma.user.findUnique({ where: { email }, select: { id: true, email: true } });
+    const id = await accountIdOf(prisma, email);
+    const user = id && (await prisma.user.findUnique({ where: { id }, select: { id: true, email: true } }));
     if (user) await sendResetLink(prisma, user, booking, options);
   } catch (err) {
     console.error("[password] reset request failed:", errorName(err));

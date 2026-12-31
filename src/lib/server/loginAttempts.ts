@@ -79,9 +79,8 @@ export async function logIn(
 
   const user = await checkCredentials(prisma, parsed.data);
   if (!user) return { ok: false };
-  // Addresses are counted in lower case but accounts aren't unique that way:
-  // anyone can sign up as "Someone@x.com" and open it unconfirmed. That must
-  // not reset the count of someone@x.com.
+  // Older accounts may have the same address in other capitals, counted as
+  // one here: unconfirmed, one must not reset the count of the other.
   await prisma.loginAttempt.deleteMany({ where: user.emailPending ? { id } : key });
   return { ok: true, user };
 }

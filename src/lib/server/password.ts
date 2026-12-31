@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import type { PrismaClient } from "@/generated/prisma";
 import { passwordSchema } from "@/lib/password";
+import { accountIdOf } from "./accountEmail";
 import { addressKey } from "./emailLinks";
 
 const WINDOW_MS = 15 * 60 * 1000;
@@ -23,7 +24,9 @@ const credentialsSchema = z.object({ email: z.string().email(), password: passwo
 export async function checkCredentials(prisma: PrismaClient, credentials: unknown) {
   const parsed = credentialsSchema.safeParse(credentials);
   if (!parsed.success) return null;
-  const user = await prisma.user.findUnique({ where: { email: parsed.data.email } });
+  const id = await accountIdOf(prisma, parsed.data.email);
+  // Looked up without an account too, to take as long.
+  const user = await prisma.user.findUnique({ where: { id: id ?? "" } });
   const matches = await bcrypt.compare(parsed.data.password, user?.passwordHash ?? NO_ACCOUNT_HASH);
   if (!user || !matches) return null;
   return { id: user.id, email: user.email, emailPending: !user.emailVerified, sessionVersion: user.sessionVersion };

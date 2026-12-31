@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Prisma, type PrismaClient } from "@/generated/prisma";
 import { isAdminEmail, isAdminEmailVariant } from "@/lib/admin";
+import { accountsWithEmail } from "./accountEmail";
 import { EmailError, sendEmail, type SendEmail } from "./email";
 import { hashToken, newToken } from "./emailLinks";
 import { callbackBaseUrl } from "./pushTiming";
@@ -151,12 +152,10 @@ export async function confirmEmail(prisma: PrismaClient, token: string, now = ne
 
 /** An address signup must refuse: taken, or the admin's in another case. */
 export async function isEmailTaken(prisma: PrismaClient, email: string, exceptUserId?: string): Promise<boolean> {
-  // Emails are unique case-sensitively only: without this, "Admin@x.com"
-  // could sign up next to the admin's "admin@x.com". The exact address goes
-  // through the usual uniqueness check.
+  // Capitals ignored, which the database's own uniqueness doesn't do. An
+  // admin's address is refused in other capitals even without an account.
   if (isAdminEmailVariant(email) && !isAdminEmail(email)) return true;
-  const existing = await prisma.user.findUnique({ where: { email }, select: { id: true } });
-  return existing != null && existing.id !== exceptUserId;
+  return (await accountsWithEmail(prisma, email)).some((u) => u.id !== exceptUserId);
 }
 
 /**

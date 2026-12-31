@@ -145,6 +145,7 @@ describe("changePendingEmail", () => {
   it("refuses a taken address, and a verified account", async () => {
     await signUp("other");
     expect(await change("other@t.fr", T0)).toEqual({ ok: false, reason: "taken" });
+    expect(await change("Other@T.fr", T0)).toEqual({ ok: false, reason: "taken" });
     await db.prisma.user.update({ where: { id: "new" }, data: { emailVerified: true } });
     expect(await change("right@t.fr", T0)).toEqual({ ok: false, reason: "verified" });
     expect((await db.prisma.user.findUniqueOrThrow({ where: { id: "new" } })).email).toBe("new@t.fr");
