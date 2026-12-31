@@ -1,13 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { AuthLayout } from "@/components/auth/AuthLayout";
 import { safeCallbackPath } from "@/lib/safeRedirect";
 
+const never = () => () => {};
+
 export default function LoginPage() {
+  // Sent here by the page of an emailed link (ResetPasswordScreen).
+  const passwordChanged = useSyncExternalStore(
+    never,
+    () => new URLSearchParams(window.location.search).has("password-changed"),
+    () => false
+  );
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -44,6 +52,12 @@ export default function LoginPage() {
         <span className="hidden lg:inline">Content de te revoir</span>
       </h1>
 
+      {passwordChanged && (
+        <p role="status" className="mt-3 text-sm font-medium text-green-700 dark:text-green-400">
+          Mot de passe changé. Connecte-toi.
+        </p>
+      )}
+
       <form onSubmit={handleSubmit} className="mt-5 space-y-4">
         <div>
           <label className="text-sm font-medium" htmlFor="email">
@@ -72,6 +86,9 @@ export default function LoginPage() {
             autoComplete="current-password"
             className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2.5"
           />
+          <Link href="/forgot-password" className="mt-1 inline-block py-1 text-sm font-medium text-accent">
+            Mot de passe oublié ?
+          </Link>
         </div>
 
         {error && <p className="text-sm text-red-500">{error}</p>}

@@ -1,13 +1,14 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { getSession } from "next-auth/react";
-import { Eye, EyeOff } from "lucide-react";
 import type { ChangePasswordError } from "@/app/api/account/password/route";
+import { PasswordInput } from "@/components/auth/PasswordInput";
 import { formatWait } from "@/lib/formatWait";
 import { withSyncPaused } from "@/lib/offline/sync";
 import { useOnlineStatus } from "@/lib/offline/useOnlineStatus";
-import { PASSWORD_MAX, PASSWORD_MIN, changePasswordSchema, fieldErrors, type FieldErrors, type PasswordField } from "@/lib/password";
+import { PASSWORD_MIN, changePasswordSchema, fieldErrors, type FieldErrors, type PasswordField } from "@/lib/password";
+import { ResetLinkPanel } from "./ResetLinkPanel";
 
 const EMPTY = { current: "", next: "", confirm: "" };
 const FAILED = "Le mot de passe n'a pas pu être changé. Réessaie dans un instant.";
@@ -22,6 +23,8 @@ export function ChangePasswordForm({ email }: { email: string }) {
   const [values, setValues] = useState(EMPTY);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [failure, setFailure] = useState<string | null>(null);
+  const [limited, setLimited] = useState(false);
+  const [forgotten, setForgotten] = useState(false);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
 
@@ -29,6 +32,7 @@ export function ChangePasswordForm({ email }: { email: string }) {
     setValues((v) => ({ ...v, [field]: value }));
     setErrors((e) => ({ ...e, [field]: undefined }));
     setFailure(null);
+    setLimited(false);
     setDone(false);
   }
 
@@ -42,6 +46,7 @@ export function ChangePasswordForm({ email }: { email: string }) {
     e.preventDefault();
     if (busy || !online) return;
     setFailure(null);
+    setLimited(false);
     setDone(false);
     const parsed = changePasswordSchema.safeParse(values);
     if (!parsed.success) return showErrors(fieldErrors(parsed.error));
@@ -63,9 +68,14 @@ export function ChangePasswordForm({ email }: { email: string }) {
         if (!body?.signedIn || !(await getSession())) return signInAgain();
         setDone(true);
       } else if (res.status === 401) signInAgain();
-      else if (body?.fields) showErrors(body.fields);
-      else if (res.status === 429) setFailure(`Trop d'essais. Réessaie dans ${formatWait(body?.retryIn ?? 900)}.`);
-      else setFailure(FAILED);
+      else if (body?.fields) {
+        const { current } = body.fields;
+        showErrors(current ? { ...body.fields, current: `${current} Oublié ? Demande un lien par e-mail.` } : body.fields);
+      }
+      else if (res.status === 429) {
+        setFailure(`Trop d'essais. Réessaie dans ${formatWait(body?.retryIn ?? 900)}, ou demande un lien par e-mail.`);
+        setLimited(true);
+      } else setFailure(FAILED);
     } catch {
       setFailure("Pas de réponse du serveur. Vérifie ta connexion, puis réessaie.");
     } finally {
@@ -81,11 +91,25 @@ export function ChangePasswordForm({ email }: { email: string }) {
     onChange: (value: string) => edit(name, value),
   });
 
+  if (forgotten) return <ResetLinkPanel email={email} onBack={() => setForgotten(false)} />;
+  const forgot = (
+    <button
+      type="button"
+      onClick={() => setForgotten(true)}
+      disabled={!online || busy}
+      className="py-1 text-sm font-medium text-accent disabled:opacity-50"
+    >
+      Mot de passe oublié ?
+    </button>
+  );
   return (
     <form ref={form} onSubmit={submit} noValidate className="space-y-4">
       {/* Tells password managers which account to update. */}
       <input type="email" name="username" autoComplete="username" value={email} readOnly hidden />
-      <PasswordInput {...field("current")} label="Mot de passe actuel" autoComplete="current-password" />
+      <div>
+        <PasswordInput {...field("current")} label="Mot de passe actuel" autoComplete="current-password" />
+        <div className="mt-1">{forgot}</div>
+      </div>
       <PasswordInput
         {...field("next")}
         label="Nouveau mot de passe"
@@ -106,7 +130,10 @@ export function ChangePasswordForm({ email }: { email: string }) {
         {!online ? (
           <p className="text-muted">Hors ligne : reconnecte-toi au réseau pour changer ton mot de passe.</p>
         ) : failure ? (
-          <p className="text-red-500">{failure}</p>
+          <>
+            <p className="text-red-500">{failure}</p>
+            {limited && forgot}
+          </>
         ) : (
           done && <p className="font-medium text-green-700 dark:text-green-400">Mot de passe changé.</p>
         )}
@@ -119,67 +146,4 @@ export function ChangePasswordForm({ email }: { email: string }) {
 function signInAgain() {
   // eslint-disable-next-line @next/next/no-location-assign-relative-destination
   window.location.assign("/login");
-}
-
-function PasswordInput({
-  name,
-  label,
-  value,
-  error,
-  hint,
-  autoComplete,
-  disabled,
-  onChange,
-}: {
-  name: PasswordField;
-  label: string;
-  value: string;
-  error?: string;
-  hint?: string;
-  autoComplete: "current-password" | "new-password";
-  disabled: boolean;
-  onChange: (value: string) => void;
-}) {
-  const id = useId();
-  const [visible, setVisible] = useState(false);
-  const Icon = visible ? EyeOff : Eye;
-  return (
-    <div>
-      <label className="text-sm font-medium" htmlFor={id}>
-        {label}
-      </label>
-      <div className="relative mt-1">
-        <input
-          id={id}
-          name={name}
-          type={visible ? "text" : "password"}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          autoComplete={autoComplete}
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          maxLength={PASSWORD_MAX}
-          disabled={disabled}
-          aria-invalid={error != null}
-          aria-describedby={error || hint ? `${id}-note` : undefined}
-          className="w-full rounded-lg border border-border bg-surface py-2.5 pl-3 pr-12 aria-invalid:border-red-500 disabled:opacity-50"
-        />
-        <button
-          type="button"
-          onClick={() => setVisible((v) => !v)}
-          disabled={disabled}
-          aria-label={visible ? "Masquer le mot de passe" : "Afficher le mot de passe"}
-          className="absolute inset-y-0 right-0 flex w-12 items-center justify-center text-muted disabled:opacity-50"
-        >
-          <Icon aria-hidden className="h-5 w-5" />
-        </button>
-      </div>
-      {(error || hint) && (
-        <p id={`${id}-note`} role={error ? "alert" : undefined} className={`mt-1 text-sm ${error ? "text-red-500" : "text-muted"}`}>
-          {error ?? hint}
-        </p>
-      )}
-    </div>
-  );
 }

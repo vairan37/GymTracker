@@ -61,6 +61,11 @@ export function PrivacyPolicyContent() {
             confirmation, ton adresse IP est gardée sous forme hachée pour limiter les abus. Elle est
             supprimée au premier envoi effectué après 24 heures, tous comptes confondus.
           </li>
+          <li>
+            <strong>Mot de passe oublié</strong> : à chaque demande de lien, l&apos;adresse e-mail
+            saisie et ton adresse IP sont gardées sous forme hachée pour limiter les abus. Elles sont
+            supprimées à la première demande effectuée après 24 heures, tous comptes confondus.
+          </li>
         </List>
         <p>Aucune donnée de localisation, de contacts ou de santé autre que celles ci-dessus.</p>
       </Section>
@@ -92,8 +97,8 @@ export function PrivacyPolicyContent() {
             Irlande (eu-west-1).
           </li>
           <li>
-            E-mail de confirmation envoyé par <strong>Resend</strong>, qui reçoit pour cela ton
-            adresse e-mail et la traite aux États-Unis.
+            E-mails de confirmation et de mot de passe envoyés par <strong>Resend</strong>, qui
+            reçoit pour cela ton adresse e-mail et la traite aux États-Unis.
           </li>
         </List>
         <p>
