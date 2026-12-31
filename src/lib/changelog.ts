@@ -30,6 +30,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       "Réglages : tu peux changer ton mot de passe. Tes autres appareils devront alors se reconnecter",
       "Mot de passe oublié : reçois un lien par e-mail pour en choisir un nouveau, depuis la connexion ou les réglages",
       "Réglages : tu peux télécharger tes données et supprimer ton compte",
+      "Connexion : après plusieurs mauvais mots de passe, il faut attendre avant de réessayer",
       "Changer de compte sur un même appareil ne perd plus les modifications pas encore synchronisées",
     ],
   },
