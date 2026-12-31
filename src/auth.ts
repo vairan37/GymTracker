@@ -1,15 +1,24 @@
 import { cache } from "react";
-import NextAuth from "next-auth";
+import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { authConfig } from "./auth.config";
 import { prisma } from "@/lib/db";
-import { checkCredentials } from "@/lib/server/password";
+import { limitCode, type LoginLimit } from "@/lib/loginLimit";
+import { ipHashOf } from "@/lib/server/emailLinks";
+import { logIn } from "@/lib/server/loginAttempts";
 import { checkToken } from "@/lib/server/sessionToken";
 
 // One query per page, however many of its parts read the session.
 const findSessionUser = cache((id: string) =>
   prisma.user.findUnique({ where: { id }, select: { email: true, emailVerified: true, sessionVersion: true } })
 );
+
+class LoginLimited extends CredentialsSignin {
+  constructor(limit: LoginLimit) {
+    super();
+    this.code = limitCode(limit);
+  }
+}
 
 export const { handlers, auth, signIn } = NextAuth({
   ...authConfig,
@@ -28,7 +37,12 @@ export const { handlers, auth, signIn } = NextAuth({
         email: {},
         password: {},
       },
-      authorize: (credentials) => checkCredentials(prisma, credentials),
+      async authorize(credentials, request) {
+        const result = await logIn(prisma, credentials, ipHashOf(request.headers));
+        if (result.ok) return result.user;
+        if (result.limit) throw new LoginLimited(result.limit);
+        return null;
+      },
     }),
   ],
 });

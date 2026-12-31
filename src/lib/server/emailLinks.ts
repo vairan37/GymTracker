@@ -6,14 +6,25 @@ import { createHash, createHmac, randomBytes } from "node:crypto";
 export const newToken = () => randomBytes(32).toString("base64url");
 export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
-/** Hides an address or an IP while still telling two of them apart. */
-export const keyedHash = (value: string) =>
-  createHmac("sha256", process.env.AUTH_SECRET ?? "").update(value).digest("hex");
+/**
+ * Hides an address or an IP while still telling two of them apart. With the
+ * app's secret: there are few enough IPs to try them all against a plain hash.
+ */
+export function keyedHash(value: string): string {
+  const secret = process.env.AUTH_SECRET;
+  if (!secret) throw new Error("AUTH_SECRET is missing");
+  return createHmac("sha256", secret).update(value).digest("hex");
+}
+
+/** How an address is recorded with the tries and the requests made for it. */
+export const addressKey = (email: string) => keyedHash(`email:${email.trim().toLowerCase()}`);
 
 /** An IPv6 user owns a whole /64: the address is cut to it, else each one would count apart. */
-function ipKey(ip: string): string {
-  if (!ip.includes(":") || ip.startsWith("::ffff:")) return ip;
-  const [head, tail] = ip.toLowerCase().split("::");
+function ipKey(address: string): string {
+  // An IPv4 written as IPv6 is that IPv4.
+  const ip = address.toLowerCase().replace(/^::ffff:(?=\d+\.)/, "");
+  if (!ip.includes(":")) return ip;
+  const [head, tail] = ip.split("::");
   const left = head ? head.split(":") : [];
   const right = tail ? tail.split(":") : [];
   const missing = ip.includes("::") ? 8 - left.length - right.length : 0;
@@ -25,9 +36,10 @@ function ipKey(ip: string): string {
 
 /**
  * The caller's IP, hashed with the app's secret, or null when unknown (on a
- * computer). Vercel sets the header itself, over anything the client sends.
+ * computer). Vercel sets these headers itself, over anything the client
+ * sends; the first one even with another proxy in front.
  */
 export function ipHashOf(headers: Headers): string | null {
-  const ip = headers.get("x-forwarded-for")?.split(",")[0].trim();
+  const ip = (headers.get("x-vercel-forwarded-for") ?? headers.get("x-forwarded-for"))?.split(",")[0].trim();
   return ip ? keyedHash(`ip:${ipKey(ip)}`) : null;
 }

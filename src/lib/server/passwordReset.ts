@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { PrismaClient } from "@/generated/prisma";
 import { EmailError, sendEmail, type SendEmail } from "./email";
-import { hashToken, keyedHash, newToken } from "./emailLinks";
+import { addressKey, hashToken, newToken } from "./emailLinks";
 import { hashPassword } from "./password";
 import { passwordChangedEmail, resetEmail } from "./passwordEmails";
 import { callbackBaseUrl } from "./pushTiming";
@@ -23,9 +23,6 @@ const SPENT_LINK_MS = 30 * DAY_MS;
 
 const errorName = (err: unknown) =>
   err instanceof EmailError ? err.reason : err instanceof Error ? err.name : "unknown";
-
-/** How an address is recorded with the requests made for it. */
-export const addressKey = (email: string) => keyedHash(`email:${email.trim().toLowerCase()}`);
 
 export type Booking = { id: string; sends: boolean };
 
@@ -216,6 +213,7 @@ export async function resetPassword(
     }),
     prisma.passwordResetToken.updateMany({ where: live, data: { usedAt: now } }),
     prisma.passwordAttempt.deleteMany({ where: { userId } }),
+    prisma.loginAttempt.deleteMany({ where: { addressHash: addressKey(email) } }),
   ]);
   if (changed.count === 1) return { state: "changed", userId, email };
   const after = await checkResetLink(prisma, token, now);
