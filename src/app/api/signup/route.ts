@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db";
+import { passwordSchema } from "@/lib/password";
+import { hashPassword } from "@/lib/server/password";
 import { ipHashOf, isEmailTaken, sendVerification } from "@/lib/server/emailVerification";
 
 const signupSchema = z.object({
   email: z.string().email(),
-  password: z.string().min(8).max(200),
+  password: passwordSchema,
   acceptPrivacy: z.literal(true),
 });
 
@@ -22,7 +23,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Un compte existe déjà avec cet email." }, { status: 409 });
   }
 
-  const passwordHash = await bcrypt.hash(password, 10);
+  const passwordHash = await hashPassword(password);
   const user = await prisma.user.create({
     data: { email, passwordHash, emailVerified: false, privacyAcceptedAt: new Date() },
     select: { id: true, email: true },

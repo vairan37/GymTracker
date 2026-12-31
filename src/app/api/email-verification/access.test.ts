@@ -19,7 +19,7 @@ import { POST as sync } from "@/app/api/sync/route";
 import { GET as targets } from "@/app/api/exercises/targets/route";
 import { POST as confirm } from "./confirm/route";
 import { POST as resend } from "./resend/route";
-import { refreshPendingToken } from "@/lib/server/pendingToken";
+import { checkToken } from "@/lib/server/sessionToken";
 import { requirePageUserId } from "@/lib/session";
 
 const post = (body: unknown) =>
@@ -38,9 +38,9 @@ describe("a new account", () => {
     const res = await signup(post({ email: "a@t.fr", password: "password123", acceptPrivacy: true }));
     expect(res.status).toBe(201);
     const { user } = (await res.json()) as { user: { id: string } };
-    let token: Awaited<ReturnType<typeof refreshPendingToken>> = { id: user.id, email: "a@t.fr", emailPending: true };
+    let token: NonNullable<Awaited<ReturnType<typeof checkToken>>> = { id: user.id, email: "a@t.fr", emailPending: true };
     const readSession = async () => {
-      token = await refreshPendingToken(db.prisma, token);
+      token = (await checkToken(token, (id) => db.prisma.user.findUnique({ where: { id } })))!;
       fake.session = { user: { id: token.id, emailPending: token.emailPending === true } };
     };
 

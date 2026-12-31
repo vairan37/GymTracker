@@ -80,6 +80,7 @@ export const authConfig = {
         if (user.id) token.id = user.id;
         // Absent from sessions created before the check: never blocked.
         if (user.emailPending) token.emailPending = true;
+        if (user.sessionVersion) token.sessionVersion = user.sessionVersion;
       }
       return token;
     },
@@ -88,6 +89,7 @@ export const authConfig = {
       // For the UI and the proxy only: requireAdmin() reads the email from the database.
       if (session.user) session.user.isAdmin = isAdminEmail(token.email);
       if (session.user) session.user.emailPending = token.emailPending === true;
+      if (session.user) session.user.sessionVersion = typeof token.sessionVersion === "number" ? token.sessionVersion : 0;
       return session;
     },
   },

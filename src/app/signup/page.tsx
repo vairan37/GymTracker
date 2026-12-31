@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { AuthLayout } from "@/components/auth/AuthLayout";
+import { PASSWORD_MAX, PASSWORD_MIN } from "@/lib/password";
 import { PrivacyDialog } from "@/components/legal/PrivacyDialog";
 
 export default function SignupPage() {
@@ -88,10 +89,11 @@ export default function SignupPage() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             autoComplete="new-password"
-            minLength={8}
+            minLength={PASSWORD_MIN}
+            maxLength={PASSWORD_MAX}
             className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2.5"
           />
-          <p className="mt-1 text-sm text-muted">8 caractères minimum.</p>
+          <p className="mt-1 text-sm text-muted">{PASSWORD_MIN} caractères minimum.</p>
         </div>
 
         {/* The policy link sits outside the <label> so opening it doesn't toggle the box. */}
@@ -120,7 +122,7 @@ export default function SignupPage() {
 
         <button
           type="submit"
-          disabled={!email.trim() || password.length < 8 || !acceptPrivacy || submitting}
+          disabled={!email.trim() || password.length < PASSWORD_MIN || !acceptPrivacy || submitting}
           className="w-full rounded-full bg-accent py-3 font-medium text-accent-foreground disabled:opacity-50"
         >
           {submitting ? "Création..." : "Créer mon compte"}

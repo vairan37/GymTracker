@@ -223,3 +223,22 @@ describe("email_verification migration", () => {
     expect(await db.prisma.workout.count()).toBe(1);
   });
 });
+
+describe("change_password migration", () => {
+  const CHANGE_PASSWORD_MIGRATION = "20261231230000_change_password";
+  let cleanup: (() => Promise<void>) | undefined;
+  afterEach(() => cleanup?.());
+
+  it("keeps accounts and workouts, at the version sessions without one count as", async () => {
+    const db = await createTestDb({ upTo: CHANGE_PASSWORD_MIGRATION });
+    cleanup = db.cleanup;
+    await db.client.executeMultiple(`
+      INSERT INTO "User" (id, email, passwordHash) VALUES ('old', 'old@t', 'x');
+      INSERT INTO "Workout" (id, userId, name) VALUES ('w', 'old', 'Push');
+    `);
+    await applyMigration(db.client, CHANGE_PASSWORD_MIGRATION);
+    await db.client.execute(`INSERT INTO "User" (id, email, passwordHash) VALUES ('between', 'b@t', 'x')`);
+    expect((await db.prisma.user.findMany()).map((u) => u.sessionVersion)).toEqual([0, 0]);
+    expect(await db.prisma.workout.count()).toBe(1);
+  });
+});

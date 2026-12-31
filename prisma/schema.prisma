@@ -16,6 +16,9 @@ model User {
   // the account can't open the app meanwhile. True by default, for accounts
   // from before the check.
   emailVerified     Boolean   @default(true)
+  // Goes up with each password change: sessions carrying another number are
+  // signed out (src/lib/server/sessionToken.ts).
+  sessionVersion    Int       @default(0)
   createdAt         DateTime  @default(now())
   units             String    @default("kg")
   weeklyGoal        Int       @default(4)
@@ -43,6 +46,19 @@ model User {
   exerciseNotes     ExerciseNote[]
   emailVerificationTokens EmailVerificationToken[]
   emailSends        EmailSend[]
+  passwordAttempts  PasswordAttempt[]
+}
+
+/// One row per try at the current password when changing it, to limit them
+/// per account. Deleted by a successful change, or by a later try once old.
+model PasswordAttempt {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
 }
 
 /// A confirmation link sent to an address. Only the token's hash is stored.
