@@ -397,3 +397,16 @@ model DeletedAccount {
 
   @@index([deletedAt])
 }
+
+/// One row per wrong password at sign-in, account or not, to limit them
+/// (src/lib/server/loginAttempts.ts). Both are hashed; deleted after 24 hours.
+model LoginAttempt {
+  id          String   @id @default(cuid())
+  addressHash String
+  ipHash      String?
+  createdAt   DateTime @default(now())
+
+  @@index([addressHash, createdAt])
+  @@index([ipHash, createdAt])
+  @@index([createdAt])
+}

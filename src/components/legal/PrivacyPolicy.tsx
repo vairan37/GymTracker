@@ -67,6 +67,12 @@ export function PrivacyPolicyContent() {
             saisie et ton adresse IP sont gardées sous forme hachée pour limiter les abus. Elles sont
             supprimées à la première demande effectuée après 24 heures, tous comptes confondus.
           </li>
+          <li>
+            <strong>Connexion</strong> : à chaque mot de passe refusé, l&apos;adresse e-mail saisie et
+            ton adresse IP sont gardées sous forme hachée pour limiter les essais. Elles sont
+            supprimées au bout d&apos;un à deux jours, ou dès que tu te connectes depuis la même
+            connexion internet.
+          </li>
         </List>
         <p>Aucune donnée de localisation, de contacts ou de santé autre que celles ci-dessus.</p>
       </Section>

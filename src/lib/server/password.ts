@@ -3,20 +3,32 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import type { PrismaClient } from "@/generated/prisma";
 import { passwordSchema } from "@/lib/password";
+import { accountIdOf } from "./accountEmail";
+import { addressKey } from "./emailLinks";
 
 const WINDOW_MS = 15 * 60 * 1000;
 export const MAX_ATTEMPTS = 5;
 
 export const hashPassword = (password: string) => bcrypt.hash(password, 10);
 
+// Of a random password nobody knows, at the cost hashPassword uses.
+const NO_ACCOUNT_HASH = "$2b$10$1RiBbq7c96RclTFJv0VRP.Go8ECpmt6TX9siD.Oe6MCHw/Ra3lrFi";
+
 const credentialsSchema = z.object({ email: z.string().email(), password: passwordSchema });
 
-/** Sign-in: the account these credentials open, or null. */
+/**
+ * The account these credentials open, or null. An address without an account
+ * takes as long: a password is compared all the same. Counts nothing: signing
+ * in goes through logIn.
+ */
 export async function checkCredentials(prisma: PrismaClient, credentials: unknown) {
   const parsed = credentialsSchema.safeParse(credentials);
   if (!parsed.success) return null;
-  const user = await prisma.user.findUnique({ where: { email: parsed.data.email } });
-  if (!user || !(await bcrypt.compare(parsed.data.password, user.passwordHash))) return null;
+  const id = await accountIdOf(prisma, parsed.data.email);
+  // Looked up without an account too, to take as long.
+  const user = await prisma.user.findUnique({ where: { id: id ?? "" } });
+  const matches = await bcrypt.compare(parsed.data.password, user?.passwordHash ?? NO_ACCOUNT_HASH);
+  if (!user || !matches) return null;
   return { id: user.id, email: user.email, emailPending: !user.emailVerified, sessionVersion: user.sessionVersion };
 }
 
@@ -92,6 +104,8 @@ export async function changePassword(
       data: { passwordHash, sessionVersion: { increment: 1 } },
     }),
     prisma.passwordAttempt.deleteMany({ where: { userId } }),
+    // This device signs in again right after: a stranger's tries mustn't stop it.
+    prisma.loginAttempt.deleteMany({ where: { addressHash: addressKey(checked.email) } }),
     // A link asked for before the change must not undo it.
     prisma.passwordResetToken.updateMany({
       where: { userId, usedAt: null, supersededAt: null },

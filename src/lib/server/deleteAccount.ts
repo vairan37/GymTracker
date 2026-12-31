@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma";
+import { addressKey } from "./emailLinks";
 import { verifyPassword, type PasswordRefusal, type StrictSession } from "./password";
-import { addressKey } from "./passwordReset";
 
 export type DeleteAccountResult = { ok: true; email: string; pushMessageIds: string[] } | PasswordRefusal;
 
@@ -40,7 +40,9 @@ export async function deleteAccount(
 
         await tx.deletedAccount.create({ data: { id: userId, deletedAt: now } });
         // Tied to the address, not to the account.
-        await tx.passwordResetRequest.deleteMany({ where: { addressHash: addressKey(checked.email) } });
+        const byAddress = { where: { addressHash: addressKey(checked.email) } };
+        await tx.passwordResetRequest.deleteMany(byAddress);
+        await tx.loginAttempt.deleteMany(byAddress);
         // Before the exercises: one used in a session can't be deleted.
         await tx.workout.deleteMany({ where: { userId } });
         await tx.customExercise.deleteMany({ where: { ownerId: userId } });

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestDb } from "@/test/sqlite";
 import { EmailError, sendEmail, type Email } from "./email";
@@ -10,7 +11,7 @@ import {
   pendingEmailState,
   sendVerification,
 } from "./emailVerification";
-import { ipHashOf } from "./emailLinks";
+import { addressKey, ipHashOf } from "./emailLinks";
 import { checkToken } from "./sessionToken";
 
 let db: Awaited<ReturnType<typeof createTestDb>>;
@@ -144,6 +145,7 @@ describe("changePendingEmail", () => {
   it("refuses a taken address, and a verified account", async () => {
     await signUp("other");
     expect(await change("other@t.fr", T0)).toEqual({ ok: false, reason: "taken" });
+    expect(await change("Other@T.fr", T0)).toEqual({ ok: false, reason: "taken" });
     await db.prisma.user.update({ where: { id: "new" }, data: { emailVerified: true } });
     expect(await change("right@t.fr", T0)).toEqual({ ok: false, reason: "verified" });
     expect((await db.prisma.user.findUniqueOrThrow({ where: { id: "new" } })).email).toBe("new@t.fr");
@@ -158,6 +160,30 @@ describe("ipHashOf", () => {
     expect(hash("1.2.3.4, 10.0.0.1")).toBe(hash("1.2.3.4"));
     expect(hash("1.2.3.4")).not.toContain("1.2.3.4");
     expect(hash()).toBeNull();
+  });
+
+  it("counts an IPv4 the same written as IPv6, and every spelling of a /64", () => {
+    expect(hash("::ffff:1.2.3.4")).toBe(hash("1.2.3.4"));
+    expect(hash("::FFFF:1.2.3.4")).toBe(hash("1.2.3.4"));
+    expect(hash("2001:0DB8:0000:0001:0:0:0:5")).toBe(hash("2001:db8:0:1::9"));
+  });
+
+  it("trusts Vercel's own header over the one a client or a proxy can set", () => {
+    const both = (forwarded: string) => ipHashOf(new Headers({ "x-vercel-forwarded-for": "1.2.3.4", "x-forwarded-for": forwarded, "x-real-ip": forwarded }));
+    expect(both("9.9.9.9")).toBe(hash("1.2.3.4"));
+    expect(both("8.8.8.8")).toBe(hash("1.2.3.4"));
+  });
+
+  it("depends on the server's secret, and refuses to work without one", () => {
+    const [ip, address] = [hash("1.2.3.4"), addressKey("a@t.fr")];
+    expect(ip).not.toBe(createHash("sha256").update("ip:1.2.3.4").digest("hex"));
+    expect(addressKey("  A@T.fr ")).toBe(address);
+    vi.stubEnv("AUTH_SECRET", "another");
+    expect(hash("1.2.3.4")).not.toBe(ip);
+    expect(addressKey("a@t.fr")).not.toBe(address);
+    vi.stubEnv("AUTH_SECRET", "");
+    expect(() => hash("1.2.3.4")).toThrow("AUTH_SECRET");
+    vi.unstubAllEnvs();
   });
 });
 

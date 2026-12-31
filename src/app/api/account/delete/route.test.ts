@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestDb, seedWorkoutExercise } from "@/test/sqlite";
 import { hashPassword, MAX_ATTEMPTS } from "@/lib/server/password";
-import { addressKey } from "@/lib/server/passwordReset";
+import { addressKey } from "@/lib/server/emailLinks";
 import { checkToken } from "@/lib/server/sessionToken";
 
 // The real routes over a real database; the cookie, the emails, the file store and QStash are faked.
@@ -74,6 +74,7 @@ async function fill(id: string) {
   await p.emailVerificationToken.create({ data: { ...token, tokenHash: `v-${id}` } });
   await p.passwordResetToken.create({ data: { ...token, tokenHash: `r-${id}` } });
   await p.passwordResetRequest.create({ data: { addressHash: addressKey(email), sends: true } });
+  await p.loginAttempt.create({ data: { addressHash: addressKey(email) } });
   fake.files.set(upload(id), `exercises/${id}/image.webp`);
 }
 

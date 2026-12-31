@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { AuthLayout } from "@/components/auth/AuthLayout";
+import { loginError } from "@/lib/loginLimit";
 import { safeCallbackPath } from "@/lib/safeRedirect";
 
 const never = () => () => {};
@@ -35,7 +36,7 @@ export default function LoginPage() {
     });
 
     if (res?.error) {
-      setError("Email ou mot de passe incorrect.");
+      setError(loginError(res.code));
       setSubmitting(false);
       return;
     }
@@ -92,7 +93,7 @@ export default function LoginPage() {
           </Link>
         </div>
 
-        {error && <p className="text-sm text-red-500">{error}</p>}
+        {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
 
         <button
           type="submit"
