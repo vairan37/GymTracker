@@ -8,7 +8,7 @@ import { feedbackSlugFromPath } from "@/lib/feedback/constants";
 /**
  * Pages where the suggestion link makes no sense.
  */
-const HIDDEN = [/^\/(login|signup|privacy|offline|feedback)\/?$/, /^\/admin(\/|$)/];
+const HIDDEN = [/^\/(login|signup|verify-email|confirm-email|privacy|offline|feedback)\/?$/, /^\/admin(\/|$)/];
 /**
  * Phone footer only: Profil has its own entry, and in a running session the
  * set composer covers the bottom of the page (its ⋯ menu has the link).

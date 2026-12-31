@@ -52,3 +52,5 @@ next-env.d.ts
 /public/swe-worker-*.js
 /public/swe-worker-*.js.map
 
+# emails written instead of sent (src/lib/server/email.ts)
+/.dev-mails

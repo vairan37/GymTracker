@@ -9,7 +9,7 @@ import { pendingCount, syncNow, syncStatus } from "@/lib/offline/sync";
 import { useOnlineStatus } from "@/lib/offline/useOnlineStatus";
 import { useIslandShown } from "@/components/session/RestIsland";
 
-const HIDDEN_ON = ["/login", "/signup", "/privacy"];
+const HIDDEN_ON = ["/login", "/signup", "/privacy", "/verify-email", "/confirm-email"];
 const isSessionPage = (path: string) => /^\/workouts\/[^/]+\/active\/?$/.test(path);
 
 /**
@@ -62,6 +62,14 @@ export function SyncIndicator({ inSession = false }: { inSession?: boolean }) {
       <a href="/login" className="inline-flex items-center gap-1.5">
         <TriangleAlert aria-hidden className="h-3.5 w-3.5" />
         Session expirée · se reconnecter
+      </a>
+    );
+    tone = "bg-amber-500/15 text-amber-700 dark:text-amber-400";
+  } else if (state === "unverified") {
+    content = (
+      <a href="/verify-email" className="inline-flex items-center gap-1.5">
+        <TriangleAlert aria-hidden className="h-3.5 w-3.5" />
+        E-mail à confirmer
       </a>
     );
     tone = "bg-amber-500/15 text-amber-700 dark:text-amber-400";

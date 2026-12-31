@@ -281,6 +281,10 @@ async function main() {
     await prisma.user.create({ data: { email: "vide@local.dev", passwordHash } });
     console.log("✓ vide@local.dev : compte sans données");
 
+    // Signed up, address not confirmed: only sees the waiting screen.
+    await prisma.user.create({ data: { email: "attente@local.dev", passwordHash, emailVerified: false, privacyAcceptedAt: new Date() } });
+    console.log("✓ attente@local.dev : e-mail à confirmer");
+
     console.log(`\nMot de passe des comptes : ${PASSWORD}`);
   } finally {
     await prisma.$disconnect();

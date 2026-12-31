@@ -1,3 +1,4 @@
+import { requirePageUserId } from "@/lib/session";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -9,7 +10,8 @@ export const metadata: Metadata = {
   title: "Notes de mise à jour — GymTracker",
 };
 
-export default function ChangelogPage() {
+export default async function ChangelogPage() {
+  await requirePageUserId();
   return (
     <>
     <div className="hidden lg:block">

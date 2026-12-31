@@ -27,7 +27,7 @@ import {
  * local schema changed, or on demand ("Resynchroniser" in the settings).
  */
 
-export type SyncState = "idle" | "syncing" | "offline" | "unauthorized" | "error";
+export type SyncState = "idle" | "syncing" | "offline" | "unauthorized" | "unverified" | "error";
 
 type Status = {
   state: SyncState;
@@ -134,6 +134,11 @@ async function syncRound(forceFull: boolean) {
         // Signed out: no island back to the session, nor its rest timer.
         clearActiveSession();
         stopRest();
+        return;
+      }
+      // Address not confirmed yet: everything stays here until it is.
+      if (res.status === 403 && (body as { error?: string } | null)?.error === "email-unverified") {
+        setStatus({ state: "unverified" });
         return;
       }
       if (res.status === 409) {

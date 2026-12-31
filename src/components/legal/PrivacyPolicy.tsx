@@ -3,7 +3,7 @@
 
 const OWNER_NAME = "Raveau Victor";
 const CONTACT_EMAIL = "victor@raveau.dev";
-export const PRIVACY_LAST_UPDATED = "8 décembre 2026";
+export const PRIVACY_LAST_UPDATED = "31 décembre 2026";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -56,6 +56,11 @@ export function PrivacyPolicyContent() {
             thème et couleur de l&apos;interface, pseudo (facultatif, demandé seulement pour publier
             un exercice).
           </li>
+          <li>
+            <strong>Confirmation de l&apos;e-mail</strong> : à chaque envoi d&apos;un lien de
+            confirmation, ton adresse IP est gardée sous forme hachée pour limiter les abus. Elle est
+            supprimée au premier envoi effectué après 24 heures, tous comptes confondus.
+          </li>
         </List>
         <p>Aucune donnée de localisation, de contacts ou de santé autre que celles ci-dessus.</p>
       </Section>
@@ -85,6 +90,10 @@ export function PrivacyPolicyContent() {
           <li>
             Base de données hébergée par <strong>Turso</strong> sur l&apos;infrastructure AWS en
             Irlande (eu-west-1).
+          </li>
+          <li>
+            E-mail de confirmation envoyé par <strong>Resend</strong>, qui reçoit pour cela ton
+            adresse e-mail et la traite aux États-Unis.
           </li>
         </List>
         <p>

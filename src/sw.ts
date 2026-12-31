@@ -159,7 +159,7 @@ const exerciseApiCaching: RuntimeCaching = {
 
 const exercisePageCaching: RuntimeCaching = {
   matcher: ({ url, sameOrigin }) => sameOrigin && /^\/exercises(\/.*)?$/.test(url.pathname),
-  handler: new StaleWhileRevalidate({ cacheName: "gymtracker-exercises-pages" }),
+  handler: new StaleWhileRevalidate({ cacheName: "gymtracker-exercises-pages", plugins: [pagesOnly] }),
 };
 
 // The other workout pages (editor, new workout) are rendered on the server

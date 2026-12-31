@@ -21,6 +21,7 @@ const nextConfig: NextConfig = {
       "./prisma/migrations/**/*",
       "./prisma/dev.db",
       "./prisma/dev.db-journal",
+      "./.dev-mails/**/*",
       "./*.md",
       "./package-lock.json",
       "./.env",

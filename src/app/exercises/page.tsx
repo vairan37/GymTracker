@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { prisma } from "@/lib/db";
-import { requireUserId } from "@/lib/session";
+import { requirePageUserId } from "@/lib/session";
 import { visibleExercises } from "@/lib/server/customExercises";
 import { ExerciseCard } from "@/components/exercises/ExerciseCard";
 import { FilterBar } from "@/components/exercises/FilterBar";
@@ -16,7 +16,7 @@ export default async function ExercisesPage({
   searchParams,
 }: PageProps<"/exercises">) {
   const sp = await searchParams;
-  const userId = await requireUserId();
+  const userId = await requirePageUserId();
   const visible = visibleExercises(userId);
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
   const category = typeof sp.category === "string" ? sp.category : undefined;

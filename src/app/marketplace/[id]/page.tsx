@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import { ArrowLeft } from "lucide-react";
 import { prisma } from "@/lib/db";
-import { requireUserId } from "@/lib/session";
+import { requirePageUserId } from "@/lib/session";
 import { isPhoneUserAgent } from "@/lib/server/device";
 import { getMarketplaceExercise, listMarketplace } from "@/lib/server/marketplace";
 import { MarketplaceSheet } from "@/components/marketplace/MarketplaceSheet";
@@ -11,8 +11,7 @@ import { MarketplaceDesk } from "@/components/marketplace/desktop/MarketplaceDes
 
 export default async function MarketplaceExercisePage({ params }: PageProps<"/marketplace/[id]">) {
   const { id } = await params;
-  const userId = await requireUserId();
-  if (!userId) redirect("/login");
+  const userId = await requirePageUserId();
   const detail = await getMarketplaceExercise(prisma, userId, id);
   if (!detail) notFound();
   // On desktop the sheet opens beside the whole list, as with ?ex=.
