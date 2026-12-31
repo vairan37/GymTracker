@@ -4,14 +4,10 @@ import { useEffect, useState } from "react";
 import { getSession } from "next-auth/react";
 import { MailCheck } from "lucide-react";
 import { LogoutButton } from "@/components/system/LogoutButton";
+import { formatWait } from "@/lib/formatWait";
 import { EmailCard, PRIMARY_BUTTON } from "./EmailCard";
 
 const CHECK_EVERY_MS = 5000;
-
-/** "45 s", or "12 min" from a minute and a half. */
-function formatWait(seconds: number) {
-  return seconds < 90 ? `${seconds} s` : `${Math.ceil(seconds / 60)} min`;
-}
 
 const FAILURES: Record<string, string> = {
   "send-failed": "L'e-mail n'est pas parti. Réessaie dans un instant.",

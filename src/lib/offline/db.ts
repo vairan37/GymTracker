@@ -63,6 +63,11 @@ export interface OutboxEntry {
   workoutExerciseId?: string;
   /** The account the edit was made under; null for rows queued before v5. */
   userId: string | null;
+  /**
+   * Set aside while another account uses the device: the row the edit was
+   * made on (its table is emptied), under a key of its own.
+   */
+  parked?: { key: string; row: unknown };
 }
 
 /** Small key/value table: sync cursor, account, preferences. */

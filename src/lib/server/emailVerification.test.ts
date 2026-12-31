@@ -11,7 +11,7 @@ import {
   pendingEmailState,
   sendVerification,
 } from "./emailVerification";
-import { refreshPendingToken } from "./pendingToken";
+import { checkToken } from "./sessionToken";
 
 let db: Awaited<ReturnType<typeof createTestDb>>;
 let mails: Email[];
@@ -161,19 +161,28 @@ describe("ipHashOf", () => {
   });
 });
 
-describe("refreshPendingToken", () => {
+describe("checkToken", () => {
   const token = { id: "new", email: "new@t.fr", emailPending: true };
+  const find = (id: string) => db.prisma.user.findUnique({ where: { id } });
 
   it("opens the session once the address is confirmed, without signing in again", async () => {
-    expect(await refreshPendingToken(db.prisma, token)).toEqual(token);
+    expect(await checkToken(token, find)).toEqual(token);
     await resend(T0);
     await confirmEmail(db.prisma, lastToken(), at(5));
-    expect(await refreshPendingToken(db.prisma, token)).toEqual({ id: "new", email: "new@t.fr" });
+    expect(await checkToken(token, find)).toEqual({ id: "new", email: "new@t.fr" });
   });
 
-  it("stays waiting when the database doesn't answer or the account is gone", async () => {
-    expect(await refreshPendingToken(db.prisma, { ...token, id: "gone" })).toMatchObject({ emailPending: true });
-    const broken = { user: { findUnique: () => Promise.reject(new Error("down")) } } as unknown as typeof db.prisma;
-    expect(await refreshPendingToken(broken, token)).toEqual(token);
+  it("signs out when the account is gone, never when the database doesn't answer", async () => {
+    expect(await checkToken({ ...token, id: "gone" }, find)).toBeNull();
+    const down = () => Promise.reject(new Error("down"));
+    expect(await checkToken(token, down)).toEqual(token);
+    expect(await checkToken({ id: "new" }, down)).toEqual({ id: "new" });
+  });
+
+  it("signs out sessions from before a password change, not those from before the check", async () => {
+    expect(await checkToken({ id: "new" }, find)).toEqual({ id: "new" });
+    await db.prisma.user.update({ where: { id: "new" }, data: { sessionVersion: 1 } });
+    expect(await checkToken({ id: "new" }, find)).toBeNull();
+    expect(await checkToken({ id: "new", sessionVersion: 1 }, find)).toEqual({ id: "new", sessionVersion: 1 });
   });
 });

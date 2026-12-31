@@ -260,8 +260,15 @@ export function AccountLinks() {
   return (
     <>
       <Link
-        href="/privacy"
+        href="/settings/password"
         className="flex items-center justify-between rounded-lg border border-border bg-surface px-4 py-3 text-sm font-semibold active:bg-border"
+      >
+        Changer le mot de passe
+        <ChevronRight className="h-4 w-4 text-muted" />
+      </Link>
+      <Link
+        href="/privacy"
+        className="mt-2 flex items-center justify-between rounded-lg border border-border bg-surface px-4 py-3 text-sm font-semibold active:bg-border"
       >
         Politique de confidentialité
         <ChevronRight className="h-4 w-4 text-muted" />
