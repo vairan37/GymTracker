@@ -73,6 +73,11 @@ export async function changePassword(
       data: { passwordHash, sessionVersion: { increment: 1 } },
     }),
     prisma.passwordAttempt.deleteMany({ where: { userId } }),
+    // A link asked for before the change must not undo it.
+    prisma.passwordResetToken.updateMany({
+      where: { userId, usedAt: null, supersededAt: null },
+      data: { supersededAt: now },
+    }),
   ]);
   return changed.count === 1 ? { ok: true, email: user.email } : { ok: false, reason: "signed-out" };
 }

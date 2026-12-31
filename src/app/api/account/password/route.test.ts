@@ -8,6 +8,8 @@ import { checkToken } from "@/lib/server/sessionToken";
 const fake = vi.hoisted(() => ({ prisma: null as unknown, session: null as unknown, signIn: null as unknown }));
 vi.mock("@/lib/db", () => ({ get prisma() { return fake.prisma; } }));
 vi.mock("@/auth", () => ({ auth: async () => fake.session, signIn: (...args: unknown[]) => (fake.signIn as (...a: unknown[]) => unknown)(...args) }));
+const later = vi.hoisted(() => [] as (() => Promise<void>)[]);
+vi.mock("next/server", async (original) => ({ ...(await original<object>()), after: (work: () => Promise<void>) => void later.push(work) }));
 import { POST } from "./route";
 
 const OLD = "ancien-secret";

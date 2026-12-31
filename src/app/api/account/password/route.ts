@@ -1,8 +1,9 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { auth, signIn } from "@/auth";
 import { prisma } from "@/lib/db";
 import { changePasswordSchema, fieldErrors, type FieldErrors } from "@/lib/password";
 import { changePassword, type ChangePasswordResult } from "@/lib/server/password";
+import { notifyPasswordChanged } from "@/lib/server/passwordReset";
 import { requireUserId } from "@/lib/session";
 
 export type ChangePasswordError = { error: string; fields?: FieldErrors; retryIn?: number };
@@ -39,8 +40,11 @@ export async function POST(request: NextRequest) {
     }
   }
 
+  const { email } = result;
+  after(() => notifyPasswordChanged(email));
+
   // The change signed every session out: this device gets a new one with the answer.
-  const signedIn = await signIn("credentials", { email: result.email, password: parsed.data.next, redirect: false }).then(
+  const signedIn = await signIn("credentials", { email, password: parsed.data.next, redirect: false }).then(
     () => true,
     () => false // the password is changed all the same: the device signs in again
   );

@@ -9,6 +9,9 @@ export const passwordSchema = z
   .min(PASSWORD_MIN, `${PASSWORD_MIN} caractères minimum.`)
   .max(PASSWORD_MAX, `${PASSWORD_MAX} caractères maximum.`);
 
+const matches = (v: { next: string; confirm: string }) => v.next === v.confirm;
+const mismatch = { path: ["confirm"], message: "Les deux mots de passe sont différents." };
+
 export const changePasswordSchema = z
   .object({
     current: z.string().min(1, "Entre ton mot de passe actuel.").max(PASSWORD_MAX, "Mot de passe actuel incorrect."),
@@ -16,7 +19,13 @@ export const changePasswordSchema = z
     confirm: z.string(),
   })
   .refine((v) => v.next !== v.current, { path: ["next"], message: "Choisis un mot de passe différent de l'actuel." })
-  .refine((v) => v.next === v.confirm, { path: ["confirm"], message: "Les deux mots de passe sont différents." });
+  .refine(matches, mismatch);
+
+/** From an emailed link: the current password isn't asked. */
+export const newPasswordSchema = z.object({ next: passwordSchema, confirm: z.string() }).refine(matches, mismatch);
+export const resetPasswordSchema = z
+  .object({ token: z.string().min(1).max(200), next: passwordSchema, confirm: z.string() })
+  .refine(matches, mismatch);
 
 export type PasswordField = "current" | "next" | "confirm";
 export type FieldErrors = Partial<Record<PasswordField, string>>;
