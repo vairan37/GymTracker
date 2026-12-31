@@ -13,9 +13,10 @@ export type SimExercise = {
   plannedSetType: string;
   dropSteps: number;
   dropScope: string;
-  /** "duration": each set lasts plannedDurationSec instead of SET_SECONDS. */
+  /** "duration" and "distance": each set lasts its planned time, or the time its distance takes, instead of SET_SECONDS. */
   trackMode?: string;
   plannedDurationSec?: number | null;
+  plannedDistanceKm?: number | null;
 };
 
 export type SimTemplate = { id: string; name: string; exercises: readonly SimExercise[] };
@@ -101,17 +102,24 @@ export function balanceAdvice(b: Balance): string {
 /** Seconds of effort per set, and per extra drop step (no rest in between). */
 export const SET_SECONDS = 40;
 export const DROP_STEP_SECONDS = 20;
+/** Rough pace of a distance set, a slow run: 6 min per km. */
+export const SECONDS_PER_KM = 360;
 
 /** Rough length of one session: effort, drop steps, and the rest between sets; rounded to 5 min. */
 export function sessionMinutes(template: SimTemplate, restSeconds: number): number {
   let sets = 0;
   let dropSteps = 0;
-  // Effort of the duration sets beyond the SET_SECONDS counted for every set.
+  // Effort of the duration and distance sets beyond the SET_SECONDS counted for every set.
   let extraSeconds = 0;
   for (const ex of template.exercises) {
     sets += ex.plannedSets;
     if (ex.trackMode === "duration") {
       extraSeconds += ex.plannedSets * ((ex.plannedDurationSec ?? SET_SECONDS) - SET_SECONDS);
+      continue;
+    }
+    if (ex.trackMode === "distance") {
+      const effort = ex.plannedDistanceKm != null ? ex.plannedDistanceKm * SECONDS_PER_KM : SET_SECONDS;
+      extraSeconds += ex.plannedSets * (effort - SET_SECONDS);
       continue;
     }
     if (ex.plannedSetType === "drop") {

@@ -85,6 +85,7 @@ export function RestControl({ prefs, patch }: Props) {
             value={prefs.restSeconds}
             onChange={(v) => patch({ restSeconds: v })}
             step={15}
+            integer
             min={0}
             max={600}
             unit="s"
@@ -238,6 +239,7 @@ export function HeightControl({ prefs, patch }: Props) {
           value={prefs.heightCm}
           onChange={(v) => patch({ heightCm: Math.round(v) })}
           step={1}
+          integer
           min={HEIGHT_MIN_CM}
           max={HEIGHT_MAX_CM}
           unit="cm"

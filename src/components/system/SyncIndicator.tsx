@@ -23,7 +23,7 @@ const isSessionPage = (path: string) => /^\/workouts\/[^/]+\/active\/?$/.test(pa
 export function SyncIndicator({ inSession = false }: { inSession?: boolean }) {
   const pathname = usePathname();
   const online = useOnlineStatus();
-  const { state } = useSyncExternalStore(syncStatus.subscribe, syncStatus.get, syncStatus.getServer);
+  const { state, errorCode, rejected } = useSyncExternalStore(syncStatus.subscribe, syncStatus.get, syncStatus.getServer);
   const pending = useLiveQuery(() => pendingCount(), [], 0);
   const islandShown = useIslandShown();
 
@@ -69,7 +69,16 @@ export function SyncIndicator({ inSession = false }: { inSession?: boolean }) {
     content = (
       <button type="button" onClick={() => void syncNow()} className="inline-flex items-center gap-1.5">
         <TriangleAlert aria-hidden className="h-3.5 w-3.5" />
-        Synchro en échec · réessayer
+        Synchro en échec{errorCode != null && ` (erreur ${errorCode})`} · réessayer
+      </button>
+    );
+    tone = "bg-red-500/10 text-red-600";
+  } else if (rejected && pending > 0 && state !== "syncing") {
+    // The others went through; these stay on the device.
+    content = (
+      <button type="button" onClick={() => void syncNow()} className="inline-flex items-center gap-1.5">
+        <TriangleAlert aria-hidden className="h-3.5 w-3.5" />
+        {rejected.count > 1 ? `${rejected.count} modifications refusées` : "1 modification refusée"} ({rejected.field}) · réessayer
       </button>
     );
     tone = "bg-red-500/10 text-red-600";

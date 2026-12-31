@@ -50,6 +50,7 @@ type TemplateRow = {
     dropScope: string;
     trackMode?: string;
     plannedDurationSec?: number | null;
+    plannedDistanceKm?: number | null;
     exercise: { target: string; bodyPart: string; secondaryMuscles: unknown };
   }[];
 };
@@ -69,6 +70,7 @@ export function toSimTemplate(t: TemplateRow): SimTemplate {
       dropScope: we.dropScope,
       trackMode: we.trackMode,
       plannedDurationSec: we.plannedDurationSec,
+      plannedDistanceKm: we.plannedDistanceKm,
     })),
   };
 }

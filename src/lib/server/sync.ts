@@ -13,7 +13,7 @@ import {
   type SyncedWorkout,
   type SyncedWorkoutExercise,
 } from "@/lib/sync/protocol";
-import { applySetLogSync } from "./setLogSync";
+import { applySetLogSync, errorName } from "./setLogSync";
 import { recordTombstones, type TombstoneEntity } from "./tombstones";
 
 /**
@@ -63,6 +63,15 @@ export async function runSync(
   const ops = request.ops;
   const ofKind = <K extends SyncOp["kind"]>(kind: K) => ops.filter((o): o is OpOf<K> => o.kind === kind);
 
+  // One op that fails to save stays queued on the device, the others go on.
+  const apply = async (op: SyncOp, save: () => Promise<boolean | void>) => {
+    try {
+      if ((await save()) !== false) acked.push(opKey(op));
+    } catch (err) {
+      console.error("[sync] op not saved", { key: opKey(op), error: errorName(err) });
+    }
+  };
+
   // Deleted on another device: the op itself, or the parent it hangs on.
   // (Notes have no tombstones: clearing one is a put of "".)
   const buried = await tombstoned(prisma, [
@@ -77,14 +86,14 @@ export async function runSync(
       acked.push(opKey(op));
       continue;
     }
-    if (await putWorkout(prisma, userId, op, force.workout)) acked.push(opKey(op));
+    await apply(op, () => putWorkout(prisma, userId, op, force.workout));
   }
   for (const op of ofKind("workoutExercise.put")) {
     if (buried.has(opKey(op))) {
       acked.push(opKey(op));
       continue;
     }
-    if (await putWorkoutExercise(prisma, userId, op, force.workoutExercise, buried)) acked.push(opKey(op));
+    await apply(op, () => putWorkoutExercise(prisma, userId, op, force.workoutExercise, buried));
   }
 
   // 2. Sets, grouped by workout exercise (renumbering lands in one transaction).
@@ -113,24 +122,25 @@ export async function runSync(
 
   // Notes: on their own, keyed by exercise.
   for (const op of ofKind("exerciseNote.put")) {
-    await putExerciseNote(prisma, userId, op, force.exerciseNote);
-    acked.push(opKey(op));
+    await apply(op, async () => void (await putExerciseNote(prisma, userId, op, force.exerciseNote)));
   }
 
   // 3. Deletions of workout exercises, then workouts (a deletion always wins).
   for (const op of ofKind("workoutExercise.delete")) {
-    await prisma.$transaction(async (tx) => {
+    await apply(op, () =>
+      prisma.$transaction(async (tx) => {
       const { count } = await tx.workoutExercise.deleteMany({ where: { id: op.id, workout: { userId } } });
       if (count > 0) await recordTombstones(tx, userId, "workoutExercise", [op.id]);
-    });
-    acked.push(opKey(op));
+      })
+    );
   }
   for (const op of ofKind("workout.delete")) {
-    await prisma.$transaction(async (tx) => {
+    await apply(op, () =>
+      prisma.$transaction(async (tx) => {
       const { count } = await tx.workout.deleteMany({ where: { id: op.id, userId } });
       if (count > 0) await recordTombstones(tx, userId, "workout", [op.id]);
-    });
-    acked.push(opKey(op));
+      })
+    );
   }
 
   // 4. Pull. The server time is read after the writes above, so they're included.
@@ -233,6 +243,7 @@ async function putWorkoutExercise(
     // Only when sent: an older app leaves the duration settings as they are.
     ...(d.trackMode !== undefined && { trackMode: d.trackMode }),
     ...(d.plannedDurationSec !== undefined && { plannedDurationSec: d.plannedDurationSec }),
+    ...(d.plannedDistanceKm !== undefined && { plannedDistanceKm: d.plannedDistanceKm }),
     clientUpdatedAt: new Date(op.clientUpdatedAt),
   };
   await prisma.workoutExercise.upsert({
@@ -343,6 +354,7 @@ async function pull(prisma: PrismaClient, userId: string, since: Date | null, fo
         dropScope: we.dropScope === "all" ? "all" : "last",
         trackMode: parseTrackMode(we.trackMode),
         plannedDurationSec: we.plannedDurationSec,
+        plannedDistanceKm: we.plannedDistanceKm,
         updatedAt: isoOrNull(we.updatedAt),
       })
     ),

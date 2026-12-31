@@ -171,11 +171,12 @@ model WorkoutExercise {
   // the edit, compared for "last write wins". Null on rows from before sync.
   updatedAt       DateTime? @updatedAt
   clientUpdatedAt DateTime?
-  // "reps" (reps × weight) or "duration" (cardio, planks: a time per set,
-  // see src/lib/trackMode.ts). plannedDurationSec is the planned time of
-  // each set in "duration" mode.
+  // "reps" (reps × weight), "duration" (cardio, planks: a time per set) or
+  // "distance" (treadmill, rowing…), see src/lib/trackMode.ts.
+  // plannedDurationSec / plannedDistanceKm: what each set aims for there.
   trackMode          String @default("reps")
   plannedDurationSec Int?
+  plannedDistanceKm  Float?
 
   setLogs SetLog[]
 
@@ -197,9 +198,10 @@ model SetLog {
   // Unilateral sets log each side: reps/weight hold the LEFT side and
   // repsRight/weightRight the right side. Bilateral rows leave them null.
   unilateral        Boolean         @default(false)
-  reps              Int?
+  // Half reps count (8.5: the ninth was not finished).
+  reps              Float?
   weight            Float?
-  repsRight         Int?
+  repsRight         Float?
   weightRight       Float?
   rpe               Float?
   note              String?

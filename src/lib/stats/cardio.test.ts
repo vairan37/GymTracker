@@ -54,6 +54,6 @@ describe("cardio stats", () => {
       ["w2", 3 + 3, 1000, 1595],
       ["w1", 1, 0, 1200],
     ]);
-    expect(withCardioSessions([lift], [])).toEqual([{ ...lift, cardioSec: 0 }]);
+    expect(withCardioSessions([lift], [])).toEqual([{ ...lift, cardioSec: 0, cardioKm: null }]);
   });
 });

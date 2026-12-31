@@ -26,7 +26,7 @@ import { StatsDonutChart } from "../charts/StatsDonutChart";
 import { NEUTRAL_SERIES_COLOR, chartColor } from "../charts/series";
 import { formatDayDate, formatVolume, volumeAxis } from "../format";
 import { CardioSummary } from "./CardioSummary";
-import { formatMinutesTotal } from "@/lib/trackMode";
+import { formatCardioTotal } from "@/lib/trackMode";
 
 /** Goal history bar colors: reached, missed, week still running. */
 export const GOAL_COLORS = { reached: chartColor(1), missed: NEUTRAL_SERIES_COLOR, inProgress: "var(--neutral-300)" };
@@ -158,14 +158,14 @@ export function SessionsOverview() {
               <div className="min-w-0">
                 <p className="font-semibold">{formatDayDate(s.day)}</p>
                 <p className="truncate text-sm text-muted">
-                  {[s.name, musclesText(s.muscles.map(muscleLabel)), s.cardioSec > 0 && `${formatMinutesTotal(s.cardioSec)} de cardio`]
+                  {[s.name, musclesText(s.muscles.map(muscleLabel)), cardioText(s)]
                     .filter(Boolean)
                     .join(" · ")}
                 </p>
               </div>
               <div className="shrink-0 text-right">
                 <p className="font-mono text-sm font-semibold tabular-nums">
-                  {s.volume > 0 || s.cardioSec === 0 ? formatVolume(s.volume, unit) : formatMinutesTotal(s.cardioSec)}
+                  {(s.volume === 0 && formatCardioTotal(s.cardioSec, s.cardioKm)) || formatVolume(s.volume, unit)}
                 </p>
                 <p className="text-xs text-muted">
                   {s.sets} série{s.sets > 1 ? "s" : ""}
@@ -238,4 +238,10 @@ export function EquipmentDonut({ equipment }: { equipment: { key: EquipmentGroup
       format={(v) => String(v)}
     />
   );
+}
+
+/** "45 min · 5 km de cardio", or nothing without any. */
+function cardioText(s: { cardioSec: number; cardioKm: number | null }): string {
+  const total = formatCardioTotal(s.cardioSec, s.cardioKm);
+  return total && `${total} de cardio`;
 }

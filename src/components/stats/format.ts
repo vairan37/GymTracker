@@ -1,5 +1,6 @@
 // Display formatting shared by the stats pages (French, hard-coded for now).
 // Dates are shown on a Paris wall clock, like the stats count them.
+import { formatAmount } from "@/lib/sets";
 import { parisDateFormat } from "@/lib/dates";
 
 const number1 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
@@ -71,7 +72,7 @@ type StepLoad = { reps: number | null; weight: number | null; unilateral: boolea
  */
 export function describeSets(sets: readonly { steps: readonly StepLoad[] }[], unit = "kg", bodyweight = false): string {
   const one = (reps: number | null, weight: number | null) =>
-    `${reps ?? "–"} @ ${weight == null ? (bodyweight ? "PDC" : "–") : formatLoad(weight, unit)}`;
+    `${formatAmount(reps)} @ ${weight == null ? (bodyweight ? "PDC" : "–") : formatLoad(weight, unit)}`;
   const step = (s: StepLoad) => (s.unilateral ? `G ${one(s.reps, s.weight)} / D ${one(s.repsRight, s.weightRight)}` : one(s.reps, s.weight));
   const texts = sets.map((set) => set.steps.map(step).join(" → "));
   const runs: { text: string; count: number }[] = [];
