@@ -35,7 +35,9 @@ export function ConfirmEmailScreen() {
       if (!found) return;
       token.current = found;
       setResult(null);
-      window.history.replaceState(null, "", window.location.pathname);
+      // Once Next's router follows the address (its effects run after this
+      // one): it would otherwise keep the token in its own copy.
+      setTimeout(() => window.history.replaceState(null, "", window.location.pathname));
     };
     read();
     // Another link opened in this same tab only changes the hash.

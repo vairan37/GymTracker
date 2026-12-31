@@ -203,12 +203,20 @@ const oldProgressRedirect: RuntimeCaching = {
   },
 };
 
+// Pages opened by an emailed link: never stored, a cached request could keep
+// what follows the "#", the token.
+const emailLinkPages: RuntimeCaching = {
+  matcher: ({ url, sameOrigin }) => sameOrigin && /^\/(confirm-email|reset-password)\/?$/.test(url.pathname),
+  handler: new NetworkOnly(),
+};
+
 const serwist = new Serwist({
   precacheEntries: self.__SW_MANIFEST,
   skipWaiting: true,
   clientsClaim: true,
   navigationPreload: true,
   runtimeCaching: [
+    emailLinkPages,
     mediaCaching,
     oldProgressRedirect,
     exerciseApiCaching,
