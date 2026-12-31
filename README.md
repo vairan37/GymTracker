@@ -40,7 +40,7 @@ DATABASE_AUTH_TOKEN=""
 |---|---|---|
 | `AUTH_SECRET` | Clé de chiffrement des sessions Auth.js (`npx auth secret`) | oui |
 | `DATABASE_URL`, `DATABASE_AUTH_TOKEN` | Base Turso (utilisée seulement sans `.env.development.local`) | non |
-| `RESEND_API_KEY`, `EMAIL_FROM`, `APP_URL` | E-mail de confirmation à l'inscription. Sur Vercel seulement : en local, les mails sont écrits dans `.dev-mails/` | non |
+| `RESEND_API_KEY`, `EMAIL_FROM`, `APP_URL` | E-mails de confirmation à l'inscription et de mot de passe oublié. Sur Vercel seulement : en local, les mails sont écrits dans `.dev-mails/` | non |
 | `BLOB_READ_WRITE_TOKEN` | Envoi d'images d'exercices (Vercel Blob) | non |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Notifications push | non |
 | `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY` | Planification de la notification de fin de repos | non |

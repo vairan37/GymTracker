@@ -30,9 +30,9 @@ export const SIDE_NAV: { main: NavItem[]; bottom: NavItem[] } = {
   ],
 };
 
-const HIDDEN_ON = ["/login", "/signup", "/settings", "/privacy", "/verify-email", "/confirm-email"];
+const HIDDEN_ON = ["/login", "/signup", "/settings", "/privacy", "/verify-email", "/confirm-email", "/forgot-password", "/reset-password"];
 // Réglages has no mobile nav (it opens from Profil) but is a side-panel entry on desktop.
-const SIDE_HIDDEN_ON = ["/login", "/signup", "/privacy", "/verify-email", "/confirm-email"];
+const SIDE_HIDDEN_ON = ["/login", "/signup", "/privacy", "/verify-email", "/confirm-email", "/forgot-password", "/reset-password"];
 
 export function isNavActive(item: NavItem, pathname: string): boolean {
   if (item.exact) return pathname === item.href;

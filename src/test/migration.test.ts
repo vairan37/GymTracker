@@ -242,3 +242,18 @@ describe("change_password migration", () => {
     expect(await db.prisma.workout.count()).toBe(1);
   });
 });
+
+describe("password_reset migration", () => {
+  let cleanup: (() => Promise<void>) | undefined;
+  afterEach(() => cleanup?.());
+
+  it("only adds its tables", async () => {
+    const db = await createTestDb({ upTo: "20261231233000_password_reset" });
+    cleanup = db.cleanup;
+    await db.client.execute(`INSERT INTO "User" (id, email, passwordHash, sessionVersion) VALUES ('old', 'old@t', 'x', 2)`);
+    await applyMigration(db.client, "20261231233000_password_reset");
+    expect(await db.prisma.user.findMany({ include: { passwordResetTokens: true } })).toMatchObject([
+      { id: "old", passwordHash: "x", sessionVersion: 2, passwordResetTokens: [] },
+    ]);
+  });
+});

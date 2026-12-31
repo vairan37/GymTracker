@@ -86,11 +86,11 @@ describe("every page and route", () => {
       .map((f) => [f, readFileSync(join("src/app", f), "utf8")] as const);
 
   it("checks the access itself, but the public ones", () => {
-    const open = ["login", "signup", "privacy", "offline", "confirm-email", "verify-email"].map((p) => `${p}/page.tsx`);
+    const open = ["login", "signup", "privacy", "offline", "confirm-email", "verify-email", "forgot-password", "reset-password"].map((p) => `${p}/page.tsx`);
     const pages = files("page.tsx").filter(([f, code]) => !/await require(PageUserId|Admin)\(/.test(code) && !open.includes(f));
     expect(pages.map(([f]) => f)).toEqual([]);
 
-    const publicRoutes = ["api/signup/route.ts", "api/auth/[...nextauth]/route.ts", "api/push/fire/route.ts", "api/email-verification/confirm/route.ts"];
+    const publicRoutes = ["api/signup/route.ts", "api/auth/[...nextauth]/route.ts", "api/push/fire/route.ts", "api/email-verification/confirm/route.ts", ...["request", "check", "confirm"].map((r) => `api/password-reset/${r}/route.ts`)];
     const routes = files("route.ts").filter(([f, code]) => !/require(PendingUserId|UserId|Admin)\(/.test(code) && !publicRoutes.includes(f));
     expect(routes.map(([f]) => f)).toEqual([]);
 

@@ -3,7 +3,8 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { requirePendingUserId } from "@/lib/session";
 import { sendResponse } from "@/lib/server/emailResponses";
-import { changePendingEmail, ipHashOf } from "@/lib/server/emailVerification";
+import { ipHashOf } from "@/lib/server/emailLinks";
+import { changePendingEmail } from "@/lib/server/emailVerification";
 
 const addressSchema = z.object({ email: z.string().email() });
 

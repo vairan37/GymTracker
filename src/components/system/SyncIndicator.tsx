@@ -9,7 +9,7 @@ import { pendingCount, syncNow, syncStatus } from "@/lib/offline/sync";
 import { useOnlineStatus } from "@/lib/offline/useOnlineStatus";
 import { useIslandShown } from "@/components/session/RestIsland";
 
-const HIDDEN_ON = ["/login", "/signup", "/privacy", "/verify-email", "/confirm-email"];
+const HIDDEN_ON = ["/login", "/signup", "/privacy", "/verify-email", "/confirm-email", "/forgot-password", "/reset-password"];
 const isSessionPage = (path: string) => /^\/workouts\/[^/]+\/active\/?$/.test(path);
 
 /**

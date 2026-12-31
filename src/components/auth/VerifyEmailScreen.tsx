@@ -5,6 +5,7 @@ import { getSession } from "next-auth/react";
 import { MailCheck } from "lucide-react";
 import { LogoutButton } from "@/components/system/LogoutButton";
 import { formatWait } from "@/lib/formatWait";
+import { useCountdown } from "@/lib/useCountdown";
 import { EmailCard, PRIMARY_BUTTON } from "./EmailCard";
 
 const CHECK_EVERY_MS = 5000;
@@ -24,7 +25,7 @@ const FAILURES: Record<string, string> = {
 export function VerifyEmailScreen(initial: { email: string; linkSent: boolean; retryIn: number }) {
   const [email, setEmail] = useState(initial.email);
   const [linkSent, setLinkSent] = useState(initial.linkSent);
-  const [wait, setWait] = useState(initial.retryIn);
+  const [wait, setWait] = useCountdown(initial.retryIn);
   const [message, setMessage] = useState<{ text: string; failed: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   /** The corrected address, null while it isn't being edited. */
@@ -49,18 +50,6 @@ export function VerifyEmailScreen(initial: { email: string; linkSent: boolean; r
       document.removeEventListener("visibilitychange", check);
     };
   }, []);
-
-  // Counts down to a point in time: a phone locked meanwhile finds it right.
-  useEffect(() => {
-    if (wait <= 0) return;
-    const end = Date.now() + wait * 1000;
-    const timer = setInterval(() => {
-      const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
-      setWait(left);
-    }, 1000);
-    return () => clearInterval(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- restarted by a new wait only, not by each second
-  }, [wait > 0]);
 
   /** Null when it went through, else what went wrong. */
   async function post(path: string, body?: object): Promise<string | null> {

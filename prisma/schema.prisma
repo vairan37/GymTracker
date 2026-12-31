@@ -47,6 +47,7 @@ model User {
   emailVerificationTokens EmailVerificationToken[]
   emailSends        EmailSend[]
   passwordAttempts  PasswordAttempt[]
+  passwordResetTokens PasswordResetToken[]
 }
 
 /// One row per try at the current password when changing it, to limit them
@@ -58,6 +59,38 @@ model PasswordAttempt {
   createdAt DateTime @default(now())
 
   @@index([userId, createdAt])
+  @@index([createdAt])
+}
+
+/// A link to choose a new password. Its own table: a confirmation link is
+/// worth nothing here, nor the other way round. Only the token's hash is stored.
+model PasswordResetToken {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // The address it was sent to: worth nothing once the account has another.
+  email        String
+  tokenHash    String    @unique
+  createdAt    DateTime  @default(now())
+  expiresAt    DateTime
+  usedAt       DateTime?
+  supersededAt DateTime?
+
+  @@index([userId])
+}
+
+/// One row per request for such a link, account or not, to limit them.
+/// Both are hashed; deleted by the first request made after 24 hours.
+model PasswordResetRequest {
+  id          String   @id @default(cuid())
+  addressHash String
+  ipHash      String?
+  // False over the address's limit: counts for the IP only.
+  sends       Boolean
+  createdAt   DateTime @default(now())
+
+  @@index([addressHash, createdAt])
+  @@index([ipHash, createdAt])
   @@index([createdAt])
 }
 
