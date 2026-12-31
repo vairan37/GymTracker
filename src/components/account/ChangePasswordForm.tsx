@@ -2,12 +2,12 @@
 
 import { useRef, useState } from "react";
 import { getSession } from "next-auth/react";
-import type { ChangePasswordError } from "@/app/api/account/password/route";
 import { PasswordInput } from "@/components/auth/PasswordInput";
 import { formatWait } from "@/lib/formatWait";
 import { withSyncPaused } from "@/lib/offline/sync";
 import { useOnlineStatus } from "@/lib/offline/useOnlineStatus";
 import { PASSWORD_MIN, changePasswordSchema, fieldErrors, type FieldErrors, type PasswordField } from "@/lib/password";
+import type { PasswordError } from "@/lib/server/passwordResponses";
 import { ResetLinkPanel } from "./ResetLinkPanel";
 
 const EMPTY = { current: "", next: "", confirm: "" };
@@ -60,7 +60,7 @@ export function ChangePasswordForm({ email }: { email: string }) {
           body: JSON.stringify(parsed.data),
         })
       );
-      const body = (await res.json().catch(() => null)) as (Partial<ChangePasswordError> & { signedIn?: boolean }) | null;
+      const body = (await res.json().catch(() => null)) as (Partial<PasswordError> & { signedIn?: boolean }) | null;
       if (res.ok) {
         setValues(EMPTY);
         setErrors({});

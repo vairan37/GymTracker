@@ -29,6 +29,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       "Inscription : un e-mail de confirmation est demandé pour les nouveaux comptes. Rien ne change pour les comptes existants",
       "Réglages : tu peux changer ton mot de passe. Tes autres appareils devront alors se reconnecter",
       "Mot de passe oublié : reçois un lien par e-mail pour en choisir un nouveau, depuis la connexion ou les réglages",
+      "Réglages : tu peux télécharger tes données et supprimer ton compte",
       "Changer de compte sur un même appareil ne perd plus les modifications pas encore synchronisées",
     ],
   },

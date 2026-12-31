@@ -1,8 +1,9 @@
+import { CONTACT_EMAIL } from "@/lib/contact";
+
 // Shared by the /privacy page and the signup-form modal so both always show
 // the same text.
 
 const OWNER_NAME = "Raveau Victor";
-const CONTACT_EMAIL = "victor@raveau.dev";
 export const PRIVACY_LAST_UPDATED = "31 décembre 2026";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -97,7 +98,7 @@ export function PrivacyPolicyContent() {
             Irlande (eu-west-1).
           </li>
           <li>
-            E-mails de confirmation et de mot de passe envoyés par <strong>Resend</strong>, qui
+            E-mails de confirmation, de mot de passe et de suppression de compte envoyés par <strong>Resend</strong>, qui
             reçoit pour cela ton adresse e-mail et la traite aux États-Unis.
           </li>
         </List>
@@ -140,15 +141,34 @@ export function PrivacyPolicyContent() {
 
       <Section title="Durée de conservation">
         <p>
-          Tes données sont conservées tant que ton compte existe. Sur simple demande par e-mail,
-          ton compte et toutes les données associées sont supprimés de la base de données.
+          Tes données sont conservées tant que ton compte existe. Tu peux le supprimer toi-même dans
+          Réglages, « Supprimer mon compte », ou le demander par e-mail. Ton compte et tes données
+          sont alors supprimés tout de suite et définitivement, avec les images que tu as envoyées.
+          Il reste ensuite :
         </p>
+        <List>
+          <li>
+            l&apos;identifiant technique de ton compte (une suite de caractères au hasard, sans ton
+            nom ni ton e-mail) et la date de suppression, gardés 1 an. Ils servent à effacer tes
+            données de tes autres appareils quand ils se reconnectent ;
+          </li>
+          <li>les sauvegardes automatiques de la base de données, effacées au bout de 24 heures ;</li>
+          <li>
+            les copies que d&apos;autres utilisateurs ont faites de tes exercices publiés, sans ton
+            pseudo ;
+          </li>
+          <li>
+            les demandes d&apos;évolution déjà acceptées, dans l&apos;outil de suivi (Notion), sans ton
+            nom ni ton e-mail.
+          </li>
+        </List>
       </Section>
 
       <Section title="Tes droits">
         <p>
           Conformément au RGPD, tu peux accéder à tes données, les rectifier, les exporter ou
-          demander leur suppression, ainsi que t&apos;opposer à leur traitement. Il suffit
+          demander leur suppression, ainsi que t&apos;opposer à leur traitement. L&apos;export et la
+          suppression se font dans Réglages, « Supprimer mon compte ». Pour le reste, il suffit
           d&apos;écrire à{" "}
           <a href={`mailto:${CONTACT_EMAIL}`} className="font-medium text-accent">
             {CONTACT_EMAIL}

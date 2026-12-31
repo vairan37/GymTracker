@@ -288,3 +288,14 @@ export function AccountLinks() {
     </>
   );
 }
+
+export function DeleteAccountLink() {
+  return (
+    <Link
+      href="/settings/delete-account"
+      className="mt-4 block w-full rounded-full py-3 text-center text-sm font-medium text-red-600 active:bg-border dark:text-red-400"
+    >
+      Supprimer mon compte
+    </Link>
+  );
+}

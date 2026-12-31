@@ -88,6 +88,9 @@ function write(chrono: Chrono | null) {
   for (const l of listeners) l();
 }
 
+/** Forgets the chrono, whichever exercise it is on. */
+export const clearChrono = () => write(null);
+
 function subscribe(listener: () => void) {
   listeners.add(listener);
   const onStorage = (e: StorageEvent) => e.key === STORAGE_KEY && listener();
