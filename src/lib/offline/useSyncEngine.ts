@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { localDb } from "./db";
-import { syncNow } from "./sync";
+import { pendingCount, syncNow } from "./sync";
 import { isNetworkSlow } from "./network";
 
 /**
@@ -30,7 +29,7 @@ export function useSyncEngine() {
     // (it stays "offline" until a sync answers fast); changes from other
     // devices pulled every 5 min.
     const retry = setInterval(async () => {
-      if (isNetworkSlow() || (await localDb.outbox.count()) > 0) void syncNow();
+      if (isNetworkSlow() || (await pendingCount()) > 0) void syncNow();
     }, 20_000);
     const pull = setInterval(() => void syncNow(), 5 * 60_000);
 

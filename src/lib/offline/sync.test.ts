@@ -1,12 +1,12 @@
 import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { localDb } from "./db";
-import { applyResponse, syncNow, syncStatus, takeBatch } from "./sync";
+import { applyResponse, clearLocalData, pendingCount, syncNow, syncStatus, takeBatch, withSyncPaused } from "./sync";
 import { SYNC_TIMEOUT_MS, isNetworkSlow, markNetworkOk } from "./network";
 import { logSetGroup, startSessionFrom, deleteWorkout, updateSet, setExerciseNote, addSessionExercise, changeSessionExercise, removeSessionExercise, resetSessionToTemplate, setSessionTrackMode } from "./writes";
 import { loadTemplateReset } from "./queries";
 import type { OutboxEntry } from "./db";
-import type { SyncResponse } from "@/lib/sync/protocol";
+import { opKey, type SyncOp, type SyncResponse } from "@/lib/sync/protocol";
 
 const prefs = { email: "a@b.c", units: "kg", weeklyGoal: 4, bodyWeightKg: null, weightStepKg: 1.5, restSeconds: 90 };
 
@@ -409,6 +409,83 @@ describe("syncNow", () => {
     ]);
     expect(await localDb.outbox.count()).toBe(2); // still u1's
     expect(await localDb.workouts.get("t1")).toBeUndefined();
+  });
+});
+
+describe("withSyncPaused", () => {
+  it("holds the syncs asked meanwhile, then runs them, even after a failure", async () => {
+    const fetched = vi.fn(async () => Response.json(response()));
+    vi.stubGlobal("fetch", fetched);
+    let end!: (e: Error) => void;
+    const work = withSyncPaused(() => new Promise<void>((_, reject) => (end = reject)));
+    void syncNow();
+    await new Promise((r) => setImmediate(r));
+    expect(fetched).not.toHaveBeenCalled();
+    end(new Error("x"));
+    await expect(work).rejects.toThrow("x");
+    await syncNow();
+    expect(fetched).toHaveBeenCalled();
+  });
+});
+
+describe("two accounts on one device", () => {
+  const sent: { userId: string | null; keys: string[] }[] = [];
+  /** The server with `userId` signed in: accepts everything, holds nothing. */
+  function signInAs(userId: string) {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit) => {
+        const body = JSON.parse(init.body as string) as { userId: string | null; since: string | null; ops: SyncOp[] };
+        if (body.userId && body.userId !== userId) return Response.json({ error: "account-mismatch", userId }, { status: 409 });
+        sent.push({ userId, keys: body.ops.map(opKey) });
+        return Response.json(response({ userId, full: !body.since, acked: body.ops.map(opKey) }));
+      })
+    );
+    return syncNow();
+  }
+  const sentBy = (userId: string) => sent.filter((s) => s.userId === userId).flatMap((s) => s.keys).sort();
+  beforeEach(() => void (sent.length = 0));
+
+  async function unsentSession() {
+    const id = (await startSessionFrom("t1"))!;
+    const [we] = await localDb.workoutExercises.where("workoutId").equals(id).toArray();
+    const steps = [{ reps: 8.5, weight: 60, rpe: null, repsRight: null, weightRight: null }];
+    await logSetGroup({ workoutId: id, workoutExerciseId: we.id, setType: "normal", unilateral: false, steps });
+    await setExerciseNote("ex-1", "siège 4");
+    return (await localDb.outbox.toCollection().primaryKeys()).sort();
+  }
+
+  // The session expired or was signed out elsewhere, or the button was used.
+  it.each([["the session was signed out", false], ["a logout", true]])("never sends nor loses the first one's edits after %s", async (_, logout) => {
+    const keys = await unsentSession();
+    expect(keys).toHaveLength(4);
+    if (logout) await clearLocalData();
+
+    await signInAs("u2");
+    expect(sentBy("u2")).toEqual([]);
+    expect(await pendingCount()).toBe(0);
+    expect(await localDb.setLogs.count()).toBe(0);
+    // The same exercise's note, by the second account.
+    await setExerciseNote("ex-1", "siège 9");
+    await syncNow();
+    expect(sentBy("u2")).toEqual(["exerciseNote:ex-1"]);
+
+    if (logout) await clearLocalData();
+    await signInAs("u1");
+    expect(sentBy("u1")).toEqual(keys);
+    expect(sentBy("u2")).toEqual(["exerciseNote:ex-1"]);
+    expect(await localDb.outbox.count()).toBe(0);
+  });
+
+  it("puts the first one's data back as it was", async () => {
+    await unsentSession();
+    await clearLocalData("u2");
+    await setExerciseNote("ex-1", "siège 9");
+    await clearLocalData("u1");
+    await applyResponse(response({ full: true }), []);
+    expect(await localDb.setLogs.toArray()).toMatchObject([{ reps: 8.5, weight: 60 }]);
+    expect(await localDb.exerciseNotes.get("ex-1")).toEqual({ exerciseId: "ex-1", text: "siège 4" });
+    expect(await pendingCount()).toBe(4);
   });
 });
 
