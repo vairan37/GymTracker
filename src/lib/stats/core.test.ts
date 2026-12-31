@@ -33,6 +33,8 @@ describe("repRangeOf", () => {
   it("counts the counts that used to fall between ranges", () => {
     expect(repRangeOf(1)).toBe("1");
     expect(repRangeOf(2)).toBe("2-5");
+    // Half reps: only the finished ones count.
+    expect([1.5, 5.5, 8.5, 14.5].map(repRangeOf)).toEqual(["1", "2-5", "6-8", "9-14"]);
     expect(repRangeOf(7)).toBe("6-8");
     expect(repRangeOf(13)).toBe("9-14");
     expect(repRangeOf(14)).toBe("9-14");
@@ -52,6 +54,13 @@ describe("summarizeSets", () => {
     expect(s.bilateral?.prByRange).toEqual({ "2-5": 70, "6-8": 65 });
     expect(s.left).toBeNull();
     expect(s.right).toBeNull();
+  });
+
+  it("half reps count for half in the volume and the 1RM", () => {
+    const s = summarizeSets([r(1, 0, 60, 8.5)], weightOf);
+    expect(s.volume).toBe(510);
+    expect(s.bilateral?.oneRepMax).toBeCloseTo(77);
+    expect(s.bilateral?.prByRange).toEqual({ "6-8": 60 });
   });
 
   it("mixed session: volume adds every step, sets count distinct sets, records use main steps", () => {

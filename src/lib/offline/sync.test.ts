@@ -1,12 +1,12 @@
 import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { localDb } from "./db";
-import { applyResponse, syncNow, syncStatus, takeBatch } from "./sync";
+import { applyResponse, clearLocalData, pendingCount, syncNow, syncStatus, takeBatch, withSyncPaused } from "./sync";
 import { SYNC_TIMEOUT_MS, isNetworkSlow, markNetworkOk } from "./network";
-import { logSetGroup, startSessionFrom, deleteWorkout, updateSet, setExerciseNote, addSessionExercise, changeSessionExercise, removeSessionExercise, resetSessionToTemplate } from "./writes";
+import { logSetGroup, startSessionFrom, deleteWorkout, updateSet, setExerciseNote, addSessionExercise, changeSessionExercise, removeSessionExercise, resetSessionToTemplate, setSessionTrackMode } from "./writes";
 import { loadTemplateReset } from "./queries";
 import type { OutboxEntry } from "./db";
-import type { SyncResponse } from "@/lib/sync/protocol";
+import { opKey, type SyncOp, type SyncResponse } from "@/lib/sync/protocol";
 
 const prefs = { email: "a@b.c", units: "kg", weeklyGoal: 4, bodyWeightKg: null, weightStepKg: 1.5, restSeconds: 90 };
 
@@ -233,7 +233,21 @@ describe("add / change an exercise in a running session", () => {
     expect(await loadTemplateReset(id)).toBeNull();
   });
 
+  it("switches an exercise to distance for this session only", async () => {
+    await localDb.workoutExercises.update("twe1", { trackMode: "duration", plannedDurationSec: 1200 });
+    const { id, first } = await session();
+    await localDb.outbox.clear();
+    await setSessionTrackMode(first.id, "distance");
+    expect(await localDb.workoutExercises.get(first.id)).toMatchObject({ trackMode: "distance", plannedDurationSec: 1200 });
+    expect(await localDb.workoutExercises.get("twe1")).toMatchObject({ trackMode: "duration" });
+    expect((await localDb.outbox.toArray()).map((e) => e.key)).toEqual([`workoutExercise:${first.id}`]);
+    // « Revenir à la séance type » puts the time back.
+    await resetSessionToTemplate(id);
+    expect(await localDb.workoutExercises.get(first.id)).toMatchObject({ trackMode: "duration", plannedDurationSec: 1200 });
+  });
+
   it("never touches a template", async () => {
+    await expect(setSessionTrackMode("twe1", "distance")).rejects.toThrow();
     await expect(resetSessionToTemplate("t1")).rejects.toThrow();
     await expect(removeSessionExercise("twe1")).rejects.toThrow();
     await expect(addSessionExercise("t1", "twe1", curl)).rejects.toThrow();
@@ -335,6 +349,38 @@ describe("takeBatch", () => {
 });
 
 describe("syncNow", () => {
+  it("lets the other edits through when the server refuses one, which stays here", async () => {
+    await startSessionFrom("t1");
+    const [refused, accepted] = (await localDb.outbox.toArray()).map((e) => e.key);
+    const answer = (partial: Partial<SyncResponse>) => vi.stubGlobal("fetch", vi.fn(async () => Response.json(response(partial))));
+    answer({ acked: [accepted], rejected: [{ key: refused, field: "reps", code: "invalid_type" }] });
+    await syncNow();
+    expect((await localDb.outbox.toArray()).map((e) => e.key)).toEqual([refused]);
+    expect(syncStatus.get()).toMatchObject({ state: "idle", rejected: { count: 1, field: "reps" } });
+    // The server updated: it goes through, nothing lost.
+    answer({ acked: [refused], rejected: [] });
+    await syncNow();
+    expect(await localDb.outbox.count()).toBe(0);
+    expect(syncStatus.get().rejected).toBeNull();
+  });
+
+  it("keeps the outbox and the local data while the address isn't confirmed", async () => {
+    await startSessionFrom("t1");
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "email-unverified" }, { status: 403 })));
+    await syncNow();
+    expect(syncStatus.get().state).toBe("unverified");
+    expect(await localDb.outbox.count()).toBe(2);
+    expect(await localDb.workouts.get("t1")).toBeDefined();
+  });
+
+  it("tells the HTTP code of a failed sync", async () => {
+    await startSessionFrom("t1");
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "x" }, { status: 500 })));
+    await syncNow();
+    expect(syncStatus.get()).toMatchObject({ state: "error", errorCode: 500 });
+    expect(await localDb.outbox.count()).toBe(2);
+  });
+
   it("keeps the outbox when the session has expired", async () => {
     await startSessionFrom("t1");
     vi.stubGlobal("fetch", vi.fn(async () => new Response("unauthorized", { status: 401 })));
@@ -363,6 +409,83 @@ describe("syncNow", () => {
     ]);
     expect(await localDb.outbox.count()).toBe(2); // still u1's
     expect(await localDb.workouts.get("t1")).toBeUndefined();
+  });
+});
+
+describe("withSyncPaused", () => {
+  it("holds the syncs asked meanwhile, then runs them, even after a failure", async () => {
+    const fetched = vi.fn(async () => Response.json(response()));
+    vi.stubGlobal("fetch", fetched);
+    let end!: (e: Error) => void;
+    const work = withSyncPaused(() => new Promise<void>((_, reject) => (end = reject)));
+    void syncNow();
+    await new Promise((r) => setImmediate(r));
+    expect(fetched).not.toHaveBeenCalled();
+    end(new Error("x"));
+    await expect(work).rejects.toThrow("x");
+    await syncNow();
+    expect(fetched).toHaveBeenCalled();
+  });
+});
+
+describe("two accounts on one device", () => {
+  const sent: { userId: string | null; keys: string[] }[] = [];
+  /** The server with `userId` signed in: accepts everything, holds nothing. */
+  function signInAs(userId: string) {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit) => {
+        const body = JSON.parse(init.body as string) as { userId: string | null; since: string | null; ops: SyncOp[] };
+        if (body.userId && body.userId !== userId) return Response.json({ error: "account-mismatch", userId }, { status: 409 });
+        sent.push({ userId, keys: body.ops.map(opKey) });
+        return Response.json(response({ userId, full: !body.since, acked: body.ops.map(opKey) }));
+      })
+    );
+    return syncNow();
+  }
+  const sentBy = (userId: string) => sent.filter((s) => s.userId === userId).flatMap((s) => s.keys).sort();
+  beforeEach(() => void (sent.length = 0));
+
+  async function unsentSession() {
+    const id = (await startSessionFrom("t1"))!;
+    const [we] = await localDb.workoutExercises.where("workoutId").equals(id).toArray();
+    const steps = [{ reps: 8.5, weight: 60, rpe: null, repsRight: null, weightRight: null }];
+    await logSetGroup({ workoutId: id, workoutExerciseId: we.id, setType: "normal", unilateral: false, steps });
+    await setExerciseNote("ex-1", "siège 4");
+    return (await localDb.outbox.toCollection().primaryKeys()).sort();
+  }
+
+  // The session expired or was signed out elsewhere, or the button was used.
+  it.each([["the session was signed out", false], ["a logout", true]])("never sends nor loses the first one's edits after %s", async (_, logout) => {
+    const keys = await unsentSession();
+    expect(keys).toHaveLength(4);
+    if (logout) await clearLocalData();
+
+    await signInAs("u2");
+    expect(sentBy("u2")).toEqual([]);
+    expect(await pendingCount()).toBe(0);
+    expect(await localDb.setLogs.count()).toBe(0);
+    // The same exercise's note, by the second account.
+    await setExerciseNote("ex-1", "siège 9");
+    await syncNow();
+    expect(sentBy("u2")).toEqual(["exerciseNote:ex-1"]);
+
+    if (logout) await clearLocalData();
+    await signInAs("u1");
+    expect(sentBy("u1")).toEqual(keys);
+    expect(sentBy("u2")).toEqual(["exerciseNote:ex-1"]);
+    expect(await localDb.outbox.count()).toBe(0);
+  });
+
+  it("puts the first one's data back as it was", async () => {
+    await unsentSession();
+    await clearLocalData("u2");
+    await setExerciseNote("ex-1", "siège 9");
+    await clearLocalData("u1");
+    await applyResponse(response({ full: true }), []);
+    expect(await localDb.setLogs.toArray()).toMatchObject([{ reps: 8.5, weight: 60 }]);
+    expect(await localDb.exerciseNotes.get("ex-1")).toEqual({ exerciseId: "ex-1", text: "siège 4" });
+    expect(await pendingCount()).toBe(4);
   });
 });
 

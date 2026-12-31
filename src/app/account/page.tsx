@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { ChevronRight, Inbox, Lightbulb, Settings } from "lucide-react";
 import { isAdminEmail } from "@/lib/admin";
 import { prisma } from "@/lib/db";
-import { requireUserId } from "@/lib/session";
+import { requirePageUserId } from "@/lib/session";
 import { nameFromEmail } from "@/lib/user";
 import {
   activeWeeks,
@@ -44,8 +44,7 @@ const MONTH_SHORT = [
 ];
 
 export default async function AccountPage() {
-  const userId = await requireUserId();
-  if (!userId) redirect("/login");
+  const userId = await requirePageUserId();
 
   const user = await prisma.user.findUnique({
     where: { id: userId },

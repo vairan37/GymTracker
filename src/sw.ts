@@ -159,7 +159,7 @@ const exerciseApiCaching: RuntimeCaching = {
 
 const exercisePageCaching: RuntimeCaching = {
   matcher: ({ url, sameOrigin }) => sameOrigin && /^\/exercises(\/.*)?$/.test(url.pathname),
-  handler: new StaleWhileRevalidate({ cacheName: "gymtracker-exercises-pages" }),
+  handler: new StaleWhileRevalidate({ cacheName: "gymtracker-exercises-pages", plugins: [pagesOnly] }),
 };
 
 // The other workout pages (editor, new workout) are rendered on the server
@@ -203,12 +203,20 @@ const oldProgressRedirect: RuntimeCaching = {
   },
 };
 
+// Pages opened by an emailed link: never stored, a cached request could keep
+// what follows the "#", the token.
+const emailLinkPages: RuntimeCaching = {
+  matcher: ({ url, sameOrigin }) => sameOrigin && /^\/(confirm-email|reset-password)\/?$/.test(url.pathname),
+  handler: new NetworkOnly(),
+};
+
 const serwist = new Serwist({
   precacheEntries: self.__SW_MANIFEST,
   skipWaiting: true,
   clientsClaim: true,
   navigationPreload: true,
   runtimeCaching: [
+    emailLinkPages,
     mediaCaching,
     oldProgressRedirect,
     exerciseApiCaching,

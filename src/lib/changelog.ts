@@ -19,6 +19,23 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.10.0",
+    date: "2026-12-31",
+    changes: [
+      "Cardio et gainage : règle un exercice sur Durée ou Distance, avec un chronomètre et un anneau d'objectif pendant la séance",
+      "Demi-reps : note 8,5 quand la dernière rép n'est pas finie",
+      "Les cases de nombres n'acceptent plus de lettres",
+      "Synchro : une donnée refusée ne bloque plus les autres, et le message dit ce qui coince",
+      "Inscription : un e-mail de confirmation est demandé pour les nouveaux comptes. Rien ne change pour les comptes existants",
+      "Réglages : tu peux changer ton mot de passe. Tes autres appareils devront alors se reconnecter",
+      "Mot de passe oublié : reçois un lien par e-mail pour en choisir un nouveau, depuis la connexion ou les réglages",
+      "Réglages : tu peux télécharger tes données et supprimer ton compte",
+      "Connexion : les majuscules dans l'adresse e-mail ne comptent plus",
+      "Connexion : après plusieurs mauvais mots de passe, il faut attendre avant de réessayer",
+      "Changer de compte sur un même appareil ne perd plus les modifications pas encore synchronisées",
+    ],
+  },
+  {
     version: "1.9.0",
     date: "2026-12-22",
     changes: [

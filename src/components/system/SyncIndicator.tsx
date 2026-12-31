@@ -9,7 +9,7 @@ import { pendingCount, syncNow, syncStatus } from "@/lib/offline/sync";
 import { useOnlineStatus } from "@/lib/offline/useOnlineStatus";
 import { useIslandShown } from "@/components/session/RestIsland";
 
-const HIDDEN_ON = ["/login", "/signup", "/privacy"];
+const HIDDEN_ON = ["/login", "/signup", "/privacy", "/verify-email", "/confirm-email", "/forgot-password", "/reset-password"];
 const isSessionPage = (path: string) => /^\/workouts\/[^/]+\/active\/?$/.test(path);
 
 /**
@@ -23,7 +23,7 @@ const isSessionPage = (path: string) => /^\/workouts\/[^/]+\/active\/?$/.test(pa
 export function SyncIndicator({ inSession = false }: { inSession?: boolean }) {
   const pathname = usePathname();
   const online = useOnlineStatus();
-  const { state } = useSyncExternalStore(syncStatus.subscribe, syncStatus.get, syncStatus.getServer);
+  const { state, errorCode, rejected } = useSyncExternalStore(syncStatus.subscribe, syncStatus.get, syncStatus.getServer);
   const pending = useLiveQuery(() => pendingCount(), [], 0);
   const islandShown = useIslandShown();
 
@@ -65,11 +65,28 @@ export function SyncIndicator({ inSession = false }: { inSession?: boolean }) {
       </a>
     );
     tone = "bg-amber-500/15 text-amber-700 dark:text-amber-400";
+  } else if (state === "unverified") {
+    content = (
+      <a href="/verify-email" className="inline-flex items-center gap-1.5">
+        <TriangleAlert aria-hidden className="h-3.5 w-3.5" />
+        E-mail à confirmer
+      </a>
+    );
+    tone = "bg-amber-500/15 text-amber-700 dark:text-amber-400";
   } else if (state === "error" && pending > 0) {
     content = (
       <button type="button" onClick={() => void syncNow()} className="inline-flex items-center gap-1.5">
         <TriangleAlert aria-hidden className="h-3.5 w-3.5" />
-        Synchro en échec · réessayer
+        Synchro en échec{errorCode != null && ` (erreur ${errorCode})`} · réessayer
+      </button>
+    );
+    tone = "bg-red-500/10 text-red-600";
+  } else if (rejected && pending > 0 && state !== "syncing") {
+    // The others went through; these stay on the device.
+    content = (
+      <button type="button" onClick={() => void syncNow()} className="inline-flex items-center gap-1.5">
+        <TriangleAlert aria-hidden className="h-3.5 w-3.5" />
+        {rejected.count > 1 ? `${rejected.count} modifications refusées` : "1 modification refusée"} ({rejected.field}) · réessayer
       </button>
     );
     tone = "bg-red-500/10 text-red-600";

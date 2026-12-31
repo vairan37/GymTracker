@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db";
-import { isAdminEmail, isAdminEmailVariant } from "@/lib/admin";
+import { passwordSchema } from "@/lib/password";
+import { hashPassword } from "@/lib/server/password";
+import { ipHashOf } from "@/lib/server/emailLinks";
+import { isEmailTaken, sendVerification } from "@/lib/server/emailVerification";
 
 const signupSchema = z.object({
   email: z.string().email(),
-  password: z.string().min(8).max(200),
+  password: passwordSchema,
   acceptPrivacy: z.literal(true),
 });
 
@@ -18,19 +20,20 @@ export async function POST(request: NextRequest) {
   }
   const { email, password } = parsed.data;
 
-  // Emails are unique case-sensitively only: without this, "Admin@x.com"
-  // could sign up next to the admin's "admin@x.com". The exact address goes
-  // through the usual uniqueness check.
-  const adminLookalike = isAdminEmailVariant(email) && !isAdminEmail(email);
-  const existing = adminLookalike || (await prisma.user.findUnique({ where: { email } }));
-  if (existing) {
+  if (await isEmailTaken(prisma, email)) {
     return NextResponse.json({ error: "Un compte existe déjà avec cet email." }, { status: 409 });
   }
 
-  const passwordHash = await bcrypt.hash(password, 10);
+  const passwordHash = await hashPassword(password);
   const user = await prisma.user.create({
-    data: { email, passwordHash, privacyAcceptedAt: new Date() },
+    data: { email, passwordHash, emailVerified: false, privacyAcceptedAt: new Date() },
     select: { id: true, email: true },
+  });
+
+  // The account stands whether the email leaves or not: the waiting screen
+  // tells, and sends another.
+  await sendVerification(prisma, user.id, { ipHash: ipHashOf(request.headers) }).catch((err: unknown) => {
+    console.error("[signup] verification failed:", err instanceof Error ? err.name : "unknown");
   });
 
   return NextResponse.json({ user }, { status: 201 });

@@ -1,6 +1,5 @@
-import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
-import { requireUserId } from "@/lib/session";
+import { requirePageUserId } from "@/lib/session";
 import { MAX_PUBLISHED, listMyPublications } from "@/lib/server/marketplace";
 import { DesktopTopBar } from "@/components/desktop/DesktopTopBar";
 import { DeskCard } from "@/components/desktop/DeskCard";
@@ -9,8 +8,7 @@ import { MarketplaceHelp } from "@/components/marketplace/MarketplaceHelp";
 import { MyPublications } from "@/components/marketplace/MyPublications";
 
 export default async function MyPublicationsPage() {
-  const userId = await requireUserId();
-  if (!userId) redirect("/login");
+  const userId = await requirePageUserId();
   const items = await listMyPublications(prisma, userId);
 
   return (

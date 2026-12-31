@@ -112,3 +112,18 @@ describe("balanceAdvice", () => {
     expect(balanceAdvice(pair(8, 7))).toBe("Équilibré");
   });
 });
+
+describe("sessionMinutes with duration exercises", () => {
+  it("counts the planned time of each duration set", () => {
+    const cardio = { id: "c", name: "Cardio", exercises: [ex({ plannedSets: 1, trackMode: "duration", plannedDurationSec: 1200 })] };
+    expect(sessionMinutes(cardio, 90)).toBe(20);
+    const plank = { id: "p", name: "Gainage", exercises: [ex({ plannedSets: 3, trackMode: "duration", plannedDurationSec: 60 })] };
+    // 3 × 60 s + 2 × 90 s rest = 6 min → 5
+    expect(sessionMinutes(plank, 90)).toBe(5);
+  });
+
+  it("estimates a distance set at 6 min per km", () => {
+    const run = { id: "r", name: "Course", exercises: [ex({ plannedSets: 1, trackMode: "distance", plannedDistanceKm: 5 })] };
+    expect(sessionMinutes(run, 90)).toBe(30);
+  });
+});

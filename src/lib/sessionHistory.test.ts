@@ -54,3 +54,19 @@ describe("sessionHistory", () => {
     expect(sessionHistory(src, "now", ["squat"], null).get("squat")).toEqual({ lastTime: [], liftHistory: [] });
   });
 });
+
+describe("sessionHistory with duration sets", () => {
+  const cardioSrc: HistorySource = {
+    ...src,
+    sets: [
+      ...src.sets,
+      { ...set("b", 3, 0, "2026-11-08T10:20:00.000Z"), reps: null, weight: null, durationSec: 600, distanceKm: 2 },
+    ],
+  };
+
+  it("shows their time in last time, and leaves them out of the lift history", () => {
+    const h = sessionHistory(cardioSrc, "now", ["bench"], null).get("bench")!;
+    expect(h.lastTime[2]).toMatchObject({ setNumber: 3, durationSec: 600, distanceKm: 2 });
+    expect(h.liftHistory).toEqual(sessionHistory(src, "now", ["bench"], null).get("bench")!.liftHistory);
+  });
+});

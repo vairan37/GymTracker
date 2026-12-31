@@ -133,6 +133,15 @@ export async function readWorkouts(): Promise<ListWorkout[]> {
   }));
 }
 
+/** Workouts holding a duration set (cardio, planks): logged sessions the stats rows leave out. */
+export async function readTimedWorkoutIds(): Promise<string[]> {
+  const ids = new Set<string>();
+  await localDb.setLogs.each((s) => {
+    if (s.durationSec != null) ids.add(s.workoutId);
+  });
+  return [...ids];
+}
+
 /** Every set of the account as the stats rows (UserSetLogRow), oldest first. */
 export async function readUserSetLogs(): Promise<UserSetLogRow[]> {
   const [sets, wes, workouts, exercises] = await Promise.all([
@@ -146,6 +155,8 @@ export async function readUserSetLogs(): Promise<UserSetLogRow[]> {
   const exById = new Map(exercises.map((e) => [e.id, e]));
   const rows: UserSetLogRow[] = [];
   for (const s of sets) {
+    // Duration sets (cardio, planks) have no reps × weight: left out.
+    if (s.durationSec != null) continue;
     const we = weById.get(s.workoutExerciseId);
     const w = we && wById.get(we.workoutId);
     if (!we || !w) continue;

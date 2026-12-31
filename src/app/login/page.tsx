@@ -1,13 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { AuthLayout } from "@/components/auth/AuthLayout";
+import { loginError } from "@/lib/loginLimit";
 import { safeCallbackPath } from "@/lib/safeRedirect";
 
+const never = () => () => {};
+function readNotice() {
+  const params = new URLSearchParams(window.location.search);
+  if (params.has("password-changed")) return "Mot de passe changé. Connecte-toi.";
+  return params.has("account-deleted") ? "Ton compte a été supprimé." : null;
+}
+
 export default function LoginPage() {
+  // Sent here with something to tell: by ResetPasswordScreen, or leaveDeletedAccount.
+  const notice = useSyncExternalStore(never, readNotice, () => null);
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -26,7 +36,7 @@ export default function LoginPage() {
     });
 
     if (res?.error) {
-      setError("Email ou mot de passe incorrect.");
+      setError(loginError(res.code));
       setSubmitting(false);
       return;
     }
@@ -43,6 +53,12 @@ export default function LoginPage() {
         <span className="lg:hidden">Connexion</span>
         <span className="hidden lg:inline">Content de te revoir</span>
       </h1>
+
+      {notice && (
+        <p role="status" className="mt-3 text-sm font-medium text-green-700 dark:text-green-400">
+          {notice}
+        </p>
+      )}
 
       <form onSubmit={handleSubmit} className="mt-5 space-y-4">
         <div>
@@ -72,9 +88,12 @@ export default function LoginPage() {
             autoComplete="current-password"
             className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2.5"
           />
+          <Link href="/forgot-password" className="mt-1 inline-block py-1 text-sm font-medium text-accent">
+            Mot de passe oublié ?
+          </Link>
         </div>
 
-        {error && <p className="text-sm text-red-500">{error}</p>}
+        {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
 
         <button
           type="submit"

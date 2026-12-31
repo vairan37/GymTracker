@@ -18,6 +18,13 @@ export function FirstSyncNotice() {
             Se reconnecter
           </a>
         </p>
+      ) : state === "unverified" ? (
+        <p>
+          Ton adresse e-mail n&apos;est pas encore confirmée.{" "}
+          <a href="/verify-email" className="underline">
+            Confirmer
+          </a>
+        </p>
       ) : !online ? (
         <p>Hors ligne : tes données n&apos;ont pas encore été téléchargées sur cet appareil. Reconnecte-toi au réseau une première fois.</p>
       ) : failed ? (

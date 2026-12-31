@@ -59,9 +59,14 @@ export function cachesToClearOnLogout(names: readonly string[]): string[] {
   return names.filter((name) => !KEPT_ON_LOGOUT.some((keep) => keep.test(name)));
 }
 
-/** Deletes every Cache Storage bucket that may hold the signed-in user's data. */
-export async function clearUserCaches(): Promise<void> {
+/**
+ * Deletes every Cache Storage bucket that may hold the signed-in user's data.
+ *
+ * @param exercises - The exercise answers too: the account's own are among them.
+ */
+export async function clearUserCaches({ exercises = false } = {}): Promise<void> {
   if (typeof caches === "undefined") return;
   const names = await caches.keys();
-  await Promise.all(cachesToClearOnLogout(names).map((name) => caches.delete(name)));
+  const cleared = cachesToClearOnLogout(names).concat(exercises ? EXERCISES_API_CACHE : []);
+  await Promise.all(cleared.map((name) => caches.delete(name)));
 }

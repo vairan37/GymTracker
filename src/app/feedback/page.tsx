@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
-import { requireUserId } from "@/lib/session";
+import { requirePageUserId } from "@/lib/session";
 import { isFeedbackPageSlug } from "@/lib/feedback/constants";
 import { FeedbackForm } from "@/components/feedback/FeedbackForm";
 import { DesktopTopBar } from "@/components/desktop/DesktopTopBar";
@@ -8,8 +7,7 @@ import { DesktopTopBar } from "@/components/desktop/DesktopTopBar";
 export const metadata: Metadata = { title: "Suggérer une amélioration" };
 
 export default async function FeedbackPage({ searchParams }: { searchParams: Promise<{ page?: string | string[] }> }) {
-  const userId = await requireUserId();
-  if (!userId) redirect("/login?callbackUrl=/feedback");
+  await requirePageUserId("/login?callbackUrl=/feedback");
 
   const { page } = await searchParams;
   const initialPage = isFeedbackPageSlug(page) ? page : "general";

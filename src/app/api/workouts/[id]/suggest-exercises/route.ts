@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { defaultPlanFor } from "@/lib/trackMode";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
@@ -45,20 +46,20 @@ export async function POST(
   let nextOrder = (last?.order ?? -1) + 1;
 
   // Another user's custom exercise is skipped like an unknown id.
-  const visibleIds = new Set(
+  const visible = new Map(
     (
       await prisma.exercise.findMany({
         where: { id: { in: exerciseIds }, ...visibleExercises(userId) },
-        select: { id: true },
+        select: { id: true, category: true, bodyPart: true },
       })
-    ).map((e) => e.id)
+    ).map((e) => [e.id, e] as const)
   );
 
   const created = [];
   for (const exerciseId of exerciseIds) {
-    if (existingIds.has(exerciseId) || !visibleIds.has(exerciseId)) continue;
+    if (existingIds.has(exerciseId) || !visible.has(exerciseId)) continue;
     const we = await prisma.workoutExercise.create({
-      data: { workoutId, userId, exerciseId, plannedSets, order: nextOrder },
+      data: { workoutId, userId, exerciseId, plannedSets, ...defaultPlanFor(visible.get(exerciseId)!), order: nextOrder },
       include: { exercise: true },
     });
     nextOrder++;

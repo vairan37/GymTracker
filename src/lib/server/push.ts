@@ -39,7 +39,8 @@ export function restPushAvailable(): boolean {
   return pushConfigured() && !!process.env.QSTASH_TOKEN && !!callbackBaseUrl();
 }
 
-async function cancelMessage(messageId: string | null) {
+/** Cancels a push waiting at QStash. Never throws. */
+export async function cancelMessage(messageId: string | null) {
   const client = qstash();
   if (!client || !messageId) return;
   try {

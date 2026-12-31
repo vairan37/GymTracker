@@ -11,6 +11,7 @@ import {
   muscleGroupOf,
   muscleLabel,
   sessionSummaries,
+  withCardioSessions,
   setsByZoneComparison,
   totalVolume,
   volumeByBucket,
@@ -34,7 +35,7 @@ const PERIOD_EMPTY = "Rien sur cette période";
  * with an aria summary.
  */
 export function StatsDashboard() {
-  const { rows, allRows, range, buckets, bucketUnit, today, dataset } = useStatsView();
+  const { rows, allRows, cardioRows, allCardioRows, range, buckets, bucketUnit, today, dataset } = useStatsView();
   const bw = dataset.user.bodyWeightKg;
   const unit = dataset.user.units;
   const goal = dataset.user.weeklyGoal;
@@ -42,17 +43,18 @@ export function StatsDashboard() {
   const data = useMemo(() => {
     const lastId = lastWorkedExerciseId(allRows);
     return {
-      sessions: sessionSummaries(rows, bw).length,
+      // A cardio-only session is a session too.
+      sessions: withCardioSessions(sessionSummaries(rows, bw), cardioRows).length,
       volume: totalVolume(rows, bw),
       pr: latestPrInRange(allRows, range, bw),
-      thisWeek: currentWeekProgress(sessionSummaries(allRows, bw), goal, today),
+      thisWeek: currentWeekProgress(withCardioSessions(sessionSummaries(allRows, bw), allCardioRows), goal, today),
       // Current period only: no comparison on the overview.
       zones: setsByZoneComparison(allRows, range, null),
       volumeSeries: volumeByBucket(rows, buckets, bw),
       // All time, whatever the period.
       lastExercise: lastId ? exerciseSummaries(allRows.filter((r) => r.exerciseId === lastId), bw)[0] : null,
     };
-  }, [rows, allRows, range, buckets, today, bw, goal]);
+  }, [rows, allRows, cardioRows, allCardioRows, range, buckets, today, bw, goal]);
 
   // Nothing logged at all: one empty state for the page, not five empty blocks.
   if (dataset.sets.length === 0) {

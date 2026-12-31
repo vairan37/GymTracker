@@ -6,17 +6,18 @@ import { useMemo } from "react";
 import { DeskCard } from "@/components/desktop/DeskCard";
 import { useStatsView } from "@/components/stats/StatsDataProvider";
 import { formatDayDate, formatVolume } from "@/components/stats/format";
-import { muscleLabel, sessionSummaries } from "@/lib/stats";
+import { muscleLabel, sessionSummaries, withCardioSessions } from "@/lib/stats";
+import { formatCardioTotal } from "@/lib/trackMode";
 
 const ROWS = 5;
 
 /** The last 5 sessions, all time, as a table. */
 export function RecentSessions() {
-  const { allRows, dataset } = useStatsView();
+  const { allRows, allCardioRows, dataset } = useStatsView();
   const unit = dataset.user.units;
   const sessions = useMemo(
-    () => sessionSummaries(allRows, dataset.user.bodyWeightKg).slice(0, ROWS),
-    [allRows, dataset.user.bodyWeightKg]
+    () => withCardioSessions(sessionSummaries(allRows, dataset.user.bodyWeightKg), allCardioRows).slice(0, ROWS),
+    [allRows, allCardioRows, dataset.user.bodyWeightKg]
   );
 
   return (
@@ -57,7 +58,9 @@ export function RecentSessions() {
                   </span>
                 </td>
                 <td className="py-2.5 text-right tabular-nums">{s.sets}</td>
-                <td className="py-2.5 text-right whitespace-nowrap tabular-nums">{formatVolume(s.volume, unit)}</td>
+                <td className="py-2.5 text-right whitespace-nowrap tabular-nums">
+                  {(s.volume === 0 && formatCardioTotal(s.cardioSec, s.cardioKm)) || formatVolume(s.volume, unit)}
+                </td>
               </tr>
             ))}
           </tbody>

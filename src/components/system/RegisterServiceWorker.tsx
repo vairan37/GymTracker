@@ -17,6 +17,9 @@ export function RegisterServiceWorker() {
     let reloaded = false;
     navigator.serviceWorker.addEventListener("controllerchange", () => {
       if (reloaded) return;
+      // Opened by an emailed link, often on a first visit: a reload would
+      // lose the token, gone from the address bar, and what was typed.
+      if (["/confirm-email", "/reset-password"].includes(window.location.pathname)) return;
       reloaded = true;
       window.location.reload();
     });

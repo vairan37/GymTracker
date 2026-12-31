@@ -48,6 +48,9 @@ type TemplateRow = {
     plannedSetType: string;
     dropSteps: number;
     dropScope: string;
+    trackMode?: string;
+    plannedDurationSec?: number | null;
+    plannedDistanceKm?: number | null;
     exercise: { target: string; bodyPart: string; secondaryMuscles: unknown };
   }[];
 };
@@ -65,6 +68,9 @@ export function toSimTemplate(t: TemplateRow): SimTemplate {
       plannedSetType: we.plannedSetType,
       dropSteps: we.dropSteps,
       dropScope: we.dropScope,
+      trackMode: we.trackMode,
+      plannedDurationSec: we.plannedDurationSec,
+      plannedDistanceKm: we.plannedDistanceKm,
     })),
   };
 }

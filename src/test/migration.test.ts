@@ -172,3 +172,88 @@ describe("offline_sync migration", () => {
     expect(await row(`SELECT COUNT(*) AS n FROM "Tombstone"`)).toEqual({ n: 0 });
   });
 });
+
+describe("half_reps migration", () => {
+  const HALF_REPS_MIGRATION = "20261231180000_half_reps";
+  let cleanup: (() => Promise<void>) | undefined;
+  afterEach(() => cleanup?.());
+
+  it("keeps every set and its indexes, and then takes 8.5", async () => {
+    const db = await createTestDb({ upTo: HALF_REPS_MIGRATION });
+    cleanup = db.cleanup;
+    await db.client.executeMultiple(`
+      INSERT INTO "User" (id, email, passwordHash) VALUES ('u', 'u@t', 'x');
+      INSERT INTO "Exercise" (id, name, category, bodyPart, equipment, target, muscleGroup, secondaryMuscles, instructionsFr, instructionStepsFr, image, gifUrl, attribution)
+        VALUES ('e', 'n', 'c', 'b', 'barbell', 't', 'm', '[]', '', '[]', '', '', '');
+      INSERT INTO "Workout" (id, userId, name) VALUES ('w', 'u', 'Push');
+      INSERT INTO "WorkoutExercise" (id, workoutId, exerciseId, "order", plannedSets) VALUES ('we', 'w', 'e', 0, 3);
+      INSERT INTO "SetLog" (id, workoutExerciseId, setNumber, dropIndex, setType, unilateral, reps, weight, repsRight, weightRight, rpe, note, clientId, durationSec, distanceKm, clientUpdatedAt, updatedAt) VALUES
+        ('a', 'we', 1, 0, 'drop', 1, 8, 62.5, 7, 60, 8.5, 'ok', 'ca', NULL, NULL, '2026-12-01T10:00:00.000+00:00', '2026-12-01T10:00:01.000+00:00'),
+        ('b', 'we', 2, 0, 'normal', 0, NULL, NULL, NULL, NULL, NULL, NULL, 'cb', 1200, 3.2, NULL, NULL);
+    `);
+    const rows = async () => (await db.client.execute(`SELECT * FROM "SetLog" ORDER BY id`)).rows.map((r) => ({ ...r }));
+    const indexes = async () =>
+      (await db.client.execute(`SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'SetLog' ORDER BY name`)).rows.map((r) => r.name);
+    const [before, indexesBefore] = [await rows(), await indexes()];
+    await applyMigration(db.client, HALF_REPS_MIGRATION);
+    expect(await rows()).toEqual(before);
+    expect(await indexes()).toEqual(indexesBefore);
+
+    await db.prisma.setLog.update({ where: { id: "a" }, data: { reps: 8.5 } });
+    expect(await db.prisma.setLog.findUnique({ where: { id: "a" } })).toMatchObject({ reps: 8.5, repsRight: 7 });
+  });
+});
+
+describe("email_verification migration", () => {
+  const EMAIL_VERIFICATION_MIGRATION = "20261231200000_email_verification";
+  let cleanup: (() => Promise<void>) | undefined;
+  afterEach(() => cleanup?.());
+
+  it("leaves existing accounts verified, their workouts in place, and those the old app still creates too", async () => {
+    const db = await createTestDb({ upTo: EMAIL_VERIFICATION_MIGRATION });
+    cleanup = db.cleanup;
+    await db.client.executeMultiple(`
+      INSERT INTO "User" (id, email, passwordHash) VALUES ('old', 'old@t', 'x');
+      INSERT INTO "Workout" (id, userId, name) VALUES ('w', 'old', 'Push');
+    `);
+    await applyMigration(db.client, EMAIL_VERIFICATION_MIGRATION);
+    await db.client.execute(`INSERT INTO "User" (id, email, passwordHash) VALUES ('between', 'b@t', 'x')`);
+    const users = await db.prisma.user.findMany({ select: { id: true, emailVerified: true }, orderBy: { id: "asc" } });
+    expect(users).toEqual([{ id: "between", emailVerified: true }, { id: "old", emailVerified: true }]);
+    expect(await db.prisma.workout.count()).toBe(1);
+  });
+});
+
+describe("change_password migration", () => {
+  const CHANGE_PASSWORD_MIGRATION = "20261231230000_change_password";
+  let cleanup: (() => Promise<void>) | undefined;
+  afterEach(() => cleanup?.());
+
+  it("keeps accounts and workouts, at the version sessions without one count as", async () => {
+    const db = await createTestDb({ upTo: CHANGE_PASSWORD_MIGRATION });
+    cleanup = db.cleanup;
+    await db.client.executeMultiple(`
+      INSERT INTO "User" (id, email, passwordHash) VALUES ('old', 'old@t', 'x');
+      INSERT INTO "Workout" (id, userId, name) VALUES ('w', 'old', 'Push');
+    `);
+    await applyMigration(db.client, CHANGE_PASSWORD_MIGRATION);
+    await db.client.execute(`INSERT INTO "User" (id, email, passwordHash) VALUES ('between', 'b@t', 'x')`);
+    expect((await db.prisma.user.findMany()).map((u) => u.sessionVersion)).toEqual([0, 0]);
+    expect(await db.prisma.workout.count()).toBe(1);
+  });
+});
+
+describe("password_reset migration", () => {
+  let cleanup: (() => Promise<void>) | undefined;
+  afterEach(() => cleanup?.());
+
+  it("only adds its tables", async () => {
+    const db = await createTestDb({ upTo: "20261231233000_password_reset" });
+    cleanup = db.cleanup;
+    await db.client.execute(`INSERT INTO "User" (id, email, passwordHash, sessionVersion) VALUES ('old', 'old@t', 'x', 2)`);
+    await applyMigration(db.client, "20261231233000_password_reset");
+    expect(await db.prisma.user.findMany({ include: { passwordResetTokens: true } })).toMatchObject([
+      { id: "old", passwordHash: "x", sessionVersion: 2, passwordResetTokens: [] },
+    ]);
+  });
+});

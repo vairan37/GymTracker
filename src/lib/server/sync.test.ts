@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestDb, seedWorkoutExercise } from "@/test/sqlite";
 import { syncRequestSchema, type SyncOp } from "@/lib/sync/protocol";
 import { CURSOR_OVERLAP_MS, runSync } from "./sync";
@@ -68,6 +68,36 @@ describe("runSync", () => {
     expect(res.setLogs.find((s) => s.clientId === "s1")?.weight).toBe(60);
     expect(res.exercises.map((e) => e.id)).toEqual(["ex-1"]);
     expect(res.prefs.restSeconds).toBe(90);
+  });
+
+  it("keeps half reps for the other devices: plain, unilateral and drop sets", async () => {
+    const half = (id: string, patch: object) => {
+      const op = setPut(id, "we1", 60);
+      return { ...op, data: { ...(op as { data: object }).data, ...patch } } as SyncOp;
+    };
+    await sync([
+      workoutPut("w1", "Push"),
+      wePut("we1", "w1"),
+      half("s1", { reps: 8.5 }),
+      half("s2", { setNumber: 2, unilateral: true, reps: 8.5, repsRight: 7.5, weightRight: 60 }),
+      half("s3", { setNumber: 3, setType: "drop", reps: 8 }),
+      half("s4", { setNumber: 3, setType: "drop", dropIndex: 1, reps: 5.5 }),
+    ]);
+    const other = await sync([]);
+    const reps = other.setLogs.filter((s) => s.workoutExerciseId === "we1").map((s) => [s.clientId, s.reps, s.repsRight]);
+    expect(reps.sort()).toEqual([["s1", 8.5, null], ["s2", 8.5, 7.5], ["s3", 8, null], ["s4", 5.5, null]]);
+  });
+
+  it("saves the other ops when one fails", async () => {
+    // An impossible date passes no further than the database.
+    const broken = { ...workoutPut("w-bad", "Bad"), clientUpdatedAt: T0 } as Extract<SyncOp, { kind: "workout.put" }>;
+    const request = syncRequestSchema.parse({ since: null, ops: [broken, workoutPut("w1", "Push")] });
+    (request.ops[0] as typeof broken).data = { ...broken.data, createdAt: "nope" };
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = (await runSync(db.prisma, "user-1", request))!;
+    expect(res.acked).toEqual(["workout:w1"]);
+    expect(quiet).toHaveBeenCalledOnce();
+    quiet.mockRestore();
   });
 
   it("is idempotent when an outbox is replayed", async () => {

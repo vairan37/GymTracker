@@ -1,11 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { cache } from "react";
 import { Poppins, JetBrains_Mono } from "next/font/google";
-import { Analytics } from "@vercel/analytics/next";
-import { SpeedInsights } from "@vercel/speed-insights/next";
 import { BottomNav } from "@/components/ui/BottomNav";
 import { SideNav } from "@/components/ui/SideNav";
 import { MainShell } from "@/components/ui/MainShell";
+import { UsageAnalytics } from "@/components/system/UsageAnalytics";
 import { SyncEngine } from "@/components/system/SyncEngine";
 import { RegisterServiceWorker } from "@/components/system/RegisterServiceWorker";
 import { AuthSessionProvider } from "@/components/system/AuthSessionProvider";
@@ -22,7 +21,7 @@ import "./globals.css";
 // preferences without issuing the query twice per request.
 const getThemePrefs = cache(async () => {
   const session = await auth();
-  if (!session?.user) return null;
+  if (!session?.user || session.user.emailPending) return null;
   return prisma.user.findUnique({
     where: { id: session.user.id },
     select: { secondaryColor: true, theme: true },
@@ -115,8 +114,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
             <BottomNav />
           </ToastProvider>
         </AuthSessionProvider>
-        <SpeedInsights />
-        <Analytics />
+        <UsageAnalytics />
       </body>
     </html>
   );

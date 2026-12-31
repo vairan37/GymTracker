@@ -22,6 +22,7 @@ import {
 } from "@/lib/sets";
 import { opKey, type SyncOpKind } from "@/lib/sync/protocol";
 import { planTemplateReset } from "@/lib/sessionReset";
+import { defaultPlanFor, parseTrackMode } from "@/lib/trackMode";
 
 /**
  * Every local write goes through here: the row changes in its table and the
@@ -118,7 +119,9 @@ export function removeSet(workoutId: string, workoutExerciseId: string, setNumbe
 
 export function updateSet(
   clientId: string,
-  patch: Partial<Pick<LocalSetLog, "reps" | "weight" | "repsRight" | "weightRight" | "rpe" | "note">>
+  patch: Partial<
+    Pick<LocalSetLog, "reps" | "weight" | "repsRight" | "weightRight" | "rpe" | "note" | "durationSec" | "distanceKm">
+  >
 ) {
   return localWrite(async () => {
     const row = await localDb.setLogs.get(clientId);
@@ -194,6 +197,8 @@ export function addSessionExercise(workoutId: string, afterWorkoutExerciseId: st
       dropAmount: 20,
       dropUnit: "percent",
       dropScope: "last",
+      // A cardio exercise starts as 1 × 20 min (see defaultPlanFor).
+      ...defaultPlanFor(exercise),
     };
     await localDb.workoutExercises.put(added);
     await localDb.exercises.put(exercise);
@@ -213,12 +218,31 @@ export function changeSessionExercise(workoutExerciseId: string, exercise: Local
     await sessionOf(we.workoutId);
     const setIds = await localDb.setLogs.where("workoutExerciseId").equals(workoutExerciseId).primaryKeys();
     await localDb.setLogs.bulkDelete(setIds);
-    await localDb.workoutExercises.update(workoutExerciseId, { exerciseId: exercise.id });
+    // The set plan stays, unless the new exercise is of the other kind (cardio
+    // for a lift, or back): then it starts from its own default.
+    const plan = defaultPlanFor(exercise);
+    const sameMode = (parseTrackMode(we.trackMode) === "reps") === (plan.trackMode === "reps");
+    await localDb.workoutExercises.update(workoutExerciseId, { exerciseId: exercise.id, ...(sameMode ? {} : plan) });
     await localDb.exercises.put(exercise);
     await enqueue([
       ...setIds.map((id) => ({ kind: "setLog.delete" as const, id, workoutExerciseId })),
       { kind: "workoutExercise.put", id: workoutExerciseId },
     ]);
+  });
+}
+
+/**
+ * Logs an exercise of a running session by time or by distance, this once:
+ * its template keeps its own setting. The planned time and distance stay as
+ * they are, so that switching back finds its goal again.
+ */
+export function setSessionTrackMode(workoutExerciseId: string, trackMode: "duration" | "distance") {
+  return localWrite(async () => {
+    const we = await localDb.workoutExercises.get(workoutExerciseId);
+    if (!we) throw new Error("Exercice introuvable.");
+    await sessionOf(we.workoutId);
+    await localDb.workoutExercises.update(workoutExerciseId, { trackMode });
+    await enqueue([{ kind: "workoutExercise.put", id: workoutExerciseId }]);
   });
 }
 
@@ -270,8 +294,28 @@ export function resetSessionToTemplate(workoutId: string) {
     const templateById = new Map(templateRows.map((we) => [we.id, we]));
     // The template row's set plan, typed as the device stores it.
     const planOf = (templateRowId: string) => {
-      const { plannedSets, plannedSetType, dropSteps, dropAmount, dropUnit, dropScope } = templateById.get(templateRowId)!;
-      return { plannedSets, plannedSetType, dropSteps, dropAmount, dropUnit, dropScope };
+      const {
+        plannedSets,
+        plannedSetType,
+        dropSteps,
+        dropAmount,
+        dropUnit,
+        dropScope,
+        trackMode,
+        plannedDurationSec,
+        plannedDistanceKm,
+      } = templateById.get(templateRowId)!;
+      return {
+        plannedSets,
+        plannedSetType,
+        dropSteps,
+        dropAmount,
+        dropUnit,
+        dropScope,
+        trackMode: parseTrackMode(trackMode),
+        plannedDurationSec: plannedDurationSec ?? null,
+        plannedDistanceKm: plannedDistanceKm ?? null,
+      };
     };
     for (const k of plan.keep) {
       const we = byId.get(k.id)!;

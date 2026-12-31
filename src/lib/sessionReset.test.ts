@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { planTemplateReset, type ResetRow } from "./sessionReset";
 
-const plan = { plannedSets: 3, plannedSetType: "normal", dropSteps: 3, dropAmount: 20, dropUnit: "percent", dropScope: "last" };
+const plan = {
+  plannedSets: 3,
+  plannedSetType: "normal",
+  dropSteps: 3,
+  dropAmount: 20,
+  dropUnit: "percent",
+  dropScope: "last",
+  trackMode: "reps",
+  plannedDurationSec: null,
+  plannedDistanceKm: null,
+};
 const row = (id: string, exerciseId: string, order: number, extra: Partial<ResetRow> = {}): ResetRow => ({ id, exerciseId, order, ...plan, ...extra });
 
 // Template Push: bench, fly, dip.
@@ -49,5 +59,26 @@ describe("planTemplateReset", () => {
     const r = planTemplateReset([row("s1", "bench", 0)], twice);
     expect(r.keep).toEqual([{ id: "s1", order: 0, plan, from: "t1" }]);
     expect(r.create).toEqual([{ exerciseId: "bench", order: 1, plan, from: "t2" }]);
+  });
+});
+
+describe("planTemplateReset and duration exercises", () => {
+  const base = { plannedSets: 1, plannedSetType: "normal", dropSteps: 3, dropAmount: 20, dropUnit: "percent", dropScope: "last" };
+
+  it("treats a row without trackMode as reps", () => {
+    const plan = planTemplateReset(
+      [{ ...base, id: "s", exerciseId: "bench", order: 0 }],
+      [{ ...base, trackMode: "reps", plannedDurationSec: null, id: "t", exerciseId: "bench", order: 0 }]
+    );
+    expect(plan.changed).toBe(false);
+  });
+
+  it("brings back the template's duration plan", () => {
+    const plan = planTemplateReset(
+      [{ ...base, trackMode: "duration", plannedDurationSec: 600, id: "s", exerciseId: "run", order: 0 }],
+      [{ ...base, trackMode: "duration", plannedDurationSec: 1200, id: "t", exerciseId: "run", order: 0 }]
+    );
+    expect(plan.changed).toBe(true);
+    expect(plan.keep[0].plan).toMatchObject({ trackMode: "duration", plannedDurationSec: 1200 });
   });
 });

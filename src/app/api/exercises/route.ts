@@ -11,6 +11,7 @@ import { exerciseFilterWhere } from "@/lib/server/pickerFilters";
 
 export async function GET(request: NextRequest) {
   const userId = await requireUserId();
+  if (!userId) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const params = request.nextUrl.searchParams;
   const q = params.get("q")?.trim();
   const category = params.get("category");

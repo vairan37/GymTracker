@@ -28,6 +28,9 @@ import { composerDefaults, type DraftStep } from "@/lib/prefill";
 import { enterLogsSet } from "@/lib/deskSession";
 import type { SessionExerciseItem } from "./ActiveSession";
 import { ChangeExercise } from "./ChangeExercise";
+import { DistanceComposer } from "./DistanceComposer";
+import { DurationComposer, durationLabel, EditLastDurationSet } from "./DurationComposer";
+import { formatDistance, formatDuration, formatDurationSet, parseTrackMode } from "@/lib/trackMode";
 import { AddExercise } from "./AddExercise";
 import { useRemoveExercise } from "./RemoveExercise";
 import { useResetToTemplate } from "./ResetToTemplate";
@@ -82,6 +85,9 @@ export function SetLogger({
   keyboard?: boolean;
 }) {
   const desk = variant === "desk";
+  // Cardio, planks: a time or a distance per set instead of reps × weight.
+  const mode = parseTrackMode(item.trackMode);
+  const cardioMode = mode !== "reps";
   const rows = useLiveQuery(() => liveSetLogs(item.id), [item.id]);
   const sets = useMemo(() => groupSets(rows ?? []), [rows]);
   // The set that beat the exercise's load record today, if any (one per exercise).
@@ -209,7 +215,8 @@ export function SetLogger({
     logRef.current = handleLogSet;
   });
   useEffect(() => {
-    if (!desk || !keyboard || infoOpen || picker) return;
+    // Duration mode: the duration composer handles Enter itself.
+    if (!desk || !keyboard || infoOpen || picker || cardioMode) return;
     function onKey(e: KeyboardEvent) {
       const t = e.target instanceof HTMLElement ? e.target : null;
       const target = {
@@ -224,7 +231,7 @@ export function SetLogger({
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [desk, keyboard, infoOpen, picker]);
+  }, [desk, keyboard, infoOpen, picker, cardioMode]);
 
   function handleAddStepTo(group: SetGroup<LocalSetLog>) {
     const last = group.steps[group.steps.length - 1];
@@ -270,7 +277,11 @@ export function SetLogger({
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
             <h2 className="truncate font-heading text-2xl font-bold">{item.exercise.name}</h2>
-            <QuickFigures rows={rows} item={item} workoutId={workoutId} userBodyWeightKg={userBodyWeightKg} />
+            {cardioMode ? (
+              <LastDurationLine item={item} />
+            ) : (
+              <QuickFigures rows={rows} item={item} workoutId={workoutId} userBodyWeightKg={userBodyWeightKg} />
+            )}
             {note.line && <div className="mt-0.5 flex">{note.line}</div>}
             {note.editor}
           </div>
@@ -333,13 +344,23 @@ export function SetLogger({
               className="flex items-center gap-2 rounded-lg border border-dashed border-border px-3 py-2 text-sm text-muted"
             >
               <SetNumber n={i + 1} upcoming />
-              {plannedSetTypeFor(i + 1, item) === "drop" && <> · {SET_TYPE_LABELS.drop.toLowerCase()}</>}
+              {mode === "distance"
+                ? item.plannedDistanceKm != null && <> · {formatDistance(item.plannedDistanceKm)}</>
+                : mode === "duration"
+                ? item.plannedDurationSec != null && <> · {formatDuration(item.plannedDurationSec)}</>
+                : plannedSetTypeFor(i + 1, item) === "drop" && <> · {SET_TYPE_LABELS.drop.toLowerCase()}</>}
             </li>
           );
         })}
       </ul>
 
-      {lastSet && <EditLastSet clientId={lastSet.clientId} step={userWeightStepKg} />}
+      {lastSet &&
+        // In those modes the composer itself corrects the last set.
+        (lastSet.durationSec != null ? (
+          !cardioMode && <EditLastDurationSet clientId={lastSet.clientId} />
+        ) : (
+          <EditLastSet clientId={lastSet.clientId} step={userWeightStepKg} />
+        ))}
 
       <div
         ref={composerRef}
@@ -349,6 +370,29 @@ export function SetLogger({
             : "fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-0 right-0 z-30 mx-auto max-w-lg px-4 lg:bottom-4 lg:left-[calc(14rem+2rem)] lg:right-4"
         }
       >
+        {mode === "distance" ? (
+          <DistanceComposer
+            workoutId={workoutId}
+            item={item}
+            setNumber={setNumber}
+            previous={lastSet}
+            footerSecondary={footerSecondary}
+            userRestSeconds={userRestSeconds}
+            desk={desk}
+            keyboard={keyboard && !infoOpen && !picker}
+          />
+        ) : mode === "duration" ? (
+          <DurationComposer
+            workoutId={workoutId}
+            item={item}
+            setNumber={setNumber}
+            previous={lastSet}
+            footerSecondary={footerSecondary}
+            userRestSeconds={userRestSeconds}
+            desk={desk}
+            keyboard={keyboard && !infoOpen && !picker}
+          />
+        ) : (
         <div className={desk ? "rounded-2xl bg-surface p-4" : "rounded-2xl border border-border bg-surface p-4 shadow-lg"}>
           <div className="mb-2 flex items-center gap-2">
             <ToggleChip active={isDrop} onClick={toggleDrop}>
@@ -447,7 +491,7 @@ export function SetLogger({
             </div>
           ) : (
           <div className="grid grid-cols-2 gap-2">
-            <Stepper label="Reps" value={reps} onChange={setReps} step={1} />
+            <Stepper label="Reps" value={reps} onChange={setReps} step={1} half />
             {needsToggle && !addWeight ? (
               <div className="w-full min-w-0 flex-1">
                 <p className="text-center text-xs font-medium text-muted">Poids</p>
@@ -548,6 +592,7 @@ export function SetLogger({
             )}
           </div>
         </div>
+        )}
       </div>
     </div>
   );
@@ -556,7 +601,8 @@ export function SetLogger({
 /** Today's sets of the exercise, as stats rows (see exerciseSessions). */
 function todayRowsOf(rows: LocalSetLog[] | undefined, item: SessionExerciseItem, workoutId: string): UserSetLogRow[] {
   const now = new Date();
-  return (rows ?? []).map((r) => ({
+  // Duration sets have no load: kept out of the PR / 1RM / record figures.
+  return (rows ?? []).filter((r) => r.durationSec == null).map((r) => ({
     workoutExerciseId: r.workoutExerciseId,
     setNumber: r.setNumber,
     setType: r.setType,
@@ -602,6 +648,20 @@ function useQuickFigures(
   ];
   const hasHistory = stats.pr != null || stats.oneRepMax != null;
   return { figures, hasHistory };
+}
+
+/** Desktop header line of a duration exercise: last time's sets, or « Première fois ». */
+function LastDurationLine({ item }: { item: SessionExerciseItem }) {
+  const timed = item.lastTime.filter((h) => h.durationSec != null);
+  if (timed.length === 0) return <p className="text-xs text-muted">Première fois</p>;
+  return (
+    <p className="truncate text-xs text-muted tabular-nums">
+      Dernière fois{" "}
+      <span className="font-mono font-bold text-foreground">
+        {timed.map((h) => formatDurationSet({ durationSec: h.durationSec ?? null, distanceKm: h.distanceKm ?? null })).join(" · ")}
+      </span>
+    </p>
+  );
 }
 
 /** Desktop header line under the exercise name: PR · 1RM · Moy. */
@@ -831,6 +891,18 @@ function LoggedSet({
     </button>
   );
 
+  if (s.durationSec != null) {
+    return (
+      <li className="flex items-center justify-between rounded-lg border border-border bg-surface px-3 py-2 text-sm">
+        <span className="flex items-center gap-2 tabular-nums">
+          <SetNumber n={s.setNumber} />
+          {durationLabel(s)}
+        </span>
+        {removeSetButton}
+      </li>
+    );
+  }
+
   if (group.setType !== "drop") {
     return (
       <li className="flex items-center justify-between rounded-lg border border-border bg-surface px-3 py-2 text-sm">
@@ -925,7 +997,7 @@ function StepRow({
   return (
     <div className="flex items-center gap-1">
       {side && <span className="w-3 shrink-0 text-[11px] font-semibold text-muted">{side}</span>}
-      <Stepper size="sm" label={`Reps${suffix}`} value={reps} onChange={onReps} step={1} />
+      <Stepper size="sm" label={`Reps${suffix}`} value={reps} onChange={onReps} step={1} half />
       {weight != null && <Stepper size="sm" label={`Poids${suffix} (kg)`} value={weight} onChange={onWeight} step={step} />}
     </div>
   );
@@ -944,6 +1016,7 @@ function EditLastSet({ clientId, step }: { clientId: string; step: number }) {
           value={set.reps ?? 0}
           onChange={(v) => updateSet(clientId, { reps: v })}
           step={1}
+          half
         />
         <Stepper
           label={set.unilateral ? `Poids ${SIDE_LABELS.left}` : "Poids"}
@@ -960,6 +1033,7 @@ function EditLastSet({ clientId, step }: { clientId: string; step: number }) {
             value={set.repsRight ?? 0}
             onChange={(v) => updateSet(clientId, { repsRight: v })}
             step={1}
+            half
           />
           <Stepper
             label={`Poids ${SIDE_LABELS.right}`}

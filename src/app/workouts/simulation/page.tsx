@@ -1,6 +1,5 @@
-import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
-import { requireUserId } from "@/lib/session";
+import { requirePageUserId } from "@/lib/session";
 import { WeekSimulation } from "@/components/workouts/WeekSimulation";
 import { SimulationDesk } from "@/components/workouts/desktop/SimulationDesk";
 import { toSimTemplate } from "@/lib/templates";
@@ -8,8 +7,7 @@ import { toSimTemplate } from "@/lib/templates";
 export const dynamic = "force-dynamic";
 
 export default async function WeekSimulationPage() {
-  const userId = await requireUserId();
-  if (!userId) redirect("/login");
+  const userId = await requirePageUserId();
 
   const [user, templates] = await Promise.all([
     prisma.user.findUnique({ where: { id: userId }, select: { restSeconds: true, weeklyGoal: true } }),

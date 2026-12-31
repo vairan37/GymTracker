@@ -29,7 +29,15 @@ export type UserSetLogRow = {
   workoutName: string;
   /** Calendar day this set counts toward: the workout's date, or its createdAt if undated. */
   day: Date;
+  /** Duration sets (cardio, planks): left out of every reps × weight figure. */
+  durationSec?: number | null;
+  distanceKm?: number | null;
 };
+
+/** A set logged as a time (see src/lib/trackMode.ts), not reps × weight. */
+export function isDurationRow(row: { durationSec?: number | null }): boolean {
+  return row.durationSec != null;
+}
 
 export function isBodyweightRow(row: Pick<UserSetLogRow, "equipment">): boolean {
   return row.equipment?.toLowerCase() === "body weight";
@@ -161,6 +169,7 @@ export function epleyOneRepMax(weight: number, reps: number): number {
 /**
  * Contiguous rep ranges: every rep count from 1 up falls in exactly one, so
  * no logged set is left out of the records (a 7-rep or 13-rep set counts).
+ * Only finished reps count: 8.5 is in 6-8.
  */
 export const REP_RANGES = [
   { key: "1", label: "1 rep", min: 1, max: 1 },
@@ -172,9 +181,10 @@ export const REP_RANGES = [
 
 export type RepRangeKey = (typeof REP_RANGES)[number]["key"];
 
-/** The rep range a set falls into; null only for 0 or fewer reps. */
+/** The rep range a set falls into; null only without a finished rep. */
 export function repRangeOf(reps: number): RepRangeKey | null {
-  return REP_RANGES.find((r) => reps >= r.min && reps <= r.max)?.key ?? null;
+  const done = Math.floor(reps);
+  return REP_RANGES.find((r) => done >= r.min && done <= r.max)?.key ?? null;
 }
 
 /** Records of one side ("both" for bilateral sets), from main steps only. */

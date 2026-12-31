@@ -121,7 +121,7 @@ function Beads({ beads, selected, onSelect }: { beads: Bead[]; selected: number;
 }
 
 /** Signed out there: never an island (see ForgetRunningSession). */
-const isAuthPage = (pathname: string) => pathname === "/login" || pathname === "/signup";
+const isAuthPage = (pathname: string) => ["/login", "/signup", "/verify-email", "/confirm-email", "/forgot-password", "/reset-password"].includes(pathname);
 
 /** The running session's page when it is not this one: the island links to it. */
 function useSessionElsewhere(pathname: string): string | null {

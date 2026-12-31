@@ -17,6 +17,7 @@ export async function GET(
 ) {
   const { id } = await params;
   const userId = await requireUserId();
+  if (!userId) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
   const exercise = await prisma.exercise.findFirst({
     where: { id, ...visibleExercises(userId) },

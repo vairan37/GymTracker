@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
+import { typeDuration } from "@/lib/trackMode";
+import { readNumber, typeNumber } from "@/lib/typing";
 
 // Long-press timing: first repeat after HOLD_DELAY_MS, then each tick speeds
 // up by HOLD_ACCEL_MS down to HOLD_MIN_DELAY_MS.
@@ -18,6 +20,10 @@ export function Stepper({
   max = 999,
   unit,
   size = "md",
+  integer = false,
+  half = false,
+  format,
+  parse,
 }: {
   label: string;
   value: number;
@@ -28,13 +34,23 @@ export function Stepper({
   unit?: string;
   /** "sm": compact inline row (label kept for screen readers only, no unit line). */
   size?: "md" | "sm";
+  /** Whole numbers only (seconds, cm). */
+  integer?: boolean;
+  /** Whole numbers and halves (reps: 8,5 when the ninth was not finished). */
+  half?: boolean;
+  /** How the value shows (a duration as "20:00"); a plain number by default. */
+  format?: (value: number) => string;
+  /** Reads a typed duration, null when it isn't one; a plain number by default. */
+  parse?: (text: string) => number | null;
 }) {
+  const show = (v: number) => (format ? format(v) : String(v).replace(".", ","));
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(() => String(value));
+  const [draft, setDraft] = useState(() => show(value));
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const precision = integer ? 1 : half ? 2 : 100;
   function clamp(v: number) {
-    return Math.min(max, Math.max(min, Math.round(v * 100) / 100));
+    return Math.min(max, Math.max(min, Math.round(v * precision) / precision));
   }
 
   function clearHold() {
@@ -62,16 +78,13 @@ export function Stepper({
   useEffect(() => clearHold, []);
 
   function startEdit() {
-    setDraft(String(value));
+    setDraft(show(value));
     setEditing(true);
   }
 
   function commit() {
-    const normalized = draft.replace(",", ".").trim();
-    const n = Number(normalized);
-    if (normalized !== "" && Number.isFinite(n)) {
-      onChange(clamp(n));
-    }
+    const n = parse ? parse(draft) : readNumber(draft);
+    if (n != null) onChange(clamp(n));
     setEditing(false);
   }
 
@@ -96,16 +109,23 @@ export function Stepper({
         {editing ? (
           <input
             type="text"
-            inputMode="decimal"
+            // A duration needs ":", which the decimal keypad lacks.
+            inputMode={parse ? "text" : integer ? "numeric" : "decimal"}
             autoFocus
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) =>
+              setDraft(
+                parse
+                  ? typeDuration(e.target.value, draft)
+                  : typeNumber(e.target.value, draft, { max, decimals: integer ? 0 : 2, half })
+              )
+            }
             onFocus={(e) => e.currentTarget.select()}
             onBlur={commit}
             onKeyDown={(e) => {
               if (e.key === "Enter") e.currentTarget.blur();
               else if (e.key === "Escape") {
-                setDraft(String(value));
+                setDraft(show(value));
                 setEditing(false);
               }
             }}
@@ -125,7 +145,7 @@ export function Stepper({
               size === "sm" ? "h-9 w-12" : "h-11 w-16"
             )}
           >
-            {value}
+            {show(value)}
           </button>
         )}
         <button

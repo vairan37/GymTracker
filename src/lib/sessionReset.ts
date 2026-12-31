@@ -14,8 +14,12 @@ export type TemplateReset = {
   create: { exerciseId: string; order: number; plan: SetPlan; from: string }[];
 };
 
-const samePlan = (a: SetPlan, b: SetPlan) =>
-  (Object.keys(pickSetPlan(a)) as (keyof SetPlan)[]).every((k) => a[k] === b[k]);
+// Compared normalized: a row from before duration exercises has no trackMode, which is "reps".
+const samePlan = (a: SetPlan, b: SetPlan) => {
+  const pa = pickSetPlan(a);
+  const pb = pickSetPlan(b);
+  return (Object.keys(pa) as (keyof SetPlan)[]).every((k) => pa[k] === pb[k]);
+};
 
 /**
  * Brings a running session back to its template, exactly: each template

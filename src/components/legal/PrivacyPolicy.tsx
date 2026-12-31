@@ -1,9 +1,10 @@
+import { CONTACT_EMAIL } from "@/lib/contact";
+
 // Shared by the /privacy page and the signup-form modal so both always show
 // the same text.
 
 const OWNER_NAME = "Raveau Victor";
-const CONTACT_EMAIL = "victor@raveau.dev";
-export const PRIVACY_LAST_UPDATED = "8 décembre 2026";
+export const PRIVACY_LAST_UPDATED = "31 décembre 2026";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -56,6 +57,22 @@ export function PrivacyPolicyContent() {
             thème et couleur de l&apos;interface, pseudo (facultatif, demandé seulement pour publier
             un exercice).
           </li>
+          <li>
+            <strong>Confirmation de l&apos;e-mail</strong> : à chaque envoi d&apos;un lien de
+            confirmation, ton adresse IP est gardée sous forme hachée pour limiter les abus. Elle est
+            supprimée au premier envoi effectué après 24 heures, tous comptes confondus.
+          </li>
+          <li>
+            <strong>Mot de passe oublié</strong> : à chaque demande de lien, l&apos;adresse e-mail
+            saisie et ton adresse IP sont gardées sous forme hachée pour limiter les abus. Elles sont
+            supprimées à la première demande effectuée après 24 heures, tous comptes confondus.
+          </li>
+          <li>
+            <strong>Connexion</strong> : à chaque mot de passe refusé, l&apos;adresse e-mail saisie et
+            ton adresse IP sont gardées sous forme hachée pour limiter les essais. Elles sont
+            supprimées au bout d&apos;un à deux jours, ou dès que tu te connectes depuis la même
+            connexion internet.
+          </li>
         </List>
         <p>Aucune donnée de localisation, de contacts ou de santé autre que celles ci-dessus.</p>
       </Section>
@@ -85,6 +102,10 @@ export function PrivacyPolicyContent() {
           <li>
             Base de données hébergée par <strong>Turso</strong> sur l&apos;infrastructure AWS en
             Irlande (eu-west-1).
+          </li>
+          <li>
+            E-mails de confirmation, de mot de passe et de suppression de compte envoyés par <strong>Resend</strong>, qui
+            reçoit pour cela ton adresse e-mail et la traite aux États-Unis.
           </li>
         </List>
         <p>
@@ -126,15 +147,34 @@ export function PrivacyPolicyContent() {
 
       <Section title="Durée de conservation">
         <p>
-          Tes données sont conservées tant que ton compte existe. Sur simple demande par e-mail,
-          ton compte et toutes les données associées sont supprimés de la base de données.
+          Tes données sont conservées tant que ton compte existe. Tu peux le supprimer toi-même dans
+          Réglages, « Supprimer mon compte », ou le demander par e-mail. Ton compte et tes données
+          sont alors supprimés tout de suite et définitivement, avec les images que tu as envoyées.
+          Il reste ensuite :
         </p>
+        <List>
+          <li>
+            l&apos;identifiant technique de ton compte (une suite de caractères au hasard, sans ton
+            nom ni ton e-mail) et la date de suppression, gardés 1 an. Ils servent à effacer tes
+            données de tes autres appareils quand ils se reconnectent ;
+          </li>
+          <li>les sauvegardes automatiques de la base de données, effacées au bout de 24 heures ;</li>
+          <li>
+            les copies que d&apos;autres utilisateurs ont faites de tes exercices publiés, sans ton
+            pseudo ;
+          </li>
+          <li>
+            les demandes d&apos;évolution déjà acceptées, dans l&apos;outil de suivi (Notion), sans ton
+            nom ni ton e-mail.
+          </li>
+        </List>
       </Section>
 
       <Section title="Tes droits">
         <p>
           Conformément au RGPD, tu peux accéder à tes données, les rectifier, les exporter ou
-          demander leur suppression, ainsi que t&apos;opposer à leur traitement. Il suffit
+          demander leur suppression, ainsi que t&apos;opposer à leur traitement. L&apos;export et la
+          suppression se font dans Réglages, « Supprimer mon compte ». Pour le reste, il suffit
           d&apos;écrire à{" "}
           <a href={`mailto:${CONTACT_EMAIL}`} className="font-medium text-accent">
             {CONTACT_EMAIL}

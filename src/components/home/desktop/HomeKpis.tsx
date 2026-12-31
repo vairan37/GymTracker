@@ -4,7 +4,15 @@ import { useMemo } from "react";
 import { KpiCard } from "@/components/desktop/KpiCard";
 import { useStatsView } from "@/components/stats/StatsDataProvider";
 import { formatLoad, formatShortDate, formatVolume } from "@/components/stats/format";
-import { computeStreakWeeks, latestPrInRange, periodRange, periodTotals, sessionSummaries, type PeriodKey } from "@/lib/stats";
+import {
+  computeStreakWeeks,
+  latestPrInRange,
+  periodRange,
+  periodTotals,
+  sessionSummaries,
+  withCardioSessions,
+  type PeriodKey,
+} from "@/lib/stats";
 import { SIDE_LABELS } from "@/lib/sets";
 import { trendPercent } from "@/lib/trend";
 
@@ -12,7 +20,7 @@ const PERIOD_TEXT: Record<PeriodKey, string> = { "7j": "7 jours", "30j": "30 jou
 
 /** The home's 4 key figures: sessions and volume of the period (with trend), streak, all-time last PR. */
 export function HomeKpis() {
-  const { allRows, range, previous, period, today, dataset } = useStatsView();
+  const { allRows, allCardioRows, range, previous, period, today, dataset } = useStatsView();
   const bw = dataset.user.bodyWeightKg;
   const unit = dataset.user.units;
 
@@ -22,13 +30,13 @@ export function HomeKpis() {
       totals: periodTotals(allRows, sessionDays, range, previous, bw),
       // Only sessions with a logged set, like the stats: an empty started one would stretch the streak.
       streak: computeStreakWeeks(
-        sessionSummaries(allRows, bw).map((s) => s.day),
+        withCardioSessions(sessionSummaries(allRows, bw), allCardioRows).map((s) => s.day),
         dataset.user.weeklyGoal,
         today
       ),
       pr: latestPrInRange(allRows, periodRange("tout", today), bw),
     };
-  }, [allRows, dataset, range, previous, bw, today]);
+  }, [allRows, allCardioRows, dataset, range, previous, bw, today]);
 
   const over = previous ? `sur ${PERIOD_TEXT[period]}` : "au total";
   return (

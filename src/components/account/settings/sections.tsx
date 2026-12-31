@@ -85,6 +85,7 @@ export function RestControl({ prefs, patch }: Props) {
             value={prefs.restSeconds}
             onChange={(v) => patch({ restSeconds: v })}
             step={15}
+            integer
             min={0}
             max={600}
             unit="s"
@@ -238,6 +239,7 @@ export function HeightControl({ prefs, patch }: Props) {
           value={prefs.heightCm}
           onChange={(v) => patch({ heightCm: Math.round(v) })}
           step={1}
+          integer
           min={HEIGHT_MIN_CM}
           max={HEIGHT_MAX_CM}
           unit="cm"
@@ -258,8 +260,15 @@ export function AccountLinks() {
   return (
     <>
       <Link
-        href="/privacy"
+        href="/settings/password"
         className="flex items-center justify-between rounded-lg border border-border bg-surface px-4 py-3 text-sm font-semibold active:bg-border"
+      >
+        Changer le mot de passe
+        <ChevronRight className="h-4 w-4 text-muted" />
+      </Link>
+      <Link
+        href="/privacy"
+        className="mt-2 flex items-center justify-between rounded-lg border border-border bg-surface px-4 py-3 text-sm font-semibold active:bg-border"
       >
         Politique de confidentialité
         <ChevronRight className="h-4 w-4 text-muted" />
@@ -277,5 +286,16 @@ export function AccountLinks() {
         <ChevronRight className="h-4 w-4 text-muted" />
       </Link>
     </>
+  );
+}
+
+export function DeleteAccountLink() {
+  return (
+    <Link
+      href="/settings/delete-account"
+      className="mt-4 block w-full rounded-full py-3 text-center text-sm font-medium text-red-600 active:bg-border dark:text-red-400"
+    >
+      Supprimer mon compte
+    </Link>
   );
 }

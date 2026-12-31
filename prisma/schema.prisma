@@ -12,6 +12,13 @@ model User {
   id                String    @id @default(cuid())
   email             String    @unique
   passwordHash      String
+  // False only from signup until the link sent to the address is confirmed:
+  // the account can't open the app meanwhile. True by default, for accounts
+  // from before the check.
+  emailVerified     Boolean   @default(true)
+  // Goes up with each password change: sessions carrying another number are
+  // signed out (src/lib/server/sessionToken.ts).
+  sessionVersion    Int       @default(0)
   createdAt         DateTime  @default(now())
   units             String    @default("kg")
   weeklyGoal        Int       @default(4)
@@ -37,6 +44,85 @@ model User {
   featureRequests   FeatureRequest[]
   tombstones        Tombstone[]
   exerciseNotes     ExerciseNote[]
+  emailVerificationTokens EmailVerificationToken[]
+  emailSends        EmailSend[]
+  passwordAttempts  PasswordAttempt[]
+  passwordResetTokens PasswordResetToken[]
+}
+
+/// One row per try at the current password when changing it, to limit them
+/// per account. Deleted by a successful change, or by a later try once old.
+model PasswordAttempt {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+}
+
+/// A link to choose a new password. Its own table: a confirmation link is
+/// worth nothing here, nor the other way round. Only the token's hash is stored.
+model PasswordResetToken {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // The address it was sent to: worth nothing once the account has another.
+  email        String
+  tokenHash    String    @unique
+  createdAt    DateTime  @default(now())
+  expiresAt    DateTime
+  usedAt       DateTime?
+  supersededAt DateTime?
+
+  @@index([userId])
+}
+
+/// One row per request for such a link, account or not, to limit them.
+/// Both are hashed; deleted by the first request made after 24 hours.
+model PasswordResetRequest {
+  id          String   @id @default(cuid())
+  addressHash String
+  ipHash      String?
+  // False over the address's limit: counts for the IP only.
+  sends       Boolean
+  createdAt   DateTime @default(now())
+
+  @@index([addressHash, createdAt])
+  @@index([ipHash, createdAt])
+  @@index([createdAt])
+}
+
+/// A confirmation link sent to an address. Only the token's hash is stored.
+/// Spent links are kept for a while, to tell used, replaced and expired apart.
+model EmailVerificationToken {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // The address it was sent to: the link confirms that one only.
+  email        String
+  tokenHash    String    @unique
+  createdAt    DateTime  @default(now())
+  expiresAt    DateTime
+  usedAt       DateTime?
+  supersededAt DateTime?
+
+  @@index([userId])
+}
+
+/// One row per confirmation email sent, to limit them per account and per IP
+/// (stored hashed). Rows older than a day are deleted by the next send.
+model EmailSend {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ipHash    String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([ipHash, createdAt])
+  @@index([createdAt])
 }
 
 model Exercise {
@@ -171,6 +257,12 @@ model WorkoutExercise {
   // the edit, compared for "last write wins". Null on rows from before sync.
   updatedAt       DateTime? @updatedAt
   clientUpdatedAt DateTime?
+  // "reps" (reps × weight), "duration" (cardio, planks: a time per set) or
+  // "distance" (treadmill, rowing…), see src/lib/trackMode.ts.
+  // plannedDurationSec / plannedDistanceKm: what each set aims for there.
+  trackMode          String @default("reps")
+  plannedDurationSec Int?
+  plannedDistanceKm  Float?
 
   setLogs SetLog[]
 
@@ -192,9 +284,10 @@ model SetLog {
   // Unilateral sets log each side: reps/weight hold the LEFT side and
   // repsRight/weightRight the right side. Bilateral rows leave them null.
   unilateral        Boolean         @default(false)
-  reps              Int?
+  // Half reps count (8.5: the ninth was not finished).
+  reps              Float?
   weight            Float?
-  repsRight         Int?
+  repsRight         Float?
   weightRight       Float?
   rpe               Float?
   note              String?
@@ -205,6 +298,10 @@ model SetLog {
   // the edit, compared for "last write wins". Null on rows from before sync.
   updatedAt       DateTime? @updatedAt
   clientUpdatedAt DateTime?
+  // Sets of a "duration" exercise: the time done, and an optional distance
+  // (cardio). reps and weight stay null on them.
+  durationSec     Int?
+  distanceKm      Float?
 
   @@unique([workoutExerciseId, setNumber, dropIndex])
   @@index([workoutExerciseId])
@@ -288,4 +385,28 @@ model FeatureRequest {
 
   @@index([userId, createdAt])
   @@index([status, createdAt])
+}
+
+/// What stays of a deleted account: its random id, for a year, so that its
+/// other devices learn it was deleted (not just signed out) and erase their
+/// copy. filesDeletedAt: null while its images are still to be deleted.
+model DeletedAccount {
+  id             String    @id
+  deletedAt      DateTime
+  filesDeletedAt DateTime?
+
+  @@index([deletedAt])
+}
+
+/// One row per wrong password at sign-in, account or not, to limit them
+/// (src/lib/server/loginAttempts.ts). Both are hashed; deleted after 24 hours.
+model LoginAttempt {
+  id          String   @id @default(cuid())
+  addressHash String
+  ipHash      String?
+  createdAt   DateTime @default(now())
+
+  @@index([addressHash, createdAt])
+  @@index([ipHash, createdAt])
+  @@index([createdAt])
 }
